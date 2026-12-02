@@ -6,7 +6,7 @@
  * settle, combined with the tasks' states now. A task the frozen layout does not hold (added
  * since, here or in another tab) is placed by `placeRows`. Plain functions over plain data.
  */
-import { readyIds } from "./model.js";
+import { goalSet, readyIds } from "./model.js";
 import type { Project, Task } from "./types.js";
 
 export type SectionName = "ready" | "blocked" | "done";
@@ -67,12 +67,15 @@ export function settle(project: Project, leave: ReadonlySet<string> = new Set())
  * hold. Those go in the section they belong in now, at their place in the project's order (in
  * Done, by when they were ticked). A task in `placed` (added in the quick-add field, which still
  * has focus) stays where it was put instead: a ready one in Ready, and a blocked one in Ready too
- * when a task it comes after is shown there, so a chain can be watched as it is typed.
+ * when a task it comes after is shown there, so a chain can be watched as it is typed. With
+ * `include` (the Goal view), a task the frozen layout does not hold is added only when it is in
+ * `include` or `placed`.
  */
 export function placeRows(
   frozen: Frozen,
   project: Project,
-  placed: ReadonlySet<string> = new Set()
+  placed: ReadonlySet<string> = new Set(),
+  include?: ReadonlySet<string>
 ): Sections {
   const byId = lookup(project);
   const index = new Map(project.tasks.map((t, i) => [t.id, i]));
@@ -104,7 +107,7 @@ export function placeRows(
 
   // In the project's order, so a chain's next step finds the step before it already placed.
   for (const t of project.tasks) {
-    if (shown.has(t.id)) continue;
+    if (shown.has(t.id) || (include && !include.has(t.id) && !placed.has(t.id))) continue;
     let section = sectionOf(t, ready);
     if (placed.has(t.id) && section === "blocked" && t.after.some((a) => rows.ready.includes(a)))
       section = "ready";
@@ -125,6 +128,38 @@ export function waitsOf(frozen: Frozen, project: Project, taskId: string): strin
   if (Object.hasOwn(frozen.waits, taskId)) return frozen.waits[taskId].filter((a) => byId.has(a));
   if (frozen.ready.includes(taskId)) return [];
   return byId.get(taskId)?.after.filter((a) => byId.get(a)?.doneAt === null) ?? [];
+}
+
+/**
+ * The Goal view's sections as they are now: the tasks still in the goal's way (`goalSet`), ready
+ * ones then blocked ones, and no Done section.
+ */
+export function settleGoal(
+  project: Project,
+  goalId: string,
+  leave: ReadonlySet<string> = new Set()
+): Frozen {
+  const inWay = new Set(goalSet(project, goalId));
+  const all = settle(project, leave);
+  const keep = (ids: string[]) => ids.filter((id) => inWay.has(id));
+  const blocked = keep(all.blocked);
+  return {
+    ready: keep(all.ready),
+    blocked,
+    done: [],
+    waits: Object.fromEntries(blocked.map((id) => [id, all.waits[id]])),
+  };
+}
+
+/**
+ * The frozen layout with Ready and Blocked put in the project's order again, each row keeping its
+ * section: after a move, which changes the order and nothing else.
+ */
+export function reorder(frozen: Frozen, project: Project): Frozen {
+  const index = new Map(project.tasks.map((t, i) => [t.id, i]));
+  const at = (id: string) => index.get(id) ?? project.tasks.length;
+  const sort = (ids: string[]) => [...ids].sort((a, b) => at(a) - at(b));
+  return { ...frozen, ready: sort(frozen.ready), blocked: sort(frozen.blocked) };
 }
 
 /** All projects: each project's sections at the last settle, by project ID. */

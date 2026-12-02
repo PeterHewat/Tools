@@ -4,13 +4,22 @@ import {
   listNames,
   placeAllRows,
   placeRows,
+  reorder,
   settle,
   settleAll,
+  settleGoal,
   tickEffect,
   tickMessage,
   waitsOf,
 } from "./layout.js";
-import { addTask, addTaskAfter, tick, untick } from "./model.js";
+import {
+  addTask,
+  addTaskAfter,
+  addTaskBefore,
+  goalSet as goalSetOf,
+  tick,
+  untick,
+} from "./model.js";
 import type { Project, Task } from "./types.js";
 
 /** "B:A,C" is task B after A and C; "*3B" is B done at time 3 ("*B" at time 1). */
@@ -172,5 +181,41 @@ describe("tickEffect and its message", () => {
     expect(listNames(["Paint walls", "Sand walls", "C", "D", "E"])).toBe(
       "Paint walls, Sand walls and 3 more"
     );
+  });
+});
+
+describe("Goal view", () => {
+  test("holds only what stands in the goal's way, ready then blocked, no Done", () => {
+    const p = make("A", "*B", "C:A,B", "D", "G:C,D", "E:G", "F");
+    const f = settleGoal(p, "G");
+    expect(f).toEqual({ ready: ["A", "D"], blocked: ["C"], done: [], waits: { C: ["A"] } });
+  });
+
+  test("a ticked row stays until it settles; tasks newly in the way are added", () => {
+    const p = make("A", "B:A", "G:B", "X");
+    const frozen = settleGoal(p, "G");
+    const ticked = tick(p, "A", 2);
+    const inWay = (q: Project) => new Set(goalSetOf(q, "G"));
+    expect(placeRows(frozen, ticked, new Set(), inWay(ticked))).toEqual({
+      ready: ["A"],
+      blocked: ["B"],
+      done: [],
+    });
+    const added = addTaskBefore(p, "N", "N", "G");
+    expect(placeRows(frozen, added, new Set(), inWay(added))).toEqual({
+      ready: ["A", "N"],
+      blocked: ["B"],
+      done: [],
+    });
+    expect(settleGoal(ticked, "G")).toMatchObject({ ready: ["B"], blocked: [] });
+  });
+});
+
+describe("reorder", () => {
+  test("puts rows in the project's order again, each keeping its section", () => {
+    const p = make("A", "B", "C");
+    const frozen = { ...settle(p), ready: ["A", "B"], blocked: ["C"] };
+    const moved = { ...p, tasks: [p.tasks[2], p.tasks[1], p.tasks[0]] };
+    expect(reorder(frozen, moved)).toMatchObject({ ready: ["B", "A"], blocked: ["C"] });
   });
 });

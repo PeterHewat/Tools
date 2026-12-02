@@ -46,6 +46,12 @@
   max-width: min(320px, calc(100vw - 16px));
 }
 
+/* The room an icon takes, in an item without one. */
+.tasks-menu-gap {
+  flex: none;
+  width: 18px;
+}
+
 .tasks-menu-text {
   min-width: 0;
   overflow: hidden;
@@ -73,7 +79,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.tasks-row button {
+.tasks-row > button {
   border: 0;
   background: none;
   color: inherit;
@@ -83,7 +89,7 @@
   touch-action: manipulation;
 }
 
-.tasks-row button:focus-visible {
+.tasks-row > button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   border-radius: var(--radius);
@@ -186,6 +192,323 @@
 .tasks-empty {
   margin: 16px 8px;
   color: var(--muted);
+}
+
+/* ---------- Dragging ---------- */
+
+/* Only the handle takes a finger's drag; the rest of the row scrolls the list. */
+.tasks-list[data-drag] .tasks-handle:not([data-off]) {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tasks-list[data-drag-list] > .tasks-row {
+  transition: transform 0.15s ease;
+}
+
+.tasks-list[data-drag-list] > .tasks-row[data-dragging] {
+  position: relative;
+  z-index: 2;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 6px 18px var(--shadow);
+  transition: none;
+}
+
+.tasks-list[data-drag-list] > .tasks-row[data-dragging] .tasks-handle {
+  color: var(--accent);
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tasks-list[data-drag-list] > .tasks-row {
+    transition: none;
+  }
+}
+
+/* ---------- The task editor, in its row ---------- */
+
+.tasks-row[data-editing] {
+  align-items: flex-start;
+  padding-bottom: 10px;
+  background: var(--panel);
+}
+
+.tasks-editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0 0;
+}
+
+.tasks-editor-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tasks-editor-title,
+.tasks-editor-note,
+.tasks-search-input {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px; /* 16px or more, so iOS does not zoom in on focus */
+}
+
+.tasks-editor-title {
+  flex: 1 1 auto;
+  min-height: 40px;
+}
+
+.tasks-editor-close {
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: none;
+}
+
+.tasks-editor-note {
+  width: auto;
+  min-height: 3.2em;
+  max-height: 40vh;
+  margin-right: 48px;
+  resize: vertical;
+  field-sizing: content;
+  line-height: 1.4;
+}
+
+.tasks-editor-head {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tasks-editor-link-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks-editor-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tasks-editor-link-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tasks-editor-link-name[data-done] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.tasks-editor-unlink {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tasks-editor-unlink:hover {
+  color: var(--danger);
+}
+
+.tasks-editor-unlink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tasks-editor-unlink > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tasks-editor-actions,
+.tasks-editor-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-right: 4px;
+}
+
+.tasks-editor-moves {
+  align-items: center;
+  gap: 10px;
+}
+
+.tasks-editor-moves-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tasks-editor-actions > .ui-btn,
+.tasks-editor-moves .ui-btn {
+  min-height: 44px;
+}
+
+.ui-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ui-btn[aria-disabled="true"]:hover {
+  border-color: var(--border);
+}
+
+.tasks-editor-message {
+  margin: 0;
+  color: var(--warn);
+  font-size: 14px;
+}
+
+.tasks-editor-message:empty {
+  display: none;
+}
+
+/* ---------- After… ---------- */
+
+.tasks-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-right: 4px;
+}
+
+.tasks-search-input {
+  min-height: 40px;
+}
+
+.tasks-search-list {
+  max-height: min(264px, 40vh);
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  list-style: none;
+}
+
+.tasks-search-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-height: 44px;
+  padding: 11px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.tasks-search-option[aria-selected="true"] {
+  background: var(--accent-dim);
+}
+
+.tasks-search-option[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.tasks-search-option[data-add] .tasks-search-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tasks-search-option[aria-selected="true"][data-add] .tasks-search-label {
+  color: var(--text);
+}
+
+.tasks-search-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tasks-search-none {
+  margin: 0;
+  padding: 11px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .tasks-search-option:not([aria-disabled="true"]):hover {
+    background: var(--panel-2);
+  }
+}
+
+/* ---------- Goal view ---------- */
+
+.tasks-goal {
+  margin-bottom: 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.tasks-goal-label {
+  margin: 0;
+  padding: 6px 10px 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tasks-goal .tasks-row {
+  border-bottom: 0;
+}
+
+.tasks-goal-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  color: var(--muted);
+}
+
+.tasks-goal-close:hover {
+  color: var(--text);
+}
+
+.tasks-goal-close > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Blocked in the Goal view is always unfolded: a heading, not a fold button. */
+.tasks-static-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /* ---------- Sections ---------- */
@@ -452,7 +775,8 @@
 
 .ui-btn.tasks-danger {
   border-color: var(--danger);
-  color: var(--danger);
+  /* Toward the text colour, so it reads at 4.5:1 on a button in both themes. */
+  color: color-mix(in srgb, var(--danger) 75%, var(--text));
 }
 
 .ui-btn.tasks-danger:hover:not(:disabled) {

@@ -175,6 +175,9 @@ async function writing<T>(work: (store: IDBObjectStore) => T | Promise<T>): Prom
     }
     throw error;
   }
+  // Nothing more is queued: commit now rather than when the event loop comes round, so a save
+  // made as the page is left (`pagehide`) is not lost with it.
+  tx.commit?.();
   await done;
   return result;
 }

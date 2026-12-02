@@ -60,10 +60,35 @@
       <div class="ui-dock-head"><h2 class="ui-dock-title">Help</h2></div>
       <div class="ui-dock-body ui-help">
         <div data-tools-about></div>
-        <h3>Using this tool</h3>
+        <h3>Ready and blocked</h3>
         <p>
-          Add tasks at the bottom and tick them off. A task that waits on another shows under
-          Blocked until that one is done.
+          A task is ready when everything it comes after is done. Until then it is blocked, and
+          shows under Blocked with what it is waiting on. Ticking a task brings forward the ones
+          that waited on it. A blocked task can still be ticked: work does get done out of order.
+        </p>
+        <p>
+          A ticked row stays where it is for a few seconds, so tapping it again undoes the tick.
+          Then every task moves to its section.
+        </p>
+        <h3>Chains and forgotten steps</h3>
+        <p>
+          Tap a task's title to edit it. <strong>Add next step</strong> tags the field at the bottom
+          with “after” that task: each task typed there comes after the one before, so a chain is
+          quick to type. Remove the tag to go back to adding ready tasks.
+        </p>
+        <p>
+          <strong>After…</strong> picks a task this one comes after. To add a step that was
+          forgotten, type its name and choose “Add”: it goes directly above, and this task waits on
+          it.
+        </p>
+        <h3>Order and goals</h3>
+        <p>
+          Drag a ready task by its handle, or use the moves in its editor, to choose what comes
+          first. <strong>Focus</strong> shows only what still stands in the way of one task.
+        </p>
+        <p>
+          Deleting a task that is not done passes its links on: what came after it now comes after
+          what it came after.
         </p>
       </div>
     </aside>

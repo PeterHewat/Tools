@@ -1,9 +1,11 @@
 /**
- * Draws the views: a project's Ready view (Ready, then Blocked and Done, which fold) and All
- * projects. Rows come from the frozen layout (`layout.ts`) and show each task's state now, so a
+ * Draws the views: a project's Ready view (Ready, then Blocked and Done, which fold), the Goal
+ * view (the goal pinned above what stands in its way) and All projects. Rows come from the frozen layout (`layout.ts`) and show each task's state now, so a
  * ticked row stays where it was, struck through, until the view settles.
  *
  * Every element a person can focus carries `data-focus`, so a redraw puts focus back where it was.
+ * The open task editor is one element kept across redraws (`editor.ts`): its row takes it in
+ * place of the title and handle.
  */
 import { iconSvg } from "@tools/ui";
 import { byName } from "./format.js";
@@ -21,6 +23,14 @@ export interface ListActions {
   fold(section: keyof Unfolded, open: boolean): void;
   /** A project's name in All projects: open that project. */
   openProject(projectId: string): void;
+  /** The pinned goal's close button: back to Ready. */
+  closeGoal(): void;
+}
+
+/** The open editor: the task it edits and its element, which its row shows. */
+export interface Editing {
+  taskId: string;
+  element: HTMLElement;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
@@ -35,6 +45,8 @@ interface RowOptions {
   waits: readonly string[];
   /** The drag handle shows (a ready task in Ready). */
   handle: boolean;
+  /** The open editor, when it edits this task. */
+  editing?: HTMLElement | undefined;
 }
 
 function row(project: Project, task: Task, actions: ListActions, opts: RowOptions): HTMLLIElement {
@@ -71,7 +83,13 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
   }
   title.addEventListener("click", () => actions.open(project.id, task.id));
 
-  // Phase 4 makes the handle drag. Until then it only shows where it will be.
+  if (opts.editing) {
+    li.dataset.editing = "";
+    li.append(tick, opts.editing);
+    return li;
+  }
+
+  // Dragged by `drag.ts`; a ticked row cannot be. Moving by keyboard is in the editor.
   const handle = el("span", "tasks-handle");
   handle.setAttribute("aria-hidden", "true");
   handle.append(iconSvg("grip"));
@@ -81,8 +99,12 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
   return li;
 }
 
-function list(label: string, rows: HTMLLIElement[]): HTMLUListElement {
+const editingIn = (editing: Editing | null, id: string) =>
+  editing?.taskId === id ? editing.element : undefined;
+
+function list(label: string, rows: HTMLLIElement[], drag = false): HTMLUListElement {
   const ul = el("ul", "tasks-list");
+  if (drag) ul.dataset.drag = "";
   ul.setAttribute("aria-label", label);
   ul.append(...rows);
   return ul;
@@ -124,7 +146,8 @@ export function renderProject(
   rows: Sections,
   frozen: Frozen,
   unfolded: Unfolded,
-  actions: ListActions
+  actions: ListActions,
+  editing: Editing | null
 ): void {
   const byId = new Map(project.tasks.map((t) => [t.id, t]));
   const ready = new Set(readyIds(project));
@@ -134,13 +157,14 @@ export function renderProject(
         waits: inReady && byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
         // Only a ready task moves; a chain step placed in Ready while it is typed does not.
         handle: inReady && ready.has(id),
+        editing: editingIn(editing, id),
       })
     );
   const parts: HTMLElement[] = [];
   if (!project.tasks.length) {
     parts.push(el("p", "tasks-empty", "No tasks yet. Add one below."));
   } else {
-    if (rows.ready.length) parts.push(list("Ready", make(rows.ready, true)));
+    if (rows.ready.length) parts.push(list("Ready", make(rows.ready, true), true));
     else
       parts.push(
         el(
@@ -152,16 +176,104 @@ export function renderProject(
         )
       );
     // Blocked rows name what they wait on; a ready one placed among them does not.
-    const blocked = rows.blocked.map((id) =>
-      row(project, byId.get(id)!, actions, {
-        waits: byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
-        handle: false,
-      })
-    );
+    const blocked = blockedRows(project, rows.blocked, frozen, actions, editing);
     if (blocked.length)
       parts.push(foldable("blocked", "Blocked", unfolded.blocked, blocked, actions));
     if (rows.done.length)
       parts.push(foldable("done", "Done", unfolded.done, make(rows.done, false), actions));
+  }
+  root.replaceChildren(...parts);
+}
+
+/** Blocked rows name what they wait on; a ready one placed among them does not. */
+function blockedRows(
+  project: Project,
+  ids: readonly string[],
+  frozen: Frozen,
+  actions: ListActions,
+  editing: Editing | null
+): HTMLLIElement[] {
+  const byId = new Map(project.tasks.map((t) => [t.id, t]));
+  return ids.map((id) =>
+    row(project, byId.get(id)!, actions, {
+      waits: byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
+      handle: false,
+      editing: editingIn(editing, id),
+    })
+  );
+}
+
+/**
+ * The Goal view: the goal pinned at the top, with a button that closes the view, then what
+ * stands in its way, ready tasks first, then Blocked, which never folds. Nothing below a goal
+ * that is done.
+ */
+export function renderGoal(
+  root: HTMLElement,
+  project: Project,
+  goal: Task,
+  rows: Sections,
+  frozen: Frozen,
+  actions: ListActions,
+  editing: Editing | null
+): void {
+  const byId = new Map(project.tasks.map((t) => [t.id, t]));
+  const ready = new Set(readyIds(project));
+  const done = goal.doneAt !== null;
+
+  const pinned = row(project, goal, actions, {
+    waits: [],
+    handle: false,
+    editing: editingIn(editing, goal.id),
+  });
+  pinned.classList.add("tasks-goal-row");
+  if (!pinned.hasAttribute("data-editing")) {
+    pinned.querySelector(".tasks-handle")?.remove();
+    const close = el("button", "tasks-goal-close");
+    close.type = "button";
+    close.dataset.focus = "goal-close";
+    close.setAttribute("aria-label", "Close goal");
+    close.append(iconSvg("close"));
+    close.addEventListener("click", () => actions.closeGoal());
+    pinned.append(close);
+  }
+  const head = el("section", "tasks-goal");
+  head.setAttribute("aria-label", "Goal");
+  head.append(el("h2", "tasks-goal-label", "Goal"), list("Goal", [pinned]));
+  const parts: HTMLElement[] = [head];
+
+  if (done) parts.push(el("p", "tasks-empty", "This goal is done."));
+  else {
+    if (rows.ready.length) {
+      const readyRows = rows.ready.map((id) =>
+        row(project, byId.get(id)!, actions, {
+          waits: byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
+          handle: ready.has(id),
+          editing: editingIn(editing, id),
+        })
+      );
+      parts.push(list("Ready", readyRows, true));
+    } else
+      parts.push(
+        el(
+          "p",
+          "tasks-empty",
+          rows.blocked.length
+            ? "Nothing is ready: every task left waits on another."
+            : "Nothing stands in its way."
+        )
+      );
+    const blocked = blockedRows(project, rows.blocked, frozen, actions, editing);
+    if (blocked.length) {
+      const section = el("section", "tasks-section");
+      const heading = el("h2", "tasks-section-head tasks-static-head");
+      heading.append(
+        el("span", "tasks-fold-label", "Blocked"),
+        el("span", "tasks-count", String(blocked.length))
+      );
+      section.append(heading, list("Blocked", blocked));
+      parts.push(section);
+    }
   }
   root.replaceChildren(...parts);
 }
@@ -195,17 +307,60 @@ export function renderAll(
   root.replaceChildren(...parts);
 }
 
-/** The focused element's `data-focus`, to find its counterpart after a redraw. */
-export const focusKey = (): string | null =>
-  (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-focus]")?.dataset
-    .focus ?? null;
+/** Where focus was before a redraw: the element's `data-focus`, and in a field the caret. */
+export interface FocusSpot {
+  key: string;
+  selection?: [number, number, "forward" | "backward" | "none"];
+  scrollTop?: number;
+}
 
-export function restoreFocus(root: HTMLElement, key: string | null): void {
-  if (key === null) return;
-  const target = [...root.querySelectorAll<HTMLElement>("[data-focus]")].find(
-    (e) => e.dataset.focus === key
-  );
-  target?.focus({ preventScroll: true });
+const isField = (e: Element | null): e is HTMLInputElement | HTMLTextAreaElement =>
+  e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement;
+
+export function focusKey(): FocusSpot | null {
+  const active = document.activeElement as HTMLElement | null;
+  const key = active?.closest<HTMLElement>("[data-focus]")?.dataset.focus;
+  if (key === undefined) return null;
+  if (!isField(active) || active.selectionStart === null) return { key };
+  return {
+    key,
+    selection: [
+      active.selectionStart,
+      active.selectionEnd ?? 0,
+      active.selectionDirection ?? "none",
+    ],
+    scrollTop: active.scrollTop,
+  };
+}
+
+const byFocusKey = (root: HTMLElement, key: string) =>
+  [...root.querySelectorAll<HTMLElement>("[data-focus]")].find((e) => e.dataset.focus === key);
+
+/**
+ * Focuses the element with this `data-focus`. One in a folded section (a row that settled into
+ * it) cannot take focus, so its section's fold button does.
+ */
+export function focusByKey(root: HTMLElement, key: string, preventScroll = false): void {
+  let target = byFocusKey(root, key);
+  if (target && !target.getClientRects().length)
+    target =
+      target.closest(".tasks-section")?.querySelector<HTMLElement>(".tasks-fold") ?? undefined;
+  target?.focus({ preventScroll });
+}
+
+/** Puts focus back on the counterpart of the element that had it, and the caret where it was. */
+export function restoreFocus(root: HTMLElement, spot: FocusSpot | null): void {
+  if (spot === null) return;
+  const target = byFocusKey(root, spot.key);
+  if (!target || (document.activeElement === target && !spot.selection)) return;
+  if (document.activeElement !== target) {
+    focusByKey(root, spot.key, true);
+    if (document.activeElement !== target) return;
+  }
+  if (spot.selection && isField(target)) {
+    target.setSelectionRange(...spot.selection);
+    target.scrollTop = spot.scrollTop ?? 0;
+  }
 }
 
 /** Rows near the top of the screen, with where they are, to keep one in place across a redraw. */

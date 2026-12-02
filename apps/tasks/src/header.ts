@@ -35,7 +35,9 @@ export function bindProjectMenu(actions: MenuActions): ProjectMenu {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "ui-menu-item";
+    // An item without an icon keeps its room, so every name starts in line.
     if (icon) b.append(iconSvg(icon));
+    else b.append(Object.assign(document.createElement("span"), { className: "tasks-menu-gap" }));
     const span = document.createElement("span");
     span.className = "tasks-menu-text";
     span.textContent = label;
