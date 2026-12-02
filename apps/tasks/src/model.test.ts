@@ -428,3 +428,17 @@ describe("editTask", () => {
     expect(removeLink(p, "a", "zz")).toBe(p);
   });
 });
+
+test("validateProject handles a very long chain without overflowing the stack", () => {
+  const n = 50_000;
+  const tasks = Array.from({ length: n }, (_, i) => ({
+    id: `t${i}`,
+    title: `T${i}`,
+    note: "",
+    doneAt: null,
+    after: i ? [`t${i - 1}`] : [],
+  }));
+  expect(validateProject({ id: "p", name: "P", tasks })).toEqual([]);
+  tasks[0].after = [`t${n - 1}`];
+  expect(validateProject({ id: "p", name: "P", tasks }).some((m) => m.includes("loop"))).toBe(true);
+});

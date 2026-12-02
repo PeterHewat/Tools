@@ -405,7 +405,10 @@ export function validateProject(project: Project): string[] {
   return problems;
 }
 
-/** Groups of two or more tasks that wait on each other (Tarjan's strongly connected components). */
+/**
+ * Groups of two or more tasks that wait on each other (Tarjan's strongly connected components),
+ * walked with an explicit stack so an imported chain of any length cannot overflow the call stack.
+ */
 function loops(byId: Lookup): string[][] {
   let counter = 0;
   const index = new Map<string, number>();
@@ -413,28 +416,44 @@ function loops(byId: Lookup): string[][] {
   const stack: string[] = [];
   const onStack = new Set<string>();
   const found: string[][] = [];
-  const visit = (id: string) => {
+  const open = (id: string) => {
     index.set(id, counter);
     low.set(id, counter++);
     stack.push(id);
     onStack.add(id);
-    for (const a of byId.get(id)!.after) {
-      if (a === id || !byId.has(a)) continue;
-      if (!index.has(a)) {
-        visit(a);
-        low.set(id, Math.min(low.get(id)!, low.get(a)!));
-      } else if (onStack.has(a)) low.set(id, Math.min(low.get(id)!, index.get(a)!));
-    }
-    if (low.get(id) !== index.get(id)) return;
-    const group: string[] = [];
-    let x: string;
-    do {
-      x = stack.pop()!;
-      onStack.delete(x);
-      group.push(x);
-    } while (x !== id);
-    if (group.length > 1) found.push(group);
   };
-  for (const t of byId.values()) if (!index.has(t.id)) visit(t.id);
+  for (const root of byId.keys()) {
+    if (index.has(root)) continue;
+    open(root);
+    const walk: { id: string; next: number }[] = [{ id: root, next: 0 }];
+    while (walk.length) {
+      const frame = walk[walk.length - 1];
+      const after = byId.get(frame.id)!.after;
+      if (frame.next < after.length) {
+        const a = after[frame.next++];
+        if (a === frame.id || !byId.has(a)) continue;
+        if (!index.has(a)) {
+          open(a);
+          walk.push({ id: a, next: 0 });
+        } else if (onStack.has(a)) low.set(frame.id, Math.min(low.get(frame.id)!, index.get(a)!));
+        continue;
+      }
+      walk.pop();
+      const id = frame.id;
+      if (walk.length) {
+        const parent = walk[walk.length - 1].id;
+        low.set(parent, Math.min(low.get(parent)!, low.get(id)!));
+      }
+      if (low.get(id) !== index.get(id)) continue;
+      const group: string[] = [];
+      let x: string;
+      do {
+        x = stack.pop()!;
+        onStack.delete(x);
+        group.push(x);
+      } while (x !== id);
+      if (group.length > 1) found.push(group);
+    }
+  }
   return found;
 }
