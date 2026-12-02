@@ -6,7 +6,14 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <header class="ui-header" data-tools-header>
+    <header class="ui-header tasks-header" data-tools-header>
+      <div class="tasks-switch">
+        <button type="button" class="ui-btn tasks-project" id="project-button">
+          <span class="tasks-project-name" id="project-name"></span>
+          <svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu tasks-menu" id="project-menu" aria-label="Projects"></div>
+      </div>
       <div class="ui-header-end">
         <button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button>
         <button
@@ -20,13 +27,44 @@
         </button>
       </div>
     </header>
-    <main class="ui-main" id="app"></main>
+    <main class="tasks" id="app"></main>
+    <div class="tasks-bottom" id="bottom">
+      <div class="tasks-alert" id="alert" role="alert" hidden>
+        <span id="alert-text"></span>
+        <button type="button" class="ui-btn ui-icon-btn" id="alert-close" aria-label="Dismiss">
+          <svg data-ui-icon="close"></svg>
+        </button>
+      </div>
+      <p class="tasks-status" id="status" aria-live="polite"></p>
+      <form class="tasks-add" id="add-form" hidden>
+        <span class="tasks-tag" id="tag" hidden>
+          <span class="tasks-tag-text" id="tag-text"></span>
+          <button type="button" class="tasks-tag-remove" id="tag-remove" aria-label="Remove tag">
+            <svg data-ui-icon="close"></svg>
+          </button>
+        </span>
+        <input
+          class="ui-input tasks-add-input"
+          id="add-input"
+          placeholder="Add a task"
+          aria-label="Add a task"
+          autocomplete="off"
+          enterkeyhint="enter"
+        />
+        <button type="submit" class="ui-btn ui-icon-btn" id="add-submit" aria-label="Add">
+          <svg data-ui-icon="plus"></svg>
+        </button>
+      </form>
+    </div>
     <aside class="ui-dock" id="help" aria-label="Help" hidden>
       <div class="ui-dock-head"><h2 class="ui-dock-title">Help</h2></div>
       <div class="ui-dock-body ui-help">
         <div data-tools-about></div>
         <h3>Using this tool</h3>
-        <p>Describe this tool's controls here.</p>
+        <p>
+          Add tasks at the bottom and tick them off. A task that waits on another shows under
+          Blocked until that one is done.
+        </p>
       </div>
     </aside>
     <script type="module" src="/src/main.ts"></script>

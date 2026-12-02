@@ -1,2 +1,477 @@
 /* Tasks's own layout. Tokens and controls come from @tools/ui/base.css. */
 @import "@tools/ui/base.css";
+
+:root {
+  /* The field and lines fixed at the bottom; app.ts measures it. */
+  --tasks-bottom: 72px;
+  --tasks-width: 640px;
+  scroll-padding-bottom: calc(var(--tasks-bottom) + 8px);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Header ---------- */
+
+.tasks-header {
+  flex-wrap: nowrap;
+}
+
+/* The switcher takes what room is left, and the project's name is cut short in it. */
+.tasks-switch {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tasks-project {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.tasks-project-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks-project > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.tasks-menu {
+  max-width: min(320px, calc(100vw - 16px));
+}
+
+.tasks-menu-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- The list ---------- */
+
+.tasks {
+  max-width: var(--tasks-width);
+  margin: 0 auto;
+  padding: 8px 8px calc(var(--tasks-bottom) + 16px);
+}
+
+.tasks-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 48px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tasks-row button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  /* No double-tap zoom: tapping a tick box again at once undoes the tick. */
+  touch-action: manipulation;
+}
+
+.tasks-row button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+
+/* A full-size tap target around a smaller box. */
+.tasks-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.tasks-box {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--muted);
+  border-radius: 5px;
+}
+
+/* The tick is drawn in CSS, as the header's "‹" is: one more shared icon would cost every app. */
+.tasks-box::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg);
+  visibility: hidden;
+}
+
+.tasks-tick:hover .tasks-box {
+  border-color: var(--accent);
+}
+
+.tasks-tick[aria-checked="true"] .tasks-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.tasks-tick[aria-checked="true"] .tasks-box::after {
+  visibility: visible;
+}
+
+.tasks-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tasks-text {
+  line-height: 1.35;
+}
+
+.tasks-row[data-done] .tasks-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.tasks-after {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.tasks-after-name[data-done] {
+  text-decoration: line-through;
+}
+
+.tasks-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  color: var(--muted);
+}
+
+.tasks-handle > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Kept in place, so a ticked row keeps its width and so its height. */
+.tasks-handle[data-off] {
+  visibility: hidden;
+}
+
+.tasks-empty {
+  margin: 16px 8px;
+  color: var(--muted);
+}
+
+/* ---------- Sections ---------- */
+
+.tasks-section {
+  margin-top: 12px;
+}
+
+.tasks-section-head,
+.tasks-group-head {
+  margin: 0;
+  font-size: inherit;
+}
+
+.tasks-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tasks-fold:hover,
+.tasks-fold:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.tasks-fold:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tasks-fold-icon {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s;
+}
+
+.tasks-fold[aria-expanded="true"] .tasks-fold-icon {
+  transform: rotate(90deg);
+}
+
+.tasks-count {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tasks-fold-icon {
+    transition: none;
+  }
+}
+
+/* ---------- All projects ---------- */
+
+.tasks-group + .tasks-group {
+  margin-top: 16px;
+}
+
+.tasks-group-name {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tasks-group-name:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Bottom: alert, status line and quick-add ---------- */
+
+.tasks-bottom {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.tasks-bottom > * {
+  max-width: var(--tasks-width);
+  margin: 0 auto;
+  pointer-events: auto;
+}
+
+.tasks-alert {
+  display: flex;
+  width: calc(100% - 16px);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--danger);
+  font-size: 14px;
+  box-shadow: 0 4px 12px var(--shadow);
+}
+
+.tasks-alert > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.tasks-status {
+  margin-bottom: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Kept in the page when empty, so screen readers keep listening to it as a live region. */
+.tasks-status:empty {
+  padding: 0;
+  border-top: 0;
+}
+
+.tasks-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.tasks-add-input {
+  flex: 1 1 0;
+  min-width: 6em;
+  min-height: 40px;
+  font-size: 16px; /* 16px or more, so iOS does not zoom in on focus */
+}
+
+.tasks-tag {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  max-width: 55%;
+  min-width: 0;
+  min-height: 34px;
+  padding-left: 10px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-dim);
+  font-size: 13px;
+}
+
+.tasks-tag-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks-tag-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tasks-tag-remove > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Dialogs and the storage failure ---------- */
+
+.tasks-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+.tasks-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.tasks-dialog-title {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.tasks-dialog-body p {
+  margin: 0 0 10px;
+}
+
+.tasks-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tasks-dialog-field > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tasks-dialog-field > input {
+  font-size: 16px;
+}
+
+.tasks-dialog-field > input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.tasks-dialog-problem {
+  min-height: 1.5em;
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.tasks-dialog-problems {
+  max-height: 40vh;
+  margin: 0 0 12px;
+  padding-left: 20px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.tasks-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ui-btn.tasks-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.ui-btn.tasks-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.tasks-failure {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+.tasks-failure h2 {
+  margin: 8px 0;
+  font-size: 18px;
+}
+
+.tasks-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

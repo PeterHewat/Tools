@@ -82,6 +82,8 @@ export const ICONS = {
   /** The Digests and Codec app icons, for the links between them. */
   hash: line('<path d="M9 3 7 21M17 3l-2 18M3 9h18M3 15h18"/>'),
   convert: line('<path d="M3 8h16l-4-4m4 4-4 4M21 16H5l4-4m-4 4 4 4"/>'),
+  /** The handle a row is dragged by (Tasks). */
+  grip: line('<path d="M9 6h0m6 0h0M9 12h0m6 0h0M9 18h0m6 0h0" stroke-width="3.2"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;
