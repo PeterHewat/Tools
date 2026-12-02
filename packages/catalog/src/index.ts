@@ -147,6 +147,15 @@ export const APPS: readonly ToolsApp[] = [
     status: "stable",
     listed: true,
   },
+  {
+    slug: "tasks",
+    name: "Tasks",
+    blurb: "One line about what it does.",
+    icon: "M4 4h16v16H4z",
+    tags: [],
+    status: "experiment",
+    listed: false,
+  },
 ];
 
 export function findApp(slug: string): ToolsApp | undefined {
