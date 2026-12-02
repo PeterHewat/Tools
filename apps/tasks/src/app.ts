@@ -11,6 +11,7 @@ import { dropTarget } from "./drop.js";
 import { createEditor, type Editor, type EditorHooks, type Move } from "./editor.js";
 import { byName } from "./format.js";
 import { bindProjectMenu } from "./header.js";
+import { followKeyboard } from "./keyboard.js";
 import {
   EMPTY_FROZEN,
   type Frozen,
@@ -705,6 +706,7 @@ export function startApp(
   new ResizeObserver(() => {
     document.documentElement.style.setProperty("--tasks-bottom", `${bottom.offsetHeight}px`);
   }).observe(bottom);
+  followKeyboard(main);
 
   remember();
   doSettle();

@@ -4,8 +4,10 @@
 :root {
   /* The field and lines fixed at the bottom; app.ts measures it. */
   --tasks-bottom: 72px;
+  /* The part of the page the on-screen keyboard covers; keyboard.ts follows it. */
+  --tasks-keyboard: 0px;
   --tasks-width: 640px;
-  scroll-padding-bottom: calc(var(--tasks-bottom) + 8px);
+  scroll-padding-bottom: calc(var(--tasks-bottom) + var(--tasks-keyboard) + 8px);
 }
 
 [hidden] {
@@ -63,7 +65,7 @@
 .tasks {
   max-width: var(--tasks-width);
   margin: 0 auto;
-  padding: 8px 8px calc(var(--tasks-bottom) + 16px);
+  padding: 8px 8px calc(var(--tasks-bottom) + var(--tasks-keyboard) + 16px);
 }
 
 .tasks-list {
@@ -442,6 +444,11 @@
   font-size: 13px;
 }
 
+/* Muted grey is too faint on the active option's fill. */
+.tasks-search-option[aria-selected="true"] .tasks-search-note {
+  color: inherit;
+}
+
 .tasks-search-none {
   margin: 0;
   padding: 11px 10px;
@@ -604,7 +611,7 @@
 .tasks-bottom {
   position: fixed;
   right: 0;
-  bottom: 0;
+  bottom: var(--tasks-keyboard);
   left: 0;
   z-index: 10;
   pointer-events: none;
