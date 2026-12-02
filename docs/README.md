@@ -24,6 +24,7 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Notes](apps/notes.md)       | Planned | Write Markdown and organise a small local collection of notes.                                                                                            |
 | [Magnet](apps/magnet.md)     | Planned | Inspect torrent metadata and convert infohashes and magnet links.                                                                                         |
 | [Password](apps/password.md) | Planned | Generate strong passwords and passphrases with your choice of length, characters and words.                                                               |
+| [Tasks](apps/tasks.md)       | Planned | A to-do list in projects where tasks can wait on others, showing what is ready to do now.                                                                 |
 
 ## Shared groundwork and boundaries
 
