@@ -7,6 +7,12 @@
  * back above it. Where `visualViewport` is missing, nothing changes.
  */
 
+/**
+ * Whether a key press belongs to text still being composed (an input method, dictation): its
+ * Enter or Backspace is the composition's, not a command.
+ */
+export const composing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
+
 /** Room kept between a field being typed in and the top of the keyboard, in px. */
 const MARGIN = 12;
 

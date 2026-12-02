@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { emptyProject } from "./format.js";
-import { STORED_VERSION, decodeRecords, encodeRecord, isReplaceable } from "./store.js";
+import {
+  STORED_VERSION,
+  applyChange,
+  decodeRecords,
+  encodeRecord,
+  isReplaceable,
+} from "./store.js";
 import type { Project } from "./types.js";
 
 const project = (id: string, name: string, tasks: Project["tasks"] = []): Project => ({
@@ -64,5 +70,28 @@ describe("stored records", () => {
       "Stored record 3 has format version (none); this version of the app reads 1.",
       "Project “Loop”: “X” comes after itself.",
     ]);
+  });
+});
+
+describe("applyChange", () => {
+  const stored = project("p", "Home");
+  test("runs the change on the project as stored", () => {
+    const seen: Project[] = [];
+    const result = applyChange(encodeRecord(stored), (p) => {
+      seen.push(p);
+      return { ...p, name: "Work" };
+    });
+    expect(seen).toEqual([stored]);
+    expect(result).toEqual({ before: stored, after: { ...stored, name: "Work" } });
+  });
+
+  test("saves nothing for a project not stored, or no change", () => {
+    expect(applyChange(undefined, (p) => p)).toBeNull();
+    expect(applyChange(encodeRecord(stored), () => null)).toBeNull();
+    expect(applyChange(encodeRecord(stored), (p) => p)).toBeNull();
+  });
+
+  test("throws on a record this version cannot read", () => {
+    expect(() => applyChange({ v: STORED_VERSION + 1, project: stored }, (p) => p)).toThrow();
   });
 });

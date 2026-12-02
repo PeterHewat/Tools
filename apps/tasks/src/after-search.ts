@@ -4,6 +4,7 @@
  * through the tasks that can be picked, Enter picks, Escape closes the search. A task that would
  * make a loop is listed with "comes after this" and cannot be picked.
  */
+import { composing } from "./keyboard.js";
 import { type AfterOption, offersAdd } from "./model.js";
 
 export interface AfterSearchHooks {
@@ -157,6 +158,7 @@ export function createAfterSearch(hooks: AfterSearchHooks): AfterSearch {
     draw();
   });
   input.addEventListener("keydown", (e) => {
+    if (composing(e)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       step(e.key === "ArrowDown" ? 1 : -1);

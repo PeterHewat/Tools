@@ -4,6 +4,7 @@
  * and what adding does are the app's; this keeps the field and the tag's chip.
  */
 import { byId } from "@tools/ui";
+import { composing } from "./keyboard.js";
 
 export interface QuickAddActions {
   /** Adds a task titled `title` (trimmed, never empty). Resolves true once it is saved. */
@@ -52,6 +53,7 @@ export function bindQuickAdd(actions: QuickAddActions): QuickAdd {
   input.addEventListener("blur", () => actions.blurred());
   // Backspace in an empty field removes the tag, as in a field of chips.
   input.addEventListener("keydown", (e) => {
+    if (composing(e)) return;
     if (e.key === "Backspace" && !input.value && !tag.hidden) {
       e.preventDefault();
       actions.removeTag();

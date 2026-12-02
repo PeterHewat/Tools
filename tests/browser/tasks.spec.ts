@@ -99,6 +99,25 @@ test("Tasks builds a chain by typing, and a tick unlocks the next step once the 
   await expect(count(page, "Blocked")).toHaveText("1");
 });
 
+test("a task ticked, then opened at once, opens where it is shown and settles when closed", async ({
+  page,
+}) => {
+  await page.goto("/Tools/tasks/");
+  await addTasks(page, "Sand", "Prime");
+  await page.locator("#add-input").blur();
+  await tick(page, "Prime").click();
+  await row(page, "Prime").locator(".tasks-title").click();
+  // The view settles, but the row stays in Ready, not in the folded Done.
+  const editor = list(page, "Ready").locator(".tasks-editor");
+  await expect(editor).toBeVisible();
+  await expect(page.locator(".tasks-editor-title")).toBeFocused();
+  await expect(page.locator(".tasks-editor-title")).toHaveValue("Prime");
+  await page.locator(".tasks-editor-title").press("Escape");
+  await expect(page.locator(".tasks-editor")).toHaveCount(0);
+  await expect(titles(list(page, "Ready"))).toHaveText(["Sand"]);
+  await expect(count(page, "Done")).toHaveText("1");
+});
+
 test("After… refuses a loop and adds a forgotten step; Focus shows what stands in the way", async ({
   page,
 }) => {

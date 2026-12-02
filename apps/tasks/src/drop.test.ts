@@ -14,13 +14,13 @@ describe("gapIndex", () => {
 describe("dropTarget", () => {
   const all = new Set(["A", "B", "C", "D"]);
   test("moving up targets the first ready row below the gap", () => {
-    expect(dropTarget(["A", "B", "C", "D"], all, "C", 0)).toBe(0);
-    expect(dropTarget(["A", "B", "C", "D"], all, "C", 1)).toBe(1);
+    expect(dropTarget(["A", "B", "C", "D"], all, "C", 0)).toBe("A");
+    expect(dropTarget(["A", "B", "C", "D"], all, "C", 1)).toBe("B");
   });
 
   test("moving down targets the last ready row above the gap", () => {
-    expect(dropTarget(["A", "B", "C", "D"], all, "A", 3)).toBe(3);
-    expect(dropTarget(["A", "B", "C", "D"], all, "A", 2)).toBe(2);
+    expect(dropTarget(["A", "B", "C", "D"], all, "A", 3)).toBe("D");
+    expect(dropTarget(["A", "B", "C", "D"], all, "A", 2)).toBe("C");
   });
 
   test("dropped where it was moves nothing", () => {
@@ -32,12 +32,12 @@ describe("dropTarget", () => {
     // X is ticked, Y a blocked chain step shown in Ready.
     const rows = ["A", "X", "B", "Y", "C"];
     const ready = new Set(["A", "B", "C"]);
-    // C dropped between X and B: above B, which is position 1 among A, B, C.
-    expect(dropTarget(rows, ready, "C", 2)).toBe(1);
-    // C dropped between A and X: still above B, the first ready row below.
-    expect(dropTarget(rows, ready, "C", 1)).toBe(1);
-    // A dropped between B and Y: below B.
-    expect(dropTarget(rows, ready, "A", 2)).toBe(1);
+    // C dropped between X and B: B's place.
+    expect(dropTarget(rows, ready, "C", 2)).toBe("B");
+    // C dropped between A and X: still B's place, the first ready row below.
+    expect(dropTarget(rows, ready, "C", 1)).toBe("B");
+    // A dropped between B and Y: B's place.
+    expect(dropTarget(rows, ready, "A", 2)).toBe("B");
     // A dropped between A's own next row X and B: nothing moves.
     expect(dropTarget(rows, ready, "A", 1)).toBeNull();
   });

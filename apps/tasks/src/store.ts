@@ -223,6 +223,44 @@ export async function saveProject(project: Project): Promise<void> {
   await saveProjects([project], null);
 }
 
+/** What `applyChange` did: the project as stored and as changed, or null for no change. */
+export type Updated = { before: Project; after: Project } | null;
+
+/**
+ * The decision inside `updateProject`, over the record as read: null when the project is not
+ * stored or `change` changes nothing. Throws when the record cannot be read by this version.
+ */
+export function applyChange(
+  record: unknown,
+  change: (project: Project) => Project | null
+): Updated {
+  if (record === undefined) return null;
+  const decoded = decodeRecords([record]);
+  if (!decoded.ok) throw new Error(decoded.problems.join(" "));
+  const before = decoded.projects[0];
+  const after = change(before);
+  return !after || after === before ? null : { before, after };
+}
+
+/**
+ * Changes one stored project: reads it, runs `change` on it and saves what it returns, all in
+ * one transaction, so a change made in another tab since this one last loaded is never written
+ * over. `change` runs synchronously inside the transaction. Resolves with the project before and
+ * after once saved, or null when nothing was saved (gone, or no change).
+ */
+export async function updateProject(
+  id: string,
+  change: (project: Project) => Project | null
+): Promise<Updated> {
+  const updated = await writing(async (store) => {
+    const result = applyChange(await request(store.get(id)), change);
+    if (result) store.put(encodeRecord(result.after));
+    return result;
+  });
+  if (updated) announce();
+  return updated;
+}
+
 /**
  * Saves several projects at once, all or none (an import), deleting `replace` in the same
  * transaction when given (the untouched first-visit project an import replaces). Rejects, saving

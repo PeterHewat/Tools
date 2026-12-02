@@ -6,6 +6,7 @@
  */
 import { debounce, iconSvg } from "@tools/ui";
 import { createAfterSearch } from "./after-search.js";
+import { composing } from "./keyboard.js";
 import { afterOptions, readyIds } from "./model.js";
 import type { Project, Task } from "./types.js";
 
@@ -127,6 +128,7 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
     if (!holding) commitTitle();
   });
   title.addEventListener("keydown", (e) => {
+    if (composing(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       commitTitle();
@@ -242,7 +244,7 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   element.append(top, note, links, search.element, actions, moves, message);
 
   element.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.defaultPrevented) {
+    if (e.key === "Escape" && !e.defaultPrevented && !composing(e)) {
       e.preventDefault();
       hooks.close();
     }

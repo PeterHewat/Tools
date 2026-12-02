@@ -348,6 +348,17 @@ export function moveDown(project: Project, taskId: string, listed: readonly stri
 export const moveToTop = (project: Project, taskId: string, listed: readonly string[]) =>
   moveReady(project, taskId, listed, 0);
 
+/** Move to where `targetId`, another listed ready task, is now (a drop). */
+export const moveNextTo = (
+  project: Project,
+  taskId: string,
+  listed: readonly string[],
+  targetId: string
+): MoveResult => {
+  const to = readyPosition(project, targetId, listed);
+  return to < 0 ? { project } : moveReady(project, taskId, listed, to);
+};
+
 /** The listed tasks that are ready, in the project's order whatever order they were listed in. */
 function listedReady(project: Project, byId: Lookup, listed: readonly string[]): string[] {
   const shown = new Set(listed);

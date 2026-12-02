@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   EMPTY_FROZEN,
+  keepRow,
   listNames,
   placeAllRows,
   placeRows,
@@ -114,6 +115,17 @@ describe("placeRows", () => {
       done: [],
     });
   });
+
+  test("with Blocked folded, a chain after a blocked task stays shown in Ready", () => {
+    let p = make("A", "B:A");
+    p = addTaskAfter(p, "C", "C", "B");
+    const placed = new Set(["C"]);
+    expect(placeRows(settle(p, placed), p, placed, undefined, false)).toEqual({
+      ready: ["A", "C"],
+      blocked: ["B"],
+      done: [],
+    });
+  });
 });
 
 describe("waitsOf", () => {
@@ -217,5 +229,47 @@ describe("reorder", () => {
     const frozen = { ...settle(p), ready: ["A", "B"], blocked: ["C"] };
     const moved = { ...p, tasks: [p.tasks[2], p.tasks[1], p.tasks[0]] };
     expect(reorder(frozen, moved)).toMatchObject({ ready: ["B", "A"], blocked: ["C"] });
+  });
+});
+
+describe("keepRow", () => {
+  test("a ticked row opened at once stays in Ready, at its place, until the next settle", () => {
+    const p = make("A", "B", "C");
+    const before = settle(p);
+    const after = tick(p, "B", 5);
+    const shown = placeRows(before, after);
+    const kept = keepRow(settle(after), before, shown, after, "B");
+    expect(placeRows(kept, after)).toEqual({ ready: ["A", "B", "C"], blocked: [], done: [] });
+    expect(waitsOf(kept, after, "B")).toEqual([]);
+    // The next settle puts it in Done.
+    expect(placeRows(settle(after), after).done).toEqual(["B"]);
+  });
+
+  test("a row waiting again stays in Ready; a row unlocked stays in Blocked with its waits", () => {
+    const p = make("*A", "B:A", "C", "D:C");
+    const before = settle(p);
+    const after = tick(untick(p, "A"), "C", 2);
+    const shown = placeRows(before, after);
+    expect(shown).toEqual({ ready: ["B", "C"], blocked: ["D"], done: ["A"] });
+    const keptB = keepRow(settle(after), before, shown, after, "B");
+    expect(placeRows(keptB, after).ready).toEqual(["A", "B", "D"]);
+    const keptD = keepRow(settle(after), before, shown, after, "D");
+    expect(placeRows(keptD, after).blocked).toEqual(["B", "D"]);
+    expect(waitsOf(keptD, after, "D")).toEqual(["C"]);
+  });
+
+  test("in the Goal view, a row no longer in the goal's way stays shown", () => {
+    const p = make("T", "G:T");
+    const before = settleGoal(p, "G");
+    const after = tick(p, "T", 3);
+    const shown = placeRows(before, after, new Set(), new Set(goalSetOf(after, "G")));
+    const kept = keepRow(settleGoal(after, "G"), before, shown, after, "T");
+    expect(placeRows(kept, after, new Set(), new Set(goalSetOf(after, "G"))).ready).toEqual(["T"]);
+  });
+
+  test("a task not shown is left as settled", () => {
+    const p = make("A");
+    const next = settle(p);
+    expect(keepRow(next, next, { ready: [], blocked: [], done: [] }, p, "A")).toBe(next);
   });
 });

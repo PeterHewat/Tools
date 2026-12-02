@@ -16,8 +16,11 @@ import {
   EMPTY_FROZEN,
   type Frozen,
   type FrozenAll,
+  keepRow,
+  placeAllRows,
   placeRows,
   reorder,
+  type Sections,
   settle,
   settleAll,
   settleGoal,
@@ -45,7 +48,7 @@ import {
   goalSet,
   type MoveResult,
   moveDown,
-  moveReady,
+  moveNextTo,
   moveToTop,
   moveUp,
   newId,
@@ -67,7 +70,14 @@ import {
 } from "./prefs.js";
 import { bindQuickAdd } from "./quick-add.js";
 import { createSettleTimer } from "./settle.js";
-import { deleteProject, loadProjects, saveProject, saveProjects } from "./store.js";
+import {
+  deleteProject,
+  loadProjects,
+  saveProject,
+  type Loaded,
+  saveProjects,
+  updateProject,
+} from "./store.js";
 import { exportFile, freeName, parseImport } from "./transfer.js";
 import type { Project, Task } from "./types.js";
 
@@ -99,8 +109,11 @@ export interface App {
   setView(view: View): void;
   /** Puts an "after <task>" tag in the quick-add field (Add next step), or removes it. */
   setTag(taskId: string | null): void;
-  /** Opens a task's editor in its row, in the open project (settles first). */
-  openEditor(taskId: string): void;
+  /**
+   * Opens a task's editor in its row, in the open project. It settles first, all but the row,
+   * which stays where it is shown (`shown`, by default the rows as last drawn).
+   */
+  openEditor(taskId: string, shown?: Sections): void;
   /** Closes the editor, saving what is typed, and settles. */
   closeEditor(): void;
   /** Shows a save failure (or any problem) in the alert line; null clears it. */
@@ -119,8 +132,12 @@ export function startApp(
   let view = resolveView(stored, projects, prefs.lastProject);
   let frozen: Frozen = EMPTY_FROZEN;
   let frozenAll: FrozenAll = {};
-  /** Done state each task had before its tick or untick since the last settle, by task ID. */
-  const undo = new Map<string, number | null>();
+  /**
+   * For each task ticked or unticked since the last settle, by task ID: the done state it had
+   * before and the one this tab gave it. Ticking it again restores `before` while it still has
+   * `set` (no other tab has changed it since).
+   */
+  const undo = new Map<string, { before: number | null; set: number | null }>();
   /** Tasks added in the quick-add field while it still has focus: shown where they were put. */
   const placed = new Set<string>();
   let tagId: string | null = null;
@@ -130,6 +147,10 @@ export function startApp(
   let listed: string[] = [];
   /** A redraw held back while a row is dragged. */
   let drawLater = false;
+  /** The open project's rows as last drawn, or null in All projects. */
+  let lastRows: Sections | null = null;
+  /** The row the next settle leaves where it is shown (a task being opened). */
+  let keeping: { taskId: string; shown: Sections } | null = null;
 
   const main = byId("app");
   const statusEl = byId("status");
@@ -194,14 +215,17 @@ export function startApp(
       if (project && goal) {
         const rows = placeRows(frozen, project, placed, new Set(goalSet(project, goal.id)));
         listed = goal.doneAt === null ? rows.ready : [];
+        lastRows = rows;
         renderGoal(main, project, goal, rows, frozen, listActions, editing);
       } else if (project) {
-        const rows = placeRows(frozen, project, placed);
-        listed = rows.ready;
         const unfolded = unfoldedIn(prefs, project.id);
+        const rows = placeRows(frozen, project, placed, undefined, unfolded.blocked);
+        listed = rows.ready;
+        lastRows = rows;
         renderProject(main, project, rows, frozen, unfolded, listActions, editing);
       } else {
         listed = [];
+        lastRows = null;
         renderAll(main, projects, frozenAll, listActions);
       }
     };
@@ -228,9 +252,12 @@ export function startApp(
     const anchor: Anchor = captureAnchor(main, topEdge());
     const project = current();
     const goal = goalOf(project);
+    const before = frozen;
     if (project && goal) frozen = settleGoal(project, goal.id, placed);
     else if (project) frozen = settle(project, placed);
     else frozenAll = settleAll(projects);
+    if (project && keeping)
+      frozen = keepRow(frozen, before, keeping.shown, project, keeping.taskId);
     undo.clear();
     status = "";
     render();
@@ -243,7 +270,7 @@ export function startApp(
   let queue: Promise<unknown> = Promise.resolve();
 
   const replace = (project: Project) => {
-    projects = projects.map((p) => (p.id === project.id ? project : p)).sort(byName);
+    projects = [...projects.filter((p) => p.id !== project.id), project].sort(byName);
   };
 
   /** Runs storage work after every write queued before it, so writes land in the order made. */
@@ -255,11 +282,11 @@ export function startApp(
 
   const commit: App["commit"] = (projectId, change, saved) =>
     queued(async () => {
-      const before = find(projectId);
-      if (!before) return null;
-      const after = change(before);
-      if (!after || after === before) return null;
-      await saveProject(after);
+      // The change is made to the project as stored, in the transaction that saves it, so what
+      // another tab saved since this one last loaded is never written over.
+      const updated = await updateProject(projectId, change);
+      if (!updated) return null;
+      const { before, after } = updated;
       replace(after);
       saved?.(before, after);
       alert(null);
@@ -275,14 +302,20 @@ export function startApp(
         (p) => {
           const task = p.tasks.find((t) => t.id === taskId);
           if (!task) return null;
-          restoring = undo.has(taskId);
-          const to = restoring ? undo.get(taskId)! : task.doneAt === null ? Date.now() : null;
+          // Ticking again restores what it was, unless another tab has changed it since.
+          const last = undo.get(taskId);
+          restoring = last !== undefined && last.set === task.doneAt;
+          const to = restoring ? last!.before : task.doneAt === null ? Date.now() : null;
           return to === null ? untick(p, taskId) : tick(p, taskId, to);
         },
         (before, after) => {
           if (restoring) undo.delete(taskId);
-          else undo.set(taskId, before.tasks.find((t) => t.id === taskId)!.doneAt);
           const task = after.tasks.find((t) => t.id === taskId)!;
+          if (!restoring)
+            undo.set(taskId, {
+              before: before.tasks.find((t) => t.id === taskId)!.doneAt,
+              set: task.doneAt,
+            });
           status = tickMessage(
             task,
             tickEffect(before, after, taskId),
@@ -318,13 +351,19 @@ export function startApp(
     main.querySelector<HTMLElement>(`[data-row="${CSS.escape(taskId)}"]`);
   const focusOn = (key: string) => focusByKey(main, key);
 
-  function openEditor(taskId: string) {
+  function openEditor(taskId: string, shown: Sections | null = lastRows) {
     const project = current();
     const task = project?.tasks.find((t) => t.id === taskId);
     if (!task) return;
     if (editor?.taskId === taskId) return editor.focusTitle();
     closeEditor(false);
-    timer.settleNow();
+    // Everything else settles; the row stays where it is shown until the editor closes.
+    keeping = shown && { taskId, shown };
+    try {
+      timer.settleNow();
+    } finally {
+      keeping = null;
+    }
     editor = createEditor(task, editorHooks);
     render();
     editor.focusTitle();
@@ -431,6 +470,11 @@ export function startApp(
     close: () => closeEditor(),
     addNextStep(taskId) {
       closeEditor(false);
+      // The Goal view of a done goal has no quick-add field: the chain is typed in Ready.
+      const project = current();
+      const goal = goalOf(project);
+      if (project && goal && goal.doneAt !== null)
+        setView({ kind: "ready", projectId: project.id });
       setTag(taskId);
     },
     focus(taskId) {
@@ -472,9 +516,9 @@ export function startApp(
     drop(taskId, rows, gap) {
       const project = current();
       if (!project) return;
-      const to = dropTarget(rows, new Set(readyIds(project)), taskId, gap);
-      if (to === null) return;
-      void move(taskId, (p) => moveReady(p, taskId, rows, to)).then((stopped) => {
+      const target = dropTarget(rows, new Set(readyIds(project)), taskId, gap);
+      if (target === null) return;
+      void move(taskId, (p) => moveNextTo(p, taskId, rows, target)).then((stopped) => {
         if (!stopped) return;
         status = `${titleIn(current(), taskId)} comes after ${stopped}`;
         render();
@@ -491,8 +535,12 @@ export function startApp(
   const listActions = {
     toggle: (projectId: string, taskId: string) => void toggle(projectId, taskId),
     open(projectId: string, taskId: string) {
-      if (view.kind === "all") setView({ kind: "ready", projectId });
-      openEditor(taskId);
+      if (view.kind !== "all") return openEditor(taskId);
+      // The row stays in Ready, where All projects showed it, even if it was ticked.
+      const project = find(projectId);
+      const ready = project ? placeAllRows(frozenAll, project) : [];
+      setView({ kind: "ready", projectId });
+      openEditor(taskId, { ready, blocked: [], done: [] });
     },
     fold(section: "blocked" | "done", open: boolean) {
       const project = current();
@@ -634,9 +682,21 @@ export function startApp(
     } catch (error) {
       return failed("Deleting the project", error);
     }
-    projects = projects.filter((p) => p.id !== project.id);
-    if (replacement) projects.push(replacement);
-    projects.sort(byName);
+    // Read the list again: another tab may have made a project this one has not seen yet.
+    let loaded: Loaded | null = null;
+    try {
+      loaded = await queued(() => loadProjects(newId));
+    } catch {
+      // Then the list this tab has will do.
+    }
+    if (loaded && !loaded.ok) return location.reload();
+    if (loaded) projects = loaded.projects;
+    else {
+      projects = projects.filter((p) => p.id !== project.id);
+      if (replacement) projects.push(replacement);
+      projects.sort(byName);
+      if (!projects.length) return location.reload();
+    }
     prefs = prunePrefs(prefs, projects);
     writePrefs(prefs);
     alert(null);
@@ -680,19 +740,31 @@ export function startApp(
     importFile: () => void importFile(),
   });
 
-  /** Another tab saved: show what is stored now, keeping the frozen layout. */
+  /**
+   * Another tab saved, or this one is shown again: show what is stored now, keeping the frozen
+   * layout, in the stored order (another tab may have moved tasks), as a move does.
+   */
   async function reload(onFailure: () => void) {
     let loaded;
     try {
-      loaded = await loadProjects(newId);
+      loaded = await queued(() => loadProjects(newId));
     } catch {
       return;
     }
     if (!loaded.ok) return onFailure();
     projects = loaded.projects;
     const next = resolveView(view, projects, prefs.lastProject);
-    if (JSON.stringify(next) !== JSON.stringify(view)) setView(next);
-    else render();
+    if (JSON.stringify(next) !== JSON.stringify(view)) return setView(next);
+    const project = current();
+    if (project) frozen = reorder(frozen, project);
+    else
+      frozenAll = Object.fromEntries(
+        Object.entries(frozenAll).map(([id, f]) => {
+          const p = find(id);
+          return [id, p ? reorder(f, p) : f];
+        })
+      );
+    render();
   }
 
   // What is typed in the editor and not saved yet is saved before the tab is left or closed.

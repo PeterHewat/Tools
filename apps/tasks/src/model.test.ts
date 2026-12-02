@@ -12,6 +12,7 @@ import {
   isReady,
   isValidOrder,
   moveDown,
+  moveNextTo,
   moveReady,
   moveToTop,
   moveUp,
@@ -268,6 +269,17 @@ describe("moves", () => {
     const p = make("A", "B", "C");
     expect(order(moveReady(p, "C", ["C", "A", "B"], 1).project)).toBe("A C B");
     expect(order(moveUp(p, "C", ["B", "C", "A"]).project)).toBe("A C B");
+  });
+
+  test("a drop takes the target task's place in the project as it is when saved", () => {
+    const p = make("A", "B", "C");
+    expect(order(moveNextTo(p, "A", readyIds(p), "B").project)).toBe("B A C");
+    // Another tab put C first since the rows were drawn: A still lands where B is.
+    const q = make("C", "A", "B");
+    expect(order(moveNextTo(q, "A", ["A", "B", "C"], "B").project)).toBe("C B A");
+    expect(order(moveNextTo(q, "B", ["A", "B", "C"], "C").project)).toBe("B C A");
+    // A target gone or not ready moves nothing.
+    expect(moveNextTo(p, "A", readyIds(p), "Z").project).toBe(p);
   });
 
   test("a task that is not ready, not listed or already at the end does not move", () => {

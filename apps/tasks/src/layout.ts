@@ -67,7 +67,8 @@ export function settle(project: Project, leave: ReadonlySet<string> = new Set())
  * hold. Those go in the section they belong in now, at their place in the project's order (in
  * Done, by when they were ticked). A task in `placed` (added in the quick-add field, which still
  * has focus) stays where it was put instead: a ready one in Ready, and a blocked one in Ready too
- * when a task it comes after is shown there, so a chain can be watched as it is typed. With
+ * unless a task it comes after is shown in an unfolded Blocked (`blockedShown`), so a chain can be
+ * watched as it is typed rather than vanishing into a folded section. With
  * `include` (the Goal view), a task the frozen layout does not hold is added only when it is in
  * `include` or `placed`.
  */
@@ -75,7 +76,8 @@ export function placeRows(
   frozen: Frozen,
   project: Project,
   placed: ReadonlySet<string> = new Set(),
-  include?: ReadonlySet<string>
+  include?: ReadonlySet<string>,
+  blockedShown = true
 ): Sections {
   const byId = lookup(project);
   const index = new Map(project.tasks.map((t, i) => [t.id, i]));
@@ -109,7 +111,11 @@ export function placeRows(
   for (const t of project.tasks) {
     if (shown.has(t.id) || (include && !include.has(t.id) && !placed.has(t.id))) continue;
     let section = sectionOf(t, ready);
-    if (placed.has(t.id) && section === "blocked" && t.after.some((a) => rows.ready.includes(a)))
+    if (
+      placed.has(t.id) &&
+      section === "blocked" &&
+      !(blockedShown && t.after.some((a) => rows.blocked.includes(a)))
+    )
       section = "ready";
     if (section === "done") insertByTime(rows.done, t.id);
     else insertByOrder(rows[section], t.id);
@@ -160,6 +166,50 @@ export function reorder(frozen: Frozen, project: Project): Frozen {
   const at = (id: string) => index.get(id) ?? project.tasks.length;
   const sort = (ids: string[]) => [...ids].sort((a, b) => at(a) - at(b));
   return { ...frozen, ready: sort(frozen.ready), blocked: sort(frozen.blocked) };
+}
+
+/**
+ * A settle that leaves one row where it is shown: opening a task settles the view, but its row
+ * stays in the section and place it was shown in (`shown`, the rows as last drawn) while its
+ * editor is open, so the editor never opens in a folded section or out of the view. `next` is the
+ * settled layout, `before` the layout the row was drawn from (for what a Blocked row names in its
+ * "after …"). A task `shown` does not hold is left as `next` has it.
+ */
+export function keepRow(
+  next: Frozen,
+  before: Frozen,
+  shown: Sections,
+  project: Project,
+  taskId: string
+): Frozen {
+  const section = (["ready", "blocked", "done"] as const).find((s) => shown[s].includes(taskId));
+  if (!section) return next;
+  const without = (ids: string[]) => ids.filter((id) => id !== taskId);
+  const kept: Frozen = {
+    ready: without(next.ready),
+    blocked: without(next.blocked),
+    done: without(next.done),
+    waits: { ...next.waits },
+  };
+  const waits = waitsOf(before, project, taskId);
+  delete kept.waits[taskId];
+  // Next to the nearest row the settled section still holds, above it then below it; failing
+  // both, at its place in the project's order.
+  const list = kept[section];
+  const at = shown[section].indexOf(taskId);
+  const prev = shown[section].slice(0, at).findLast((id) => list.includes(id));
+  const below = shown[section].slice(at + 1).find((id) => list.includes(id));
+  let pos: number;
+  if (prev !== undefined) pos = list.indexOf(prev) + 1;
+  else if (below !== undefined) pos = list.indexOf(below);
+  else {
+    const index = new Map(project.tasks.map((t, i) => [t.id, i]));
+    const mine = index.get(taskId) ?? project.tasks.length;
+    pos = list.filter((id) => (index.get(id) ?? project.tasks.length) < mine).length;
+  }
+  list.splice(pos, 0, taskId);
+  if (section === "blocked") kept.waits[taskId] = waits;
+  return kept;
 }
 
 /** All projects: each project's sections at the last settle, by project ID. */

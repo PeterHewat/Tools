@@ -87,13 +87,19 @@ async function boot() {
   const draft = readView();
   const { app, reload } = startApp(loaded.projects, readPrefs(), draft.view, !draft.error);
   if (draft.error) app.alert(draft.error);
-  onStoreChange(
-    () =>
-      void reload(() => {
-        // Another tab saved in a format this one does not read: reloading shows what to do.
-        location.reload();
-      })
-  );
+  const refresh = () =>
+    void reload(() => {
+      // Another tab saved in a format this one does not read: reloading shows what to do.
+      location.reload();
+    });
+  onStoreChange(refresh);
+  // A page restored from the back-forward cache, or a tab shown again, may have missed a change.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) refresh();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
+  });
 }
 
 void boot();

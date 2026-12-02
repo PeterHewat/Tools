@@ -80,7 +80,8 @@ words.
   that is not done, then every task those come after that is not done, and so on. The search
   stops at done tasks, which hold nothing up. There is no Done section, so a task ticked here
   leaves the view when it settles, and Blocked is always unfolded. When the goal is done, the
-  pinned row says so, nothing is left below it and the quick-add field is hidden. Closing the
+  pinned row is ticked, "This goal is done." is all that is left below it and the quick-add field
+  is hidden. Closing the
   pinned row, or deleting the goal, returns to Ready.
 - **All projects**: what can be done now, everywhere. It shows every project's ready tasks under
   the project's name, with projects in name order and each group in its project's order. A
@@ -101,13 +102,15 @@ cannot be dragged.
 
 The view settles three seconds after the last tick or untick, counting only time with no finger
 down and no scrolling. It settles at once when the person opens a task, adds one, or changes
-project or view. Folding a section does not settle it. When it settles, every task moves to the
+project or view; opening a task settles every row but its own, which stays where it was shown
+(even ticked, in Ready) until its editor closes. Folding a section does not settle it. When it settles, every task moves to the
 section it now belongs in: done tasks into Done (or out of the Goal and All projects views),
 tasks that became ready into Ready, and reopened tasks and the tasks waiting on them again into
 Blocked. The row at the top of the screen stays where it is while rows above it leave or arrive.
 Rows move without animation when the system asks for reduced motion.
 
-Until the view settles, ticking a row again undoes its tick exactly. A status line at the bottom of
+Until the view settles, ticking a row again undoes its tick exactly, unless another tab has
+changed it since; then the tap is a new tick or untick. A status line at the bottom of
 the view, just above the quick-add field where there is one, says what the latest tick unlocked:
 "Unlocked: Paint walls, Sand walls and 3 more" (up to three names, then two and a count). For a
 reopened task, it says which tasks wait for it again: "Waiting again for Buy paint: Paint walls". In
@@ -132,7 +135,8 @@ any other link is a search in the task's editor.
   moves to the new task, so typing several steps in a row builds a chain. Removing the tag (its
   close button, or Backspace in the empty field) goes back to adding ready tasks. The tag is dropped
   when its task is deleted or the project or view changes, and it is not kept across a reload.
-  Ticking its task keeps it.
+  Ticking its task keeps it. In the Goal view of a done goal, which has no quick-add field, Add
+  next step returns to Ready first.
 - While the quick-add field has focus, the tasks added in it stay shown where they were placed,
   blocked ones too, each marked with what it comes after, and the newest is scrolled into view.
   They take their sections when the field loses focus. So a chain can be watched as it is typed,
@@ -175,8 +179,10 @@ The tab's draft (sessionStorage, `readDraft`) keeps the open project, the view a
 reload shows the same thing. A goal that is no longer in the open project returns the view to Ready.
 The preferences in localStorage (`tools.tasks.prefs`) keep the project a new tab opens on (the one
 last opened) and which of Blocked and Done are unfolded in each project's Ready view. The Goal
-view's unfolded Blocked does not change them. Each save tells the app's other open tabs
-(`BroadcastChannel`), which reload what they show. The app calls `navigator.storage.persist()`.
+view's unfolded Blocked does not change them. Each change is made to the project as stored, read
+and written in one transaction, so a change saved in another tab is never written over. Each save
+tells the app's other open tabs (`BroadcastChannel`), which reload what they show; a tab also
+reloads it when it is shown again or restored from the back-forward cache. The app calls `navigator.storage.persist()`.
 
 Browser storage is not a backup, so **Export** writes every project as one JSON file carrying a
 format version. **Import** checks the whole file first: its version, links to tasks that are
