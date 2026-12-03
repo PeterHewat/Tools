@@ -2,22 +2,24 @@
  * What Tasks remembers outside the project store.
  *
  * - Preferences (localStorage `tools.tasks.prefs`, the whole app): the project a new tab opens on
- *   and which of Blocked and Done are unfolded in each project's Ready view. Read field by field,
+ *   and which of To do, Blocked and Done are unfolded in each project's view. Read field by field,
  *   anything missing or unknown given its default.
  * - The tab's view (its draft, sessionStorage via `readDraft`): the open project or All projects,
- *   so a reload shows the same thing. `resolveView` turns it into one that fits the
- *   projects as they are now.
+ *   and the tags chosen in the filter, so a reload shows the same thing. `resolveView` turns the
+ *   view into one that fits the projects as they are now. A missing tag list is none chosen.
  */
 import { readDraft, readStored, writeDraft, writeStored } from "@tools/ui";
 import { byName } from "./format.js";
+import { cleanTag, sameTag } from "./tags.js";
 import type { Project } from "./types.js";
 
 const PREFS_KEY = "tools.tasks.prefs";
 const SLUG = "tasks";
 const DRAFT_VERSION = 1;
 
-/** Which sections of a project's Ready view are unfolded. */
+/** Which sections of a project view are unfolded. To do (`ready`) starts open; the others start folded. */
 export interface Unfolded {
+  ready: boolean;
   blocked: boolean;
   done: boolean;
 }
@@ -25,11 +27,15 @@ export interface Unfolded {
 export interface Prefs {
   /** The project last opened, which a new tab opens on. */
   lastProject: string | null;
-  /** By project ID; a project with no entry has both folded. */
+  /** By project ID; a project with no entry has To do open and the others folded. */
   unfolded: Record<string, Unfolded>;
 }
 
-export const FOLDED: Unfolded = { blocked: false, done: false };
+export const FOLDED: Unfolded = { ready: true, blocked: false, done: false };
+
+/** True when every section is at its starting position, so nothing needs storing. */
+const atDefault = (unfolded: Unfolded): boolean =>
+  unfolded.ready && !unfolded.blocked && !unfolded.done;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -41,8 +47,12 @@ export function decodePrefs(raw: unknown): Prefs {
   if (isObject(stored.unfolded))
     for (const [id, value] of Object.entries(stored.unfolded)) {
       if (!isObject(value)) continue;
-      const entry = { blocked: value.blocked === true, done: value.done === true };
-      if (entry.blocked || entry.done) unfolded.push([id, entry]);
+      const entry = {
+        ready: value.ready !== false,
+        blocked: value.blocked === true,
+        done: value.done === true,
+      };
+      if (!atDefault(entry)) unfolded.push([id, entry]);
     }
   return {
     lastProject: typeof stored.lastProject === "string" ? stored.lastProject : null,
@@ -60,12 +70,12 @@ export function writePrefs(prefs: Prefs): void {
 export const unfoldedIn = (prefs: Prefs, projectId: string): Unfolded =>
   (Object.hasOwn(prefs.unfolded, projectId) && prefs.unfolded[projectId]) || FOLDED;
 
-/** The prefs with one project's sections set; an entry with both folded is left out. */
+/** The prefs with one project's sections set; an entry still at the start is left out. */
 export function withUnfolded(prefs: Prefs, projectId: string, unfolded: Unfolded): Prefs {
   const { [projectId]: _, ...rest } = prefs.unfolded;
   return {
     ...prefs,
-    unfolded: unfolded.blocked || unfolded.done ? { ...rest, [projectId]: unfolded } : rest,
+    unfolded: atDefault(unfolded) ? rest : { ...rest, [projectId]: unfolded },
   };
 }
 
@@ -95,24 +105,39 @@ export function decodeView(raw: unknown): View | null {
   return null;
 }
 
-/**
- * This tab's view, or null when it has none. A draft this version cannot read (the app is not
- * released, so it fails closed) also gives null, with `error` saying so.
- */
-export function readView(): { view: View | null; error?: string } {
-  const draft = readDraft(SLUG, DRAFT_VERSION);
-  const view = decodeView(draft.value.view);
-  return draft.error ? { view, error: draft.error } : { view };
+/** Chosen tags from a draft: short names, each once. Anything else is left out. */
+export function decodeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const tags: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const tag = cleanTag(item);
+    if (!tag || tags.some((t) => sameTag(t, tag))) continue;
+    tags.push(tag);
+  }
+  return tags;
 }
 
-export function writeView(view: View): void {
-  writeDraft(SLUG, DRAFT_VERSION, { view });
+/**
+ * This tab's view, or null when it has none, and the tags its filter had chosen. A draft this
+ * version cannot read also gives null, with
+ * `error` saying so.
+ */
+export function readView(): { view: View | null; tags: string[]; error?: string } {
+  const draft = readDraft(SLUG, DRAFT_VERSION);
+  const view = decodeView(draft.value.view);
+  const tags = decodeTags(draft.value.tags);
+  return draft.error ? { view, tags, error: draft.error } : { view, tags };
+}
+
+export function writeView(view: View, tags: readonly string[]): void {
+  writeDraft(SLUG, DRAFT_VERSION, { view, tags });
 }
 
 /**
  * The view to show, given the stored one and the projects (never empty). An unknown project
  * falls back to the last opened, then the first by name. All projects needs two or more; with
- * one, it is that one's Ready.
+ * one, it is that one's To do.
  */
 export function resolveView(
   stored: View | null,

@@ -1,0 +1,267 @@
+/**
+ * A line of chips with a field after them, and a list under it that opens on focus and narrows
+ * as you type, marking the part that matches: the editor's tags and what the task comes after.
+ *
+ * A combobox over a listbox: the arrow keys move through the options that can be picked, Enter
+ * picks, Backspace in the empty field removes the last chip, and Escape clears what was typed,
+ * then hides the list. The field is one line, so a chip added does not move the rows below: the
+ * line scrolls sideways instead.
+ */
+import { iconSvg } from "@tools/ui";
+import { composing } from "./keyboard.js";
+import { oneLineField } from "./one-line.js";
+
+export interface ChipOption {
+  key: string;
+  label: string;
+  /** Said after the label, such as "done". */
+  note?: string;
+  disabled?: boolean;
+  /** "Add '…'": shown as typed, not marked. */
+  add?: boolean;
+}
+
+export interface Chip {
+  key: string;
+  label: string;
+  done?: boolean;
+  /** Its remove button's name. */
+  remove: string;
+}
+
+export interface ChipFieldHooks {
+  /** The options for what is typed now. */
+  options(query: string): ChipOption[];
+  pick(option: ChipOption, query: string): void;
+  remove(key: string): void;
+  /** Focus left the field with text typed, not to an option. */
+  left?(query: string): void;
+}
+
+export interface ChipFieldText {
+  /** The field's name, and what it shows when empty. */
+  field: string;
+  chips: string;
+  list: string;
+  /** Its `data-focus`, which keeps focus on it across a redraw. */
+  focus: string;
+  enterKeyHint: string;
+}
+
+export interface ChipField {
+  element: HTMLElement;
+  input: HTMLTextAreaElement;
+  setChips(chips: readonly Chip[]): void;
+  /** Lists the options again, keeping what is typed. */
+  refresh(): void;
+}
+
+let fields = 0;
+
+/** The parts of `label` that match `query`, marked. */
+function highlighted(label: string, query: string): Node {
+  const q = query.trim();
+  if (!q) return document.createTextNode(label);
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const match of label.matchAll(re)) {
+    const at = match.index;
+    const text = match[0];
+    if (at === undefined || !text) continue;
+    if (at > last) frag.append(label.slice(last, at));
+    const mark = document.createElement("mark");
+    mark.className = "tasks-tag-match";
+    mark.textContent = text;
+    frag.append(mark);
+    last = at + text.length;
+  }
+  if (last === 0) return document.createTextNode(label);
+  if (last < label.length) frag.append(label.slice(last));
+  return frag;
+}
+
+export function createChipField(
+  className: string,
+  text: ChipFieldText,
+  hooks: ChipFieldHooks
+): ChipField {
+  const prefix = `chips-${++fields}`;
+  const element = document.createElement("div");
+  element.className = `tasks-chip-box ${className}`;
+  const field = document.createElement("div");
+  field.className = "tasks-tag-field";
+  const chipList = document.createElement("ul");
+  chipList.className = "tasks-tag-chips";
+  chipList.setAttribute("aria-label", text.chips);
+  const input = oneLineField("tasks-tag-input");
+  input.placeholder = text.field;
+  input.enterKeyHint = text.enterKeyHint;
+  input.dataset.focus = text.focus;
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-label", text.field);
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("aria-controls", `${prefix}-list`);
+  const list = document.createElement("ul");
+  list.className = "tasks-search-list tasks-tag-suggest";
+  list.id = `${prefix}-list`;
+  list.hidden = true;
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", text.list);
+  field.append(chipList, input);
+  element.append(field, list);
+
+  let chips: readonly Chip[] = [];
+  let options: ChipOption[] = [];
+  /** The option Enter picks, by index; -1 when none can be picked. */
+  let active = 0;
+  /** Escape hid the list; the next focus or keystroke shows it again. */
+  let held = false;
+  /** The press landed on an option, which picks itself. */
+  let picking = false;
+
+  const usable = (i: number) => !!options[i] && !options[i].disabled;
+
+  function draw(reveal = false) {
+    options = hooks.options(input.value);
+    if (!usable(active)) active = options.findIndex((o) => !o.disabled);
+    const open = !held && document.activeElement === input && options.length > 0;
+    list.replaceChildren(
+      ...options.map((option, i) => {
+        const li = document.createElement("li");
+        li.className = "tasks-search-option";
+        li.id = `${prefix}-opt-${i}`;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(i === active));
+        if (option.disabled) li.setAttribute("aria-disabled", "true");
+        if (option.add) li.dataset.add = "";
+        const label = document.createElement("span");
+        label.className = "tasks-search-label";
+        label.append(option.add ? option.label : highlighted(option.label, input.value));
+        li.append(label);
+        if (option.note) {
+          const note = document.createElement("span");
+          note.className = "tasks-search-note";
+          note.textContent = option.note;
+          li.append(note);
+        }
+        // Keeps focus, and the phone's keyboard, in the field.
+        li.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          picking = true;
+          // A press that slides off never clicks, so what was typed must still be kept on blur.
+          const end = (ev: Event) => {
+            document.removeEventListener("pointerup", end);
+            document.removeEventListener("pointercancel", end);
+            const onOption =
+              ev.type === "pointerup" && ev.target instanceof Node && li.contains(ev.target);
+            if (!onOption) picking = false;
+          };
+          document.addEventListener("pointerup", end);
+          document.addEventListener("pointercancel", end);
+        });
+        li.addEventListener("click", () => {
+          picking = false;
+          if (!option.disabled) choose(option);
+        });
+        return li;
+      })
+    );
+    list.hidden = !open;
+    input.setAttribute("aria-expanded", String(open));
+    if (open && active >= 0) {
+      input.setAttribute("aria-activedescendant", `${prefix}-opt-${active}`);
+      if (reveal) list.children[active]?.scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  }
+
+  function choose(option: ChipOption) {
+    const query = input.value;
+    input.value = "";
+    active = 0;
+    hooks.pick(option, query);
+    draw();
+  }
+
+  function step(by: number) {
+    let i = active;
+    do i += by;
+    while (i >= 0 && i < options.length && !usable(i));
+    if (usable(i)) active = i;
+    draw(true);
+  }
+
+  input.addEventListener("focus", () => {
+    held = false;
+    active = 0;
+    draw();
+  });
+  input.addEventListener("blur", () => {
+    const fromList = picking;
+    picking = false;
+    if (!fromList && input.value.trim()) hooks.left?.(input.value);
+    draw();
+  });
+  input.addEventListener("input", () => {
+    held = false;
+    active = 0;
+    draw();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (composing(e)) return;
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && options.length) {
+      e.preventDefault();
+      step(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      // Escape leaves the options filled but hidden. Enter picks one only while they are shown.
+      if (!list.hidden && usable(active)) choose(options[active]);
+    } else if (e.key === "Backspace" && !input.value && chips.length) {
+      e.preventDefault();
+      hooks.remove(chips[chips.length - 1].key);
+    } else if (e.key === "Escape" && (input.value || !list.hidden)) {
+      e.preventDefault();
+      e.stopPropagation();
+      // Clear what was typed first, so the full list shows; Escape again hides it.
+      const typed = input.value !== "";
+      input.value = "";
+      active = 0;
+      held = !typed;
+      draw();
+    }
+  });
+
+  return {
+    element,
+    input,
+    setChips(next) {
+      chips = next;
+      chipList.hidden = chips.length === 0;
+      chipList.replaceChildren(
+        ...chips.map((chip) => {
+          const li = document.createElement("li");
+          li.className = "tasks-tag-chip";
+          const name = document.createElement("span");
+          name.className = "tasks-editor-link-name";
+          name.textContent = chip.label;
+          if (chip.done) name.dataset.done = "";
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "tasks-tag-remove";
+          remove.dataset.focus = `${text.focus}:${chip.key}`;
+          remove.setAttribute("aria-label", chip.remove);
+          remove.title = "Remove";
+          remove.append(iconSvg("close"));
+          remove.addEventListener("click", () => hooks.remove(chip.key));
+          li.append(name, remove);
+          return li;
+        })
+      );
+      // Keep the caret in view when a chip takes the room in front of it.
+      field.scrollLeft = field.scrollWidth;
+      draw();
+    },
+    refresh: () => draw(),
+  };
+}

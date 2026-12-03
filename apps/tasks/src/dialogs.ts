@@ -2,6 +2,7 @@
  * Small modal questions: a name to type, a yes or no, a list of problems. One `<dialog>` built
  * for each question and removed once it is answered; Esc or Cancel answers "no".
  */
+import { oneLineField } from "./one-line.js";
 
 interface Built {
   dialog: HTMLDialogElement;
@@ -57,7 +58,7 @@ function ask(dialog: HTMLDialogElement, focus: HTMLElement): Promise<string> {
     });
     dialog.showModal();
     focus.focus();
-    if (focus instanceof HTMLInputElement) focus.select();
+    if (focus instanceof HTMLTextAreaElement) focus.select();
   });
 }
 
@@ -77,10 +78,8 @@ export async function askText(q: TextQuestion): Promise<string | null> {
   label.className = "tasks-dialog-field";
   const span = document.createElement("span");
   span.textContent = q.label;
-  const input = document.createElement("input");
-  input.className = "ui-input";
+  const input = oneLineField("ui-input");
   input.value = q.value;
-  input.autocomplete = "off";
   input.enterKeyHint = "done";
   const problem = document.createElement("p");
   problem.className = "tasks-dialog-problem";

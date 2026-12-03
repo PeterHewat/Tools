@@ -26,6 +26,7 @@ function make(...specs: string[]): Project {
       note: "",
       doneAt: done ? Number(done[1] || 1) : null,
       after: after ? after.split(",") : [],
+      tags: [],
     };
   });
   return { id: "p", name: "Home", tasks };
@@ -39,11 +40,6 @@ describe("settle", () => {
     expect(f.blocked).toEqual(["C", "E"]);
     expect(f.done).toEqual(["D", "F", "A"]);
     expect(f.waits).toEqual({ C: ["B"], E: ["C"] });
-  });
-
-  test("leaves out the tasks asked", () => {
-    const f = settle(make("A", "B:A", "C"), new Set(["B", "C"]));
-    expect(f).toEqual({ ready: ["A"], blocked: [], done: [], waits: {} });
   });
 });
 
@@ -77,46 +73,13 @@ describe("placeRows", () => {
     });
   });
 
-  test("a chain typed in the quick-add field stays in Ready under its first step", () => {
+  test("a next step typed in the quick-add field goes straight to Blocked, under its step", () => {
     let p = make("A", "Z");
+    const frozen = settle(p);
     p = addTaskAfter(p, "B", "B", "A");
     p = addTaskAfter(p, "C", "C", "B");
     p = addTask(p, "D", "D");
-    const placed = new Set(["B", "C", "D"]);
-    const frozen = settle(p, placed);
-    expect(placeRows(frozen, p, placed)).toEqual({
-      ready: ["A", "B", "C", "Z", "D"],
-      blocked: [],
-      done: [],
-    });
-    // Once the field loses focus, they take their sections.
-    expect(placeRows(settle(p), p)).toEqual({
-      ready: ["A", "Z", "D"],
-      blocked: ["B", "C"],
-      done: [],
-    });
-  });
-
-  test("a chain after a blocked task is placed in Blocked", () => {
-    let p = make("A", "B:A");
-    p = addTaskAfter(p, "C", "C", "B");
-    const placed = new Set(["C"]);
-    expect(placeRows(settle(p, placed), p, placed)).toEqual({
-      ready: ["A"],
-      blocked: ["B", "C"],
-      done: [],
-    });
-  });
-
-  test("with Blocked folded, a chain after a blocked task stays shown in Ready", () => {
-    let p = make("A", "B:A");
-    p = addTaskAfter(p, "C", "C", "B");
-    const placed = new Set(["C"]);
-    expect(placeRows(settle(p, placed), p, placed, false)).toEqual({
-      ready: ["A", "C"],
-      blocked: ["B"],
-      done: [],
-    });
+    expect(placeRows(frozen, p)).toEqual({ ready: ["A", "Z", "D"], blocked: ["B", "C"], done: [] });
   });
 });
 

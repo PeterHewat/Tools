@@ -11,8 +11,9 @@ in the one browser it is used in.
   in its own project. Two projects that keep needing to wait on each other are really one.
   There is always at least one project. The first visit opens an empty project called "Tasks",
   and deleting the last project leaves a new, empty "Tasks" in its place.
-- A **task** has a title (never empty), an optional note, a done state (with when it was ticked)
-  and the tasks it comes **after** (its prerequisites). The links form a directed acyclic graph.
+- A **task** has a title (never empty), an optional note, a done state (with when it was ticked),
+  the tasks it comes **after** (its prerequisites) and any number of **tags**. The links form a
+  directed acyclic graph.
   A link that would create a loop cannot be made, so the app never has to report one.
 - A task is **ready** when it is not done and every task it comes after is done. Otherwise it is
   **blocked** and names what it is still waiting on. Only direct links count: once a task is
@@ -72,8 +73,9 @@ never wraps. "‹ Tools Tasks" reduces to "‹" at 425px and narrower (catalog `
 measured as the width where a 15-letter name ("Home renovation") no longer fits in full beside the
 words.
 
-- **Ready**, which a project opens on: the ready tasks, then a **Blocked** section with each
-  task's "after …", then a **Done** section, both folded at first. Each section keeps the
+- **To do**, which a project opens on: the tasks that can be done now, then a **Blocked** section
+  with each task's "after …", then a **Done** section. Each is a section that folds. To do starts
+  open and the other two start folded. Each section keeps the
   project's order, except Done, which shows the most recently ticked first. An empty project
   says to add a task below, and a project with nothing ready says so above Blocked.
 - **All projects**: what can be done now, everywhere. It shows every project's ready tasks under
@@ -88,7 +90,11 @@ words.
 
 A row is three controls: the tick box at its start, the title, which opens the editor, and, on a
 ready task, the drag handle at its end. Each is a full-size tap target. All three sit on the row's
-first line; a title that wraps or an "after …" line adds height below it.
+one line, with the title centred on the tick box. Its note follows on that line when there is room
+left, and is left out when the title takes the line. Its tags close that line as small pills, taking
+at most half of it. What a blocked task waits on, "after …", takes a second line under the title,
+and the two lines are centred on the tick box together, so a row with it is no taller than a row
+without. Opening a task leaves its title where it was.
 
 Ticking is the most frequent action. On a phone, a row that moves under the finger gets the
 wrong task ticked. So a ticked row stays where it is, struck through and at the same height, and
@@ -97,9 +103,9 @@ cannot be dragged.
 The view settles three seconds after the last tick or untick, counting only time with no finger
 down and no scrolling. It settles at once when the person opens a task, adds one, or changes
 project or view; opening a task settles every row but its own, which stays where it was shown
-(even ticked, in Ready) until its editor closes. Folding a section does not settle it. When it settles, every task moves to the
+(even ticked, in To do) until its editor closes. Folding a section does not settle it. When it settles, every task moves to the
 section it now belongs in: done tasks into Done (or out of All projects),
-tasks that became ready into Ready, and reopened tasks and the tasks waiting on them again into
+tasks that became ready into To do, and reopened tasks and the tasks waiting on them again into
 Blocked. The row at the top of the screen stays where it is while rows above it leave or arrive.
 Rows move without animation when the system asks for reduced motion.
 
@@ -119,52 +125,82 @@ Deleting a task or a project asks first.
 ## Adding tasks and links
 
 Making a link never needs a long press, a drag or a drawn graph. A chain is built by typing, and
-any other link is a search in the task's editor.
+any other link is picked in the task's editor, in its After… field.
 
 - The **quick-add** field at the bottom of a project stays above the on-screen keyboard (it follows
-  `visualViewport`, in `keyboard.ts`). Enter adds the task and keeps the keyboard open. Enter on an
+  `visualViewport`, in `keyboard.ts`). Like every text field in Tasks it is a textarea one line
+  tall (`one-line.ts`): over an `<input>`, a phone's keyboard adds a bar of saved passwords, cards
+  and addresses that no attribute removes. Enter adds the task and keeps the keyboard open. The new row is scrolled into view and lit
+  for a moment, fading, so it is plain which row to tap to give it a note, tags or links. Enter on an
   empty field does nothing. A task added without a tag is ready and goes at the end of the project.
-- **Add next step** in a task's editor closes the editor and puts an "after Buy paint" tag in the
-  quick-add field. The task added comes after Buy paint and goes directly below it. The tag then
+- **Next step** in a task's editor closes the editor and puts an "after Buy paint" tag on a line
+  of its own above the quick-add field, so a long title leaves the field its full width. The task
+  added comes after Buy paint, so it goes straight to Blocked, directly below Buy paint if that is
+  blocked too. Blocked unfolds if it was folded, and the new task is scrolled into view. The tag then
   moves to the new task, so typing several steps in a row builds a chain. Removing the tag (its
   close button, or Backspace in the empty field) goes back to adding ready tasks. The tag is dropped
   when its task is deleted or the project or view changes, and it is not kept across a reload.
   Ticking its task keeps it.
-- While the quick-add field has focus, the tasks added in it stay shown where they were placed,
-  blocked ones too, each marked with what it comes after, and the newest is scrolled into view.
-  They take their sections when the field loses focus. So a chain can be watched as it is typed,
-  rather than vanishing into a folded Blocked section.
-- **After…** in a task's editor opens a search of the project's tasks. A task that would make a
-  loop is listed with "comes after this" and cannot be picked. The search offers "Add 'Paint'"
-  unless a task that can be picked has exactly that title, ignoring case and spaces at either
-  end. Choosing it adds a new task, directly above, that this task then comes after. That is the
-  quick way to add a step that was forgotten. The new task waits on nothing; linking it further
-  is another After…. The editor also lists the task's links and removes them.
+- **After…** in a task's editor works as its tags do: a one-line field holding a chip for each
+  task this one comes after, with × to remove the link (or Backspace in the empty field, for the
+  last). Focusing it lists the project's other tasks, and typing narrows the list, marking the part
+  that matches. A task that would make a loop is listed with "comes after this" and cannot be
+  picked; one it already comes after is not listed. The list offers "Add 'Paint'" unless a task
+  that can be picked has exactly that title, ignoring case and spaces at either end. Choosing it
+  adds a new task, directly above, that this task then comes after. That is the quick way to add a
+  step that was forgotten. The new task waits on nothing; linking it further is its own After….
+
+## Tags
+
+A tag is a short name, such as a place or a trade, and a task can have several. It groups tasks.
+It does not make one wait on another: that is still a link, and links stay inside the project.
+
+The editor adds and removes them. The chips sit on a line the same height as the title, with a
+line under it, so adding one does not move the rows below; Backspace in the empty field
+removes the last chip. Focusing the field lists the tags already used in the project, the first
+spelling of each, and typing narrows that list, marking the part that matches. Enter adds the
+highlighted one. Leaving the field keeps what was typed. A name the project has not used is added
+as typed. The same name in another case, or differing only by accents, is the same tag.
+The closed row shows them at the end of the title's line, cut short when they do not fit.
+
+**Tags** in the header, shown once the open view has a tag, filters what is on screen. It names
+every chosen tag, cut short when the header runs out of room. Each chosen tag stays selected. A task is
+shown only when it has every one of them, in To do, Blocked
+and Done alike: a finished task stays in Done, hidden only when it lacks a chosen tag. Nothing
+chosen shows the whole view. All projects uses the same filter, over every project's tags. A task
+added while a filter is on is given those tags, so it appears in the list. The task being edited
+stays put even if its tags no longer match. The choice is kept for the tab, with the open view.
+
+In a project the same menu renames and deletes a tag. Rename changes it on every task, and a new
+name that matches another tag merges the two. Delete takes it off every task. All projects does
+not: the same spelling in two projects is two tags.
 
 ## Editing a task
 
-Tapping a task's title opens its editor in place, one task at a time. Opening it moves neither the
-tick box nor the title: the row's first line stays as it was, with the title now a field in the
-same place and font (no box of its own, only a line under it) and a close button where the drag
-handle was. Everything else opens below it:
+Tapping a task's title opens its editor in place, one task at a time. The title is a field with a
+line under it, and a close button takes the drag handle's place. The note, the tags and After… open
+below, each with the same line:
 
 ```
 [✓]  Charlie                                [×]
      Note
-     after (Alpha ×) (Bravo ×)
-     [↳] [🔗] [⤒]                          [🗑]
+     [(cellar ×) (electrical ×) Add a tag]
+     [(Alpha ×) (Bravo ×) After…]
+     [Next step] [⤒]                        [🗑]
 ```
 
 - The note, one line that grows with what is typed.
-- The task's links, as "after" and a chip for each task it comes after, whose × removes the link.
-  It is left out when the task comes after nothing.
-- A row of icon buttons, each a 44px target named in its tooltip and to screen readers: Add next
-  step, After…, Move to top (only on a ready task listed with others, and unusable when it is
-  first already) and, apart at the far end, Delete.
+- The task's tags, as chips inside the one-line field. See [Tags](#tags).
+- What the task comes after, as chips inside the one-line After… field.
+- A row of buttons, each a 44px target: Next step, in words since a phone shows no tooltip to
+  explain an icon; then Move to top (only on a ready task listed with others, and unusable when it
+  is first already) and, apart at the far end, Delete, both icons named in their tooltips and to
+  screen readers.
 
 While it is open, the quick-add field is hidden and the field being typed in is kept above the
 on-screen keyboard. The row stays where it is while the editor is open, even if an edit moves the
-task to another section. Closing the editor settles the view.
+task to another section. A tap outside the task closes the editor, as do its close button and
+Escape; the tick on that same task does not. Closing the editor settles the view.
 
 It is not a `.ui-dock` side panel: `bindDock` gives one panel to one button and reopens it on
 reload, which suits Help but not a different task each time. Editing in the row also keeps the
@@ -186,8 +222,8 @@ a link or a delete cannot be saved, the screen stays as stored and says so.
 
 The tab's draft (sessionStorage, `readDraft`) keeps the open project or All projects, so a reload
 shows the same thing. The preferences in localStorage (`tools.tasks.prefs`) keep the project a new
-tab opens on (the one last opened) and which of Blocked and Done are unfolded in each project's
-Ready view. Each change is made to the project as stored, read and written in one transaction, so a
+tab opens on (the one last opened) and which of To do, Blocked and Done are unfolded in each
+project. Each change is made to the project as stored, read and written in one transaction, so a
 change saved in another tab is never written over. Each save tells the app's other open tabs
 (`BroadcastChannel`), which reload what they show; a tab also reloads it when it is shown again or
 restored from the back-forward cache. The app calls `navigator.storage.persist()`.
@@ -201,9 +237,10 @@ the same file twice gives two copies. A project whose name is taken gets the fir
 the first visit: it does so while that is the only project, is named "Tasks" and has no tasks,
 which never loses anything, so no flag is stored for it.
 
-The format has no migration until the app is released: a change to it fails closed and tells
-the person to clear the app's storage. That screen still offers to download what is stored, as
-it is, so clearing it loses nothing.
+Stored projects and export files carry a format version. A change to the format bumps it and
+reads the version before, so projects stored and files exported earlier keep opening. A record
+or file from a newer version of the app is refused: the store shows a screen that names what it
+cannot read and offers to download what is stored, as it is, so clearing it loses nothing.
 
 ## Scope boundaries
 

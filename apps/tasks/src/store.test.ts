@@ -46,7 +46,7 @@ describe("stored records", () => {
     expect(isReplaceable(encodeRecord(emptyProject("t")))).toBe(true);
     // Deleted in another tab meanwhile: nothing to lose.
     expect(isReplaceable(undefined)).toBe(true);
-    const task = { id: "a", title: "A", note: "", doneAt: null, after: [] };
+    const task = { id: "a", title: "A", note: "", doneAt: null, after: [], tags: [] };
     expect(isReplaceable(encodeRecord(project("t", "Tasks", [task])))).toBe(false);
     expect(isReplaceable(encodeRecord(project("t", "Home")))).toBe(false);
     expect(isReplaceable({ v: 99, project: emptyProject("t") })).toBe(false);
@@ -55,10 +55,12 @@ describe("stored records", () => {
   test("fail closed on another version or an unsound project, keeping the records as they are", () => {
     const records: unknown[] = [
       encodeRecord(project("a", "Home")),
-      { v: 2, project: project("b", "Later") },
+      { v: STORED_VERSION + 1, project: project("b", "Later") },
       "junk",
       encodeRecord(
-        project("c", "Loop", [{ id: "x", title: "X", note: "", doneAt: null, after: ["x"] }])
+        project("c", "Loop", [
+          { id: "x", title: "X", note: "", doneAt: null, after: ["x"], tags: [] },
+        ])
       ),
     ];
     const decoded = decodeRecords(records);
@@ -66,8 +68,8 @@ describe("stored records", () => {
     if (decoded.ok) return;
     expect(decoded.records).toEqual(records);
     expect(decoded.problems).toEqual([
-      "Stored record 2 has format version 2; this version of the app reads 1.",
-      "Stored record 3 has format version (none); this version of the app reads 1.",
+      `Stored record 2 has format version ${STORED_VERSION + 1}; this version of the app reads ${STORED_VERSION}.`,
+      `Stored record 3 has format version (none); this version of the app reads ${STORED_VERSION}.`,
       "Project “Loop”: “X” comes after itself.",
     ]);
   });

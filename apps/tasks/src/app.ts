@@ -10,6 +10,7 @@ import { bindDrag } from "./drag.js";
 import { dropTarget } from "./drop.js";
 import { createEditor, type Editor, type EditorHooks } from "./editor.js";
 import { byName } from "./format.js";
+import { bindTagFilter } from "./filter.js";
 import { bindProjectMenu } from "./header.js";
 import { followKeyboard } from "./keyboard.js";
 import {
@@ -41,6 +42,7 @@ import {
   addTask,
   addTaskAfter,
   addTaskBefore,
+  deleteTag,
   deleteTask,
   editTask,
   type MoveResult,
@@ -51,6 +53,8 @@ import {
   newId,
   readyIds,
   removeLink,
+  renameTag,
+  setTags as setTaskTags,
   tick,
   untick,
   wouldLoop,
@@ -66,6 +70,7 @@ import {
   writeView,
 } from "./prefs.js";
 import { bindQuickAdd } from "./quick-add.js";
+import { adoptTag, cleanTag, keptTags, knownTags, matchesTags, sameTag, TAG_MAX } from "./tags.js";
 import { createSettleTimer } from "./settle.js";
 import {
   deleteProject,
@@ -121,12 +126,15 @@ export function startApp(
   initial: Project[],
   prefsIn: Prefs,
   stored: View | null,
+  storedTags: readonly string[],
   draftOk: boolean
 ) {
   let projects = [...initial].sort(byName);
   let prefs = prunePrefs(prefsIn, projects);
   if (prefs !== prefsIn) writePrefs(prefs);
   let view = resolveView(stored, projects, prefs.lastProject);
+  /** Tags chosen in the header. A task is shown when it has every one of them. */
+  let selected = [...storedTags];
   let frozen: Frozen = EMPTY_FROZEN;
   let frozenAll: FrozenAll = {};
   /**
@@ -135,8 +143,6 @@ export function startApp(
    * `set` (no other tab has changed it since).
    */
   const undo = new Map<string, { before: number | null; set: number | null }>();
-  /** Tasks added in the quick-add field while it still has focus: shown where they were put. */
-  const placed = new Set<string>();
   let tagId: string | null = null;
   let status = "";
   let editor: Editor | null = null;
@@ -172,7 +178,7 @@ export function startApp(
 
   /** Keeps the view in the tab's draft and the project in the prefs. */
   function remember() {
-    if (draftOk) writeView(view);
+    if (draftOk) writeView(view, selected);
     if (view.kind !== "all" && prefs.lastProject !== view.projectId) {
       prefs = { ...prefs, lastProject: view.projectId };
       writePrefs(prefs);
@@ -193,17 +199,32 @@ export function startApp(
     // So does the editor (deleted here or in another tab), without saving.
     if (editor && !project?.tasks.some((t) => t.id === editor!.taskId)) editor = null;
     const editing = editor && { taskId: editor.taskId, element: editor.element };
+    const picked = syncFilter();
     const draw = () => {
       if (project) {
         const unfolded = unfoldedIn(prefs, project.id);
-        const rows = placeRows(frozen, project, placed, unfolded.blocked);
+        const placedRows = placeRows(frozen, project);
+        const rows = {
+          ready: narrow(project, placedRows.ready, picked),
+          blocked: narrow(project, placedRows.blocked, picked),
+          done: narrow(project, placedRows.done, picked),
+        };
         listed = rows.ready;
         lastRows = rows;
-        renderProject(main, project, rows, frozen, unfolded, listActions, editing);
+        renderProject(
+          main,
+          project,
+          rows,
+          frozen,
+          unfolded,
+          listActions,
+          editing,
+          picked.length > 0
+        );
       } else {
         listed = [];
         lastRows = null;
-        renderAll(main, projects, frozenAll, listActions);
+        renderAll(main, projects, frozenAll, listActions, picked);
       }
     };
     if (editor) editor.moving(draw);
@@ -217,6 +238,30 @@ export function startApp(
       tagId === null ? null : (project?.tasks.find((t) => t.id === tagId)?.title ?? null)
     );
     menu.update();
+    tagFilter.update(knownTags(scopeTasks()), picked, view.kind !== "all");
+  }
+
+  /** Tasks the filter reads: the open project's, or every project's in All projects. */
+  function scopeTasks() {
+    return view.kind === "all" ? projects.flatMap((p) => p.tasks) : (current()?.tasks ?? []);
+  }
+
+  /** Drops chosen tags the view no longer uses, and keeps the draft with them. */
+  function syncFilter(): readonly string[] {
+    const kept = keptTags(selected, knownTags(scopeTasks()));
+    if (kept.length !== selected.length || kept.some((tag, i) => tag !== selected[i])) {
+      selected = kept;
+      if (draftOk) writeView(view, selected);
+    }
+    return selected;
+  }
+
+  /** The rows the filter leaves, and the task being edited so its row does not vanish. */
+  function narrow(project: Project, ids: string[], picked: readonly string[]): string[] {
+    if (!picked.length) return ids;
+    const byId = new Map(project.tasks.map((t) => [t.id, t]));
+    const keep = editor?.taskId;
+    return ids.filter((id) => id === keep || matchesTags(byId.get(id)?.tags ?? [], picked));
   }
 
   const topEdge = () => Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
@@ -227,7 +272,7 @@ export function startApp(
     const anchor: Anchor = captureAnchor(main, topEdge());
     const project = current();
     const before = frozen;
-    if (project) frozen = settle(project, placed);
+    if (project) frozen = settle(project);
     else frozenAll = settleAll(projects);
     if (project && keeping)
       frozen = keepRow(frozen, before, keeping.shown, project, keeping.taskId);
@@ -310,7 +355,6 @@ export function startApp(
     const same = JSON.stringify(next) === JSON.stringify(view);
     if (!same) {
       tagId = null;
-      placed.clear();
       view = next;
       remember();
     }
@@ -359,8 +403,26 @@ export function startApp(
     });
   }
 
+  // A tap outside the open task saves and closes it. The tick on that task stays, and a tap on
+  // another title opens that one (its own click) instead of only closing. The path is read here
+  // because a suggestion removes itself during the click, before this runs.
+  document.addEventListener("click", (e) => {
+    if (!editor) return;
+    const path = e.composedPath();
+    const inOpenTask = path.some(
+      (node) => node instanceof Element && node.matches("[data-editing], dialog")
+    );
+    if (inOpenTask) return;
+    if (path.some((node) => node instanceof Element && node.matches(".tasks-title"))) return;
+    closeEditor(false);
+  });
+
   /** Commits a change to the open project; a failure is said in the alert line. */
-  async function change(what: string, run: (p: Project) => Project | null, saved?: () => void) {
+  async function change(
+    what: string,
+    run: (p: Project) => Project | null,
+    saved?: (before: Project, after: Project) => void
+  ) {
     const project = current();
     if (!project) return null;
     try {
@@ -468,7 +530,13 @@ export function startApp(
     },
     addBefore(taskId, title) {
       const id = newId();
-      void change("The task", (p) => (has(p, taskId) ? addTaskBefore(p, id, title, taskId) : null));
+      const tags = selected;
+      void change("The task", (p) =>
+        has(p, taskId) ? addTaskBefore(p, id, title, taskId, tags) : null
+      );
+    },
+    setTags(taskId, tags) {
+      return change("The tags", (p) => (has(p, taskId) ? setTaskTags(p, taskId, tags) : null));
     },
   };
 
@@ -500,7 +568,7 @@ export function startApp(
       setView({ kind: "ready", projectId });
       openEditor(taskId, { ready, blocked: [], done: [] });
     },
-    fold(section: "blocked" | "done", open: boolean) {
+    fold(section: "ready" | "blocked" | "done", open: boolean) {
       const project = current();
       if (!project) return;
       prefs = withUnfolded(prefs, project.id, {
@@ -526,7 +594,6 @@ export function startApp(
       if (!project) return false;
       timer.settleNow();
       const id = newId();
-      placed.add(id);
       let tag: string | null = null;
       try {
         const done = await commit(
@@ -534,20 +601,32 @@ export function startApp(
           (p) => {
             // Read in the save's turn: the task added just before may have taken the tag.
             tag = tagId !== null && p.tasks.some((t) => t.id === tagId) ? tagId : null;
-            return tag === null ? addTask(p, id, title) : addTaskAfter(p, id, title, tag);
+            const tags = selected;
+            return tag === null
+              ? addTask(p, id, title, tags)
+              : addTaskAfter(p, id, title, tag, tags);
           },
           () => {
             if (tag !== null && tagId === tag) tagId = id;
-            if (!quickAdd.focused()) placed.delete(id);
           }
         );
-        if (!done) placed.delete(id);
-        main
-          .querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
-          ?.scrollIntoView({ block: "nearest" });
+        // The new task joins the layout where it is shown, so a tick on it keeps it there.
+        if (done) timer.settleNow();
+        // A next step goes straight to Blocked, which unfolds to show it.
+        const now = current();
+        if (done && now && !readyIds(now).includes(id) && !unfoldedIn(prefs, now.id).blocked) {
+          prefs = withUnfolded(prefs, now.id, { ...unfoldedIn(prefs, now.id), blocked: true });
+          writePrefs(prefs);
+          render();
+        }
+        // Shown, and lit for a moment, so it is plain which row to tap for its details.
+        const added = main.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
+        if (done && added) {
+          added.scrollIntoView({ block: "nearest" });
+          added.dataset.added = "";
+        }
         return done !== null;
       } catch (error) {
-        placed.delete(id);
         failed("The task", error);
         return false;
       }
@@ -555,11 +634,6 @@ export function startApp(
     removeTag() {
       tagId = null;
       render();
-    },
-    blurred() {
-      if (!placed.size) return;
-      placed.clear();
-      timer.settleSoon();
     },
   });
 
@@ -679,6 +753,60 @@ export function startApp(
     writePrefs(prefs);
     alert(null);
     setView({ kind: "ready", projectId: result.projects[0].id });
+  }
+
+  const tagFilter = bindTagFilter({
+    set(tags) {
+      selected = [...tags];
+      remember();
+      render();
+    },
+    rename: (tag) => void renameOneTag(tag),
+    remove: (tag) => void removeOneTag(tag),
+  });
+
+  async function renameOneTag(from: string) {
+    if (view.kind === "all") return;
+    const name = await askText({
+      title: "Rename tag",
+      label: "Name",
+      value: from,
+      confirm: "Rename",
+      check(text) {
+        const trimmed = text.trim().replace(/\s+/g, " ");
+        if (!trimmed) return "Type a name.";
+        if (trimmed.length > TAG_MAX) return `Keep it to ${TAG_MAX} characters.`;
+        return null;
+      },
+    });
+    const cleaned = name === null ? null : cleanTag(name);
+    if (!cleaned || cleaned === from) return;
+    await change(
+      "The tag",
+      (p) => renameTag(p, from, cleaned),
+      (_before, after) => {
+        const adopted = adoptTag(knownTags(after.tasks), cleaned);
+        if (!adopted) return;
+        const next: string[] = [];
+        for (const tag of selected) {
+          const spelled = sameTag(tag, from) ? adopted : tag;
+          if (!next.some((t) => sameTag(t, spelled))) next.push(spelled);
+        }
+        selected = next;
+        remember();
+      }
+    );
+  }
+
+  async function removeOneTag(tag: string) {
+    if (view.kind === "all") return;
+    const ok = await confirmAction(
+      "Delete tag",
+      `Delete the tag “${tag}”? It will be taken off every task. This cannot be undone.`,
+      "Delete"
+    );
+    if (!ok) return;
+    await change("The tag", (p) => deleteTag(p, tag));
   }
 
   const menu = bindProjectMenu({

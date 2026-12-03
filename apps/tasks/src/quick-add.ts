@@ -5,26 +5,24 @@
  */
 import { byId } from "@tools/ui";
 import { composing } from "./keyboard.js";
+import { bindOneLine } from "./one-line.js";
 
 export interface QuickAddActions {
   /** Adds a task titled `title` (trimmed, never empty). Resolves true once it is saved. */
   add(title: string): Promise<boolean>;
   /** The tag's remove button. */
   removeTag(): void;
-  /** The field lost focus. */
-  blurred(): void;
 }
 
 export interface QuickAdd {
   /** Shows the tag "after <title>", or none. */
   showTag(title: string | null): void;
-  focused(): boolean;
   setHidden(hidden: boolean): void;
 }
 
 export function bindQuickAdd(actions: QuickAddActions): QuickAdd {
   const form = byId<HTMLFormElement>("add-form");
-  const input = byId<HTMLInputElement>("add-input");
+  const input = bindOneLine(byId<HTMLTextAreaElement>("add-input"));
   const tag = byId("tag");
   const tagText = byId("tag-text");
   const remove = byId("tag-remove");
@@ -50,7 +48,6 @@ export function bindQuickAdd(actions: QuickAddActions): QuickAdd {
     actions.removeTag();
     input.focus();
   });
-  input.addEventListener("blur", () => actions.blurred());
   // Backspace in an empty field removes the tag, as in a field of chips.
   input.addEventListener("keydown", (e) => {
     if (composing(e)) return;
@@ -70,7 +67,6 @@ export function bindQuickAdd(actions: QuickAddActions): QuickAdd {
       );
       input.placeholder = title === null ? "Add a task" : "Add the next step";
     },
-    focused: () => document.activeElement === input,
     setHidden(hidden) {
       form.hidden = hidden;
     },

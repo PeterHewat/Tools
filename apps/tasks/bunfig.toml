@@ -1,0 +1,3 @@
+[test]
+# The task editor builds its fields in the document.
+preload = ["./src/test-setup.ts"]

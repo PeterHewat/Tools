@@ -151,14 +151,15 @@ export const APPS: readonly ToolsApp[] = [
     slug: "tasks",
     name: "Tasks",
     blurb:
-      "A to-do list in projects where tasks can wait on others, showing what is ready to do now. Ticking one off brings forward what waited on it.",
+      "A to-do list where tasks can wait on others, showing only what can be done now. Ticking one off brings forward what waited on it.",
     description:
-      "A phone-first to-do list kept in this browser. Tasks wait on other tasks in the same project; the list shows what is ready now, in one project or across all of them, and builds chains by typing.",
+      "A phone-first to-do list kept in this browser. Tasks wait on other tasks in the same project; the list shows what is ready now, in one project or across all of them, and builds chains by typing. Tags group tasks, and the list can show only the ones that have every chosen tag.",
     icon: "M4 6l2 2 3.5-3.5M12.5 6.5H20M4 12l2 2 3.5-3.5M12.5 12.5H20M4.5 16.5h4v4h-4zM12.5 18.5H20",
     tags: ["tasks", "to-do", "projects", "dependencies", "checklist", "offline"],
+    art: true,
     compactHeader: 425,
     jsBudget: { entryGzip: 22, totalGzip: 22 },
-    status: "beta",
+    status: "stable",
     listed: true,
   },
 ];

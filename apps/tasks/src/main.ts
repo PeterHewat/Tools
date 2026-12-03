@@ -85,7 +85,13 @@ async function boot() {
   }
   if (!loaded.ok) return showFailure(loaded);
   const draft = readView();
-  const { app, reload } = startApp(loaded.projects, readPrefs(), draft.view, !draft.error);
+  const { app, reload } = startApp(
+    loaded.projects,
+    readPrefs(),
+    draft.view,
+    draft.tags,
+    !draft.error
+  );
   if (draft.error) app.alert(draft.error);
   const refresh = () =>
     void reload(() => {

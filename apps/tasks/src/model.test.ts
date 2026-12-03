@@ -19,6 +19,9 @@ import {
   offersAdd,
   readyIds,
   removeLink,
+  deleteTag,
+  renameTag,
+  setTags,
   tick,
   untick,
   validateProject,
@@ -40,6 +43,7 @@ function make(...specs: string[]): Project {
       note: "",
       doneAt: done ? 1 : null,
       after: after ? after.split(",") : [],
+      tags: [],
     };
   });
   return deepFreeze({ id: "p", name: "Test", tasks });
@@ -131,7 +135,14 @@ describe("adding", () => {
   test("a task without a tag is ready and goes at the end", () => {
     const p = addTask(make("A", "B:A"), "C", "  Paint  ");
     expect(order(p)).toBe("A B C");
-    expect(task(p, "C")).toEqual({ id: "C", title: "Paint", note: "", doneAt: null, after: [] });
+    expect(task(p, "C")).toEqual({
+      id: "C",
+      title: "Paint",
+      note: "",
+      doneAt: null,
+      after: [],
+      tags: [],
+    });
   });
 
   test("a tagged task comes after the tag and goes directly below it, building a chain", () => {
@@ -412,6 +423,41 @@ function checkMove(
   expect(readyIds(moved).sort()).toEqual(readyIds(p).sort());
 }
 
+describe("setTags", () => {
+  test("keeps a tag's first spelling and ignores a repeat", () => {
+    let p = addTask({ id: "p", name: "P", tasks: [] }, "a", "A");
+    p = setTags(p, "a", ["Electrical"]);
+    p = addTask(p, "b", "B");
+    p = setTags(p, "b", [" electrical ", "Electrical", "cellar"]);
+    expect(p.tasks[1].tags).toEqual(["Electrical", "cellar"]);
+    expect(setTags(p, "b", ["Electrical", "cellar"])).toBe(p);
+  });
+
+  test("renames a tag everywhere, and merges when the new name is one already used", () => {
+    let p = addTask({ id: "p", name: "P", tasks: [] }, "a", "A");
+    p = setTags(p, "a", ["Electrical", "cellar"]);
+    p = addTask(p, "b", "B");
+    p = setTags(p, "b", ["electrical"]);
+    const renamed = renameTag(p, "electrical", "wiring");
+    expect(renamed.tasks.map((t) => t.tags)).toEqual([["wiring", "cellar"], ["wiring"]]);
+    const merged = renameTag(renamed, "cellar", "Wiring");
+    expect(merged.tasks[0].tags).toEqual(["wiring"]);
+    expect(renameTag(merged, "wiring", "Wiring").tasks[0].tags).toEqual(["Wiring"]);
+    expect(renameTag(merged, "wiring", "wiring")).toBe(merged);
+    expect(renameTag(merged, "missing", "other")).toBe(merged);
+  });
+
+  test("deletes a tag from every task", () => {
+    let p = addTask({ id: "p", name: "P", tasks: [] }, "a", "A");
+    p = setTags(p, "a", ["cellar", "electrical"]);
+    p = addTask(p, "b", "B");
+    p = setTags(p, "b", ["CELLAR"]);
+    const gone = deleteTag(p, "cellar");
+    expect(gone.tasks.map((t) => t.tags)).toEqual([["electrical"], []]);
+    expect(deleteTag(gone, "cellar")).toBe(gone);
+  });
+});
+
 describe("editTask", () => {
   test("trims the title, keeps the note and refuses an empty title", () => {
     const p = addTask({ id: "p", name: "P", tasks: [] }, "a", "A");
@@ -434,6 +480,7 @@ test("validateProject handles a very long chain without overflowing the stack", 
     note: "",
     doneAt: null,
     after: i ? [`t${i - 1}`] : [],
+    tags: [],
   }));
   expect(validateProject({ id: "p", name: "P", tasks })).toEqual([]);
   tasks[0].after = [`t${n - 1}`];

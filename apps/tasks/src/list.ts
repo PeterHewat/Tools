@@ -1,5 +1,5 @@
 /**
- * Draws the views: a project's Ready view (Ready, then Blocked and Done, which fold) and All
+ * Draws the views: a project's To do view (To do, then Blocked and Done, which fold) and All
  * projects. Rows come from the frozen layout (`layout.ts`) and show each task's state now, so a
  * ticked row stays where it was, struck through, until the view settles.
  *
@@ -12,6 +12,7 @@ import { byName } from "./format.js";
 import { type Frozen, type FrozenAll, placeAllRows, type Sections, waitsOf } from "./layout.js";
 import { readyIds } from "./model.js";
 import type { Unfolded } from "./prefs.js";
+import { matchesTags } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
 export interface ListActions {
@@ -43,7 +44,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
 interface RowOptions {
   /** The tasks named in its "after …", by ID. */
   waits: readonly string[];
-  /** The drag handle shows (a ready task in Ready). */
+  /** The drag handle shows (a ready task in To do). */
   handle: boolean;
   /** The open editor, when it edits this task. */
   editing?: HTMLElement | undefined;
@@ -68,7 +69,18 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
   const title = el("button", "tasks-title");
   title.type = "button";
   title.dataset.focus = `title:${task.id}`;
-  title.append(el("span", "tasks-text", task.title));
+  const main = el("span", "tasks-main");
+  main.append(el("span", "tasks-text", task.title));
+  const note = task.note.replace(/\s+/g, " ").trim();
+  if (note) main.append(el("span", "tasks-row-note", note));
+  // Tags close the title line, at its end.
+  if (task.tags.length) {
+    const tags = el("span", "tasks-row-tags");
+    for (const tag of task.tags) tags.append(el("span", "tasks-row-tag", tag));
+    main.append(tags);
+  }
+  title.append(main);
+  // What it waits on takes a second line, inside the same row.
   const waits = opts.waits.map((id) => byId.get(id)).filter((t): t is Task => t !== undefined);
   if (waits.length) {
     const after = el("span", "tasks-after");
@@ -80,6 +92,7 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
       after.append(name);
     });
     title.append(after);
+    li.dataset.waits = "";
   }
   title.addEventListener("click", () => actions.open(project.id, task.id));
 
@@ -137,7 +150,8 @@ function foldable(
   label: string,
   open: boolean,
   rows: HTMLLIElement[],
-  actions: ListActions
+  actions: ListActions,
+  drag = false
 ): HTMLElement {
   const section = el("section", "tasks-section");
   const heading = el("h2", "tasks-section-head");
@@ -154,14 +168,14 @@ function foldable(
   );
   button.addEventListener("click", () => actions.fold(name, !open));
   heading.append(button);
-  const ul = list(label, rows);
+  const ul = list(label, rows, drag);
   ul.id = listId;
   ul.hidden = !open;
   section.append(heading, ul);
   return section;
 }
 
-/** A project's Ready view. */
+/** A project's To do view. The section key stays `ready`. */
 export function renderProject(
   root: HTMLElement,
   project: Project,
@@ -169,7 +183,9 @@ export function renderProject(
   frozen: Frozen,
   unfolded: Unfolded,
   actions: ListActions,
-  editing: Editing | null
+  editing: Editing | null,
+  /** A tag filter is on: an empty list means nothing matched, not that the project is done. */
+  filtering = false
 ): void {
   const byId = new Map(project.tasks.map((t) => [t.id, t]));
   const ready = new Set(readyIds(project));
@@ -177,17 +193,21 @@ export function renderProject(
     ids.map((id) =>
       row(project, byId.get(id)!, actions, {
         waits: inReady && byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
-        // Only a ready task moves; a chain step placed in Ready while it is typed does not.
+        // Only a ready task moves; a row kept in Ready until the view settles may not be ready.
         handle: inReady && ready.has(id),
         editing: editingIn(editing, id),
       })
     );
   const parts: HTMLElement[] = [];
+  const none = !rows.ready.length && !rows.blocked.length && !rows.done.length;
   if (!project.tasks.length) {
     parts.push(el("p", "tasks-empty", "No tasks yet. Add one below."));
+  } else if (filtering && none) {
+    parts.push(el("p", "tasks-empty", "Nothing matches these tags."));
   } else {
-    if (rows.ready.length) parts.push(list("Ready", make(rows.ready, true), true));
-    else
+    if (rows.ready.length)
+      parts.push(foldable("ready", "To do", unfolded.ready, make(rows.ready, true), actions, true));
+    else if (!filtering)
       parts.push(
         el(
           "p",
@@ -218,13 +238,17 @@ export function renderAll(
   root: HTMLElement,
   projects: readonly Project[],
   frozen: FrozenAll,
-  actions: ListActions
+  actions: ListActions,
+  /** Chosen tags. Empty shows every ready task. */
+  selected: readonly string[] = []
 ): void {
   const parts: HTMLElement[] = [];
   for (const project of [...projects].sort(byName)) {
-    const ids = placeAllRows(frozen, project);
-    if (!ids.length) continue;
     const byId = new Map(project.tasks.map((t) => [t.id, t]));
+    const ids = placeAllRows(frozen, project).filter(
+      (id) => !selected.length || matchesTags(byId.get(id)?.tags ?? [], selected)
+    );
+    if (!ids.length) continue;
     const group = el("section", "tasks-group");
     const heading = el("h2", "tasks-group-head");
     const open = el("button", "tasks-group-name", project.name);
@@ -238,7 +262,14 @@ export function renderAll(
     group.append(heading, list(project.name, rows));
     parts.push(group);
   }
-  if (!parts.length) parts.push(el("p", "tasks-empty", "Nothing is ready in any project."));
+  if (!parts.length)
+    parts.push(
+      el(
+        "p",
+        "tasks-empty",
+        selected.length ? "Nothing matches these tags." : "Nothing is ready in any project."
+      )
+    );
   root.replaceChildren(...parts);
 }
 

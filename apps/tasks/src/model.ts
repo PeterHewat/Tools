@@ -14,6 +14,7 @@
  *   listed task it was meant to pass.
  * - A task ID that is not in the project is a programming error and throws.
  */
+import { adoptTag, cleanTag, knownTags, sameTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
 export const newId = (): string => crypto.randomUUID();
@@ -174,23 +175,40 @@ export function removeLink(project: Project, taskId: string, afterId: string): P
 
 // ---- Adding ----
 
-function newTask(project: Project, id: string, title: string, after: string[] = []): Task {
+function newTask(
+  project: Project,
+  id: string,
+  title: string,
+  after: string[] = [],
+  tags: readonly string[] = []
+): Task {
   const trimmed = title.trim();
   if (!trimmed) throw new Error("A task needs a title");
   if (project.tasks.some((t) => t.id === id)) throw new Error(`Task ${id} already exists`);
-  return { id, title: trimmed, note: "", doneAt: null, after };
+  return { id, title: trimmed, note: "", doneAt: null, after, tags: [...tags] };
 }
 
-/** Adds a ready task at the end of the project. */
-export function addTask(project: Project, id: string, title: string): Project {
-  return withTasks(project, [...project.tasks, newTask(project, id, title)]);
+/** Adds a ready task at the end of the project. `tags` are the ones the filter had on. */
+export function addTask(
+  project: Project,
+  id: string,
+  title: string,
+  tags: readonly string[] = []
+): Project {
+  return withTasks(project, [...project.tasks, newTask(project, id, title, [], tags)]);
 }
 
 /** Adds a task that comes after `afterId`, directly below it (an "after …" tag). */
-export function addTaskAfter(project: Project, id: string, title: string, afterId: string) {
+export function addTaskAfter(
+  project: Project,
+  id: string,
+  title: string,
+  afterId: string,
+  tags: readonly string[] = []
+) {
   const i = indexOf(project, afterId);
   const tasks = [...project.tasks];
-  tasks.splice(i + 1, 0, newTask(project, id, title, [afterId]));
+  tasks.splice(i + 1, 0, newTask(project, id, title, [afterId], tags));
   return withTasks(project, tasks);
 }
 
@@ -198,12 +216,18 @@ export function addTaskAfter(project: Project, id: string, title: string, afterI
  * Adds a task directly above `beforeId`, which then comes after it: "Add 'Title'" in After…, a
  * step that was forgotten.
  */
-export function addTaskBefore(project: Project, id: string, title: string, beforeId: string) {
+export function addTaskBefore(
+  project: Project,
+  id: string,
+  title: string,
+  beforeId: string,
+  tags: readonly string[] = []
+) {
   const i = indexOf(project, beforeId);
   const tasks = project.tasks.map((t) =>
     t.id === beforeId ? { ...t, after: [...t.after, id] } : t
   );
-  tasks.splice(i, 0, newTask(project, id, title));
+  tasks.splice(i, 0, newTask(project, id, title, [], tags));
   return withTasks(project, tasks);
 }
 
@@ -215,6 +239,62 @@ function update(project: Project, taskId: string, change: Partial<Task>): Projec
     project,
     project.tasks.map((t) => (t.id === taskId ? { ...t, ...change } : t))
   );
+}
+
+/**
+ * Replaces a task's tags. Each name is trimmed and matched to a tag the project already uses,
+ * so a different case does not become a second tag. One already on the task is kept once. The
+ * same project when the list does not change.
+ */
+export function setTags(project: Project, taskId: string, tags: readonly string[]): Project {
+  const task = project.tasks[indexOf(project, taskId)];
+  const known = knownTags(project.tasks);
+  const next: string[] = [];
+  for (const text of tags) {
+    const tag = adoptTag(known, text);
+    if (!tag || next.some((t) => sameTag(t, tag))) continue;
+    next.push(tag);
+  }
+  if (next.length === task.tags.length && next.every((tag, i) => tag === task.tags[i]))
+    return project;
+  return update(project, taskId, { tags: next });
+}
+
+/**
+ * Renames `from` on every task. A new name that matches another tag merges the two. A spelling
+ * change of the same tag is kept. The same project when nothing changes.
+ */
+export function renameTag(project: Project, from: string, to: string): Project {
+  const cleaned = cleanTag(to);
+  const known = knownTags(project.tasks);
+  if (!cleaned || !known.some((tag) => sameTag(tag, from))) return project;
+  const onto = known.find((tag) => sameTag(tag, cleaned) && !sameTag(tag, from));
+  const name = onto ?? cleaned;
+  let changed = false;
+  const tasks = project.tasks.map((task) => {
+    if (!task.tags.some((tag) => sameTag(tag, from))) return task;
+    const tags: string[] = [];
+    for (const tag of task.tags) {
+      const next = sameTag(tag, from) ? name : tag;
+      if (!tags.some((t) => sameTag(t, next))) tags.push(next);
+    }
+    if (tags.length === task.tags.length && tags.every((tag, i) => tag === task.tags[i]))
+      return task;
+    changed = true;
+    return { ...task, tags };
+  });
+  return changed ? withTasks(project, tasks) : project;
+}
+
+/** Takes `tag` off every task. The same project when none had it. */
+export function deleteTag(project: Project, tag: string): Project {
+  let changed = false;
+  const tasks = project.tasks.map((task) => {
+    if (!task.tags.some((t) => sameTag(t, tag))) return task;
+    changed = true;
+    return { ...task, tags: task.tags.filter((t) => !sameTag(t, tag)) };
+  });
+  return changed ? withTasks(project, tasks) : project;
 }
 
 /** Changes a task's title (trimmed, never empty) and note; the same project when unchanged. */

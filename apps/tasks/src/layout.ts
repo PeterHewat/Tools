@@ -42,43 +42,32 @@ function sectionOf(task: Task, ready: ReadonlySet<string>): SectionName {
   return ready.has(task.id) ? "ready" : "blocked";
 }
 
-/**
- * The project's sections as they are now: what a settle freezes. Tasks in `leave` are left out
- * (the ones the quick-add field is still showing where they were placed).
- */
-export function settle(project: Project, leave: ReadonlySet<string> = new Set()): Frozen {
+/** The project's sections as they are now: what a settle freezes. */
+export function settle(project: Project): Frozen {
   const ready = new Set(readyIds(project));
   const byId = lookup(project);
   const frozen: Frozen = { ready: [], blocked: [], done: [], waits: {} };
   for (const t of project.tasks) {
-    if (leave.has(t.id)) continue;
     const section = sectionOf(t, ready);
     if (section === "done") continue;
     frozen[section].push(t.id);
     if (section === "blocked")
       frozen.waits[t.id] = t.after.filter((a) => byId.get(a)?.doneAt === null);
   }
-  frozen.done = doneOrder(project.tasks).filter((id) => !leave.has(id));
+  frozen.done = doneOrder(project.tasks);
   return frozen;
 }
 
 /**
  * The rows to show: the frozen layout, less the tasks gone since, plus the tasks it does not
  * hold. Those go in the section they belong in now, at their place in the project's order (in
- * Done, by when they were ticked). A task in `placed` (added in the quick-add field, which still
- * has focus) stays where it was put instead: a ready one in Ready, and a blocked one in Ready too
- * unless a task it comes after is shown in an unfolded Blocked (`blockedShown`), so a chain can be
- * watched as it is typed rather than vanishing into a folded section.
+ * Done, by when they were ticked). A next step typed in the quick-add field goes straight to
+ * Blocked.
  */
-export function placeRows(
-  frozen: Frozen,
-  project: Project,
-  placed: ReadonlySet<string> = new Set(),
-  blockedShown = true
-): Sections {
+export function placeRows(frozen: Frozen, project: Project): Sections {
   const byId = lookup(project);
   const index = new Map(project.tasks.map((t, i) => [t.id, i]));
-  const keep = (ids: readonly string[]) => ids.filter((id) => byId.has(id) && !placed.has(id));
+  const keep = (ids: readonly string[]) => ids.filter((id) => byId.has(id));
   const rows: Sections = {
     ready: keep(frozen.ready),
     blocked: keep(frozen.blocked),
@@ -107,13 +96,7 @@ export function placeRows(
   // In the project's order, so a chain's next step finds the step before it already placed.
   for (const t of project.tasks) {
     if (shown.has(t.id)) continue;
-    let section = sectionOf(t, ready);
-    if (
-      placed.has(t.id) &&
-      section === "blocked" &&
-      !(blockedShown && t.after.some((a) => rows.blocked.includes(a)))
-    )
-      section = "ready";
+    const section = sectionOf(t, ready);
     if (section === "done") insertByTime(rows.done, t.id);
     else insertByOrder(rows[section], t.id);
     shown.add(t.id);

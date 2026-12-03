@@ -4,6 +4,7 @@
  * name what is wrong rather than repair it.
  */
 import { validateProject } from "./model.js";
+import { cleanTag, sameTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
 /** The name of the project the first visit opens, and that deleting the last project leaves. */
@@ -43,14 +44,37 @@ function readTask(value: unknown, place: number, problems: string[]): Task | nul
     problems.push(`${label} has a done time that is not a time.`);
   if (!Array.isArray(value.after) || value.after.some((a) => typeof a !== "string"))
     problems.push(`${label} has links that are not a list of task IDs.`);
-  if (problems.length > before) return null;
+  const tags = readTags(value.tags, label, problems);
+  if (problems.length > before || !tags) return null;
   return {
     id: value.id as string,
     title: value.title as string,
     note: value.note as string,
     doneAt: value.doneAt as number | null,
     after: [...(value.after as string[])],
+    tags,
   };
+}
+
+/** Tags already in their stored form: a short name, each once. Null when any is not. */
+function readTags(value: unknown, label: string, problems: string[]): string[] | null {
+  if (!Array.isArray(value)) {
+    problems.push(`${label} has no tags.`);
+    return null;
+  }
+  const tags: string[] = [];
+  for (const tag of value) {
+    if (typeof tag !== "string" || cleanTag(tag) !== tag) {
+      problems.push(`${label} has a tag that is not a short name.`);
+      return null;
+    }
+    if (tags.some((t) => sameTag(t, tag))) {
+      problems.push(`${label} has the tag ${quoted(tag)} twice.`);
+      return null;
+    }
+    tags.push(tag);
+  }
+  return tags;
 }
 
 /**

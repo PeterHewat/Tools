@@ -9,6 +9,11 @@ export interface Task {
   doneAt: number | null;
   /** IDs of the tasks in the same project it comes directly after, without duplicates. */
   after: string[];
+  /**
+   * Short names grouping the task (a place, a trade). The spelling is the one first used in the
+   * project; the same name in another case is the same tag. Empty when it has none.
+   */
+  tags: string[];
 }
 
 /**

@@ -5,16 +5,16 @@
  * save or another tab's change. Only the parts drawn from the project (links, Move to top) are
  * redrawn.
  *
- * Its first line is the closed row's: the title field sits where the title was, with the same
- * font and no box of its own, and the close button takes the drag handle's place, so opening a
- * task moves neither its tick box nor its title (styles.css). The title field is a textarea kept
- * to one paragraph: it lays out and wraps its text as the closed row does, where an input places
- * it by its own rules (a pixel lower in Chromium). The rest opens below.
+ * The title, the note, the tags and what the task comes after are each a line of text with a
+ * line under it. The close
+ * button takes the drag handle's place. The title field is a textarea kept to one paragraph, so
+ * a pasted line break becomes a space. The note and the tags open below the title.
  */
 import { debounce, iconSvg, type IconName } from "@tools/ui";
-import { createAfterSearch } from "./after-search.js";
+import { createChipField, type ChipOption } from "./chip-field.js";
 import { composing } from "./keyboard.js";
-import { afterOptions, readyIds } from "./model.js";
+import { afterOptions, offersAdd, readyIds } from "./model.js";
+import { cleanTag, knownTags, sameTag, suggestTags, TAG_MAX, withTag, withoutTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
 /** How long typing in the note pauses before it is saved. */
@@ -32,6 +32,11 @@ export interface EditorHooks {
   unlink(taskId: string, afterId: string): void;
   /** "Add 'title'" in After…. */
   addBefore(taskId: string, title: string): void;
+  /**
+   * Replaces the task's tags. Settles once the save has been drawn, so the editor can tell an
+   * older save from the list it has now.
+   */
+  setTags(taskId: string, tags: readonly string[]): Promise<unknown>;
 }
 
 /** What the editor shows that comes from the project and the view. */
@@ -71,6 +76,9 @@ const iconButton = (icon: IconName, label: string, focus: string, className = ""
   b.append(iconSvg(icon));
   return b;
 };
+
+/** "Add 'title'" among the tasks After… offers. */
+const ADD = "\u0000add";
 
 /** Marked unusable without `disabled`, which would drop focus from a button just pressed. */
 const setUsable = (b: HTMLButtonElement, usable: boolean) => {
@@ -175,67 +183,115 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
     if (!holding) saveNote.flush();
   });
 
-  // ---- Links: "after Alpha ×, Bravo ×" ----
+  // ---- Tags ----
 
-  const links = document.createElement("div");
-  links.className = "tasks-editor-links";
-  const linksHead = document.createElement("span");
-  linksHead.className = "tasks-editor-head";
-  linksHead.textContent = "after";
-  linksHead.setAttribute("aria-hidden", "true");
-  const linkList = document.createElement("ul");
-  linkList.className = "tasks-editor-link-list";
-  linkList.setAttribute("aria-label", "Comes after");
-  links.append(linksHead, linkList);
+  let taskTags = [...task.tags];
+  /** Tag saves still in flight. A redraw from an earlier one must not put that older list back. */
+  let tagWrites = 0;
+  const tags = createChipField(
+    "tasks-editor-tags",
+    {
+      field: "Add a tag",
+      chips: "Tags",
+      list: "Tags already used",
+      focus: "edit-tag",
+      enterKeyHint: "done",
+    },
+    {
+      options(query) {
+        const known = project ? knownTags(project.tasks) : taskTags;
+        const suggestions = suggestTags(known, taskTags, query);
+        const list: ChipOption[] = suggestions.map((tag) => ({ key: tag, label: tag }));
+        const cleaned = cleanTag(query);
+        if (
+          cleaned &&
+          !taskTags.some((t) => sameTag(t, cleaned)) &&
+          !suggestions.some((t) => sameTag(t, cleaned))
+        )
+          list.push({ key: cleaned, label: `Add “${cleaned}”`, add: true });
+        return list;
+      },
+      pick: (option) => addTag(option.key),
+      remove: (tag) => replaceTags(withoutTag(taskTags, tag)),
+      // Leaving the field keeps what was typed.
+      left: (query) => addTag(query),
+    }
+  );
+  tags.input.maxLength = TAG_MAX;
 
-  function drawLinks(current: Task, byId: Map<string, Task>) {
-    const after = current.after.map((a) => byId.get(a)).filter((t): t is Task => !!t);
-    links.hidden = !after.length;
-    linkList.replaceChildren(
-      ...after.map((a) => {
-        const li = document.createElement("li");
-        li.className = "tasks-editor-link";
-        const name = document.createElement("span");
-        name.className = "tasks-editor-link-name";
-        name.textContent = a.title;
-        if (a.doneAt !== null) name.dataset.done = "";
-        const remove = button(`unlink:${a.id}`, "tasks-editor-unlink");
-        remove.setAttribute("aria-label", `Remove: after ${a.title}`);
-        remove.title = "Remove this link";
-        remove.append(iconSvg("close"));
-        remove.addEventListener("click", () => hooks.unlink(id, a.id));
-        li.append(name, remove);
-        return li;
-      })
-    );
+  function showTags(next: readonly string[]) {
+    taskTags = [...next];
+    tags.setChips(taskTags.map((t) => ({ key: t, label: t, remove: `Remove tag ${t}` })));
   }
 
-  // ---- After… ----
+  /** Shows `next` at once, then saves it. A second change builds on `next`, not the last save. */
+  function replaceTags(next: readonly string[]) {
+    showTags(next);
+    tagWrites++;
+    void Promise.resolve(hooks.setTags(id, taskTags)).finally(() => {
+      tagWrites--;
+      // The last save has been drawn: take its spelling, or put the chips back when it failed.
+      if (tagWrites === 0 && project) {
+        const saved = project.tasks.find((t) => t.id === id);
+        if (saved) showTags(saved.tags);
+      }
+    });
+  }
 
-  const afterButton = iconButton("link", "After…", "edit-after");
-  afterButton.setAttribute("aria-expanded", "false");
-  const search = createAfterSearch({
-    options: () => (project ? afterOptions(project, id) : []),
-    pick: (afterId) => hooks.link(id, afterId),
-    add: (t) => hooks.addBefore(id, t),
-    closed() {
-      afterButton.setAttribute("aria-expanded", "false");
-      afterButton.focus();
+  function addTag(text: string) {
+    const known = project ? knownTags(project.tasks) : [];
+    const next = withTag(taskTags, known, text);
+    tags.input.value = "";
+    if (next) replaceTags(next);
+    else tags.refresh();
+  }
+
+  function commitTag() {
+    if (tags.input.value.trim()) addTag(tags.input.value);
+  }
+
+  // ---- After: the tasks this one comes after, as chips, and a search to add one ----
+
+  const after = createChipField(
+    "tasks-editor-after",
+    {
+      field: "After…",
+      chips: "Comes after",
+      list: "Tasks",
+      focus: "edit-after",
+      enterKeyHint: "done",
     },
-  });
-  afterButton.addEventListener("click", () => {
-    if (search.isOpen()) {
-      search.close();
-      afterButton.setAttribute("aria-expanded", "false");
-    } else {
-      search.open();
-      afterButton.setAttribute("aria-expanded", "true");
+    {
+      options(query) {
+        const all = project ? afterOptions(project, id) : [];
+        const q = query.trim();
+        const lower = q.toLowerCase();
+        const list: ChipOption[] = all
+          .filter((o) => !o.linked && (!lower || o.task.title.toLowerCase().includes(lower)))
+          .map((o) => ({
+            key: o.task.id,
+            label: o.task.title,
+            note: o.loop ? "comes after this" : o.task.doneAt ? "done" : "",
+            disabled: o.loop,
+          }));
+        // A forgotten step: a new task directly above, which this one then comes after.
+        if (offersAdd(all, q)) list.push({ key: ADD, label: `Add “${q}”`, add: true });
+        return list;
+      },
+      pick(option, query) {
+        if (option.key === ADD) hooks.addBefore(id, query.trim());
+        else hooks.link(id, option.key);
+      },
+      remove: (afterId) => hooks.unlink(id, afterId),
     }
-  });
+  );
 
   // ---- Actions ----
 
-  const next = iconButton("next-step", "Add next step", "edit-next");
+  // Words, not an icon: a phone shows no tooltip to explain one.
+  const next = button("edit-next", "ui-btn tasks-editor-next");
+  next.textContent = "Next step";
+  next.setAttribute("aria-label", "Add next step");
   next.addEventListener("click", () => hooks.addNextStep(id));
   // Only a ready task listed in the view moves; shown and usable from `update`.
   const toTop = iconButton("to-top", "Move to top", "edit-top");
@@ -252,13 +308,13 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
 
   const actions = document.createElement("div");
   actions.className = "tasks-editor-actions";
-  actions.append(next, afterButton, toTop, remove);
+  actions.append(next, toTop, remove);
 
   const message = document.createElement("p");
   message.className = "tasks-editor-message";
   message.setAttribute("role", "status");
 
-  element.append(top, note, links, actions, search.element, message);
+  element.append(top, note, tags.element, after.element, actions, message);
 
   element.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !e.defaultPrevented && !composing(e)) {
@@ -285,19 +341,36 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
       }
       fit(title);
       fit(note);
-      drawLinks(current, byId);
+      // An older save can redraw before the list just shown has been written.
+      if (tagWrites === 0) showTags(current.tags);
+      else tags.refresh();
+      after.setChips(
+        current.after.flatMap((a) => {
+          const t = byId.get(a);
+          return t
+            ? [
+                {
+                  key: a,
+                  label: t.title,
+                  done: t.doneAt !== null,
+                  remove: `Remove: after ${t.title}`,
+                },
+              ]
+            : [];
+        })
+      );
       const ready = new Set(readyIds(state.project));
       const at = state.listed.filter((t) => ready.has(t));
       const pos = at.indexOf(id);
       // Nothing to move past when it is the only ready task listed.
       toTop.hidden = pos < 0 || at.length < 2;
       setUsable(toTop, pos > 0);
-      search.refresh();
     },
     flush() {
       if (!title.value.trim()) title.value = stored.title;
       saveNote.cancel();
       save();
+      commitTag();
     },
     say(text) {
       message.textContent = text ?? "";

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { exportFile, freeName, isUntouchedFirst, parseImport, storedDump } from "./transfer.js";
+import {
+  exportFile,
+  FILE_VERSION,
+  freeName,
+  isUntouchedFirst,
+  parseImport,
+  storedDump,
+} from "./transfer.js";
 import type { Project, Task } from "./types.js";
 
 const task = (id: string, after: string[] = [], doneAt: number | null = null): Task => ({
@@ -8,6 +15,7 @@ const task = (id: string, after: string[] = [], doneAt: number | null = null): T
   note: "",
   doneAt,
   after,
+  tags: [],
 });
 const project = (id: string, name: string, tasks: Task[] = []): Project => ({ id, name, tasks });
 
@@ -18,7 +26,13 @@ function counter() {
 }
 
 const file = (projects: unknown, extra: Record<string, unknown> = {}) =>
-  JSON.stringify({ format: "tools-tasks", version: 1, exported: "x", projects, ...extra });
+  JSON.stringify({
+    format: "tools-tasks",
+    version: FILE_VERSION,
+    exported: "x",
+    projects,
+    ...extra,
+  });
 
 describe("export", () => {
   test("carries the format, version and every project, named by the local date", () => {
@@ -29,7 +43,7 @@ describe("export", () => {
     const parsed = JSON.parse(out.text);
     expect(parsed).toEqual({
       format: "tools-tasks",
-      version: 1,
+      version: FILE_VERSION,
       exported: now.toISOString(),
       projects,
     });
@@ -70,7 +84,7 @@ describe("import checks the whole file first", () => {
     expect(problems(JSON.stringify({ format: "svg", version: 1 }))).toEqual([
       "The file is not a Tasks export.",
     ]);
-    expect(problems(file([], { version: 2 }))[0]).toContain("newer version");
+    expect(problems(file([], { version: FILE_VERSION + 1 }))[0]).toContain("newer version");
     expect(problems(file([], { version: "1" }))[0]).toContain("not one this version");
     expect(problems(file({}))).toEqual(["The file has no list of projects."]);
     expect(problems(file([]))).toEqual(["The file holds no projects."]);
@@ -92,6 +106,7 @@ describe("import checks the whole file first", () => {
       "Project “Home”: Task “B” has no note text.",
       "Project “Home”: Task “B” has a done time that is not a time.",
       "Project “Home”: Task “B” has links that are not a list of task IDs.",
+      "Project “Home”: Task “B” has no tags.",
       "Project 2 is not a project.",
       "Project 3: It has no name.",
       "Project “Garden”: “X” is above “Y”, which it comes after.",

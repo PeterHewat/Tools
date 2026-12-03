@@ -35,7 +35,7 @@ afterEach(() => {
   delete g.sessionStorage;
 });
 
-const task = (id: string): Task => ({ id, title: id, note: "", doneAt: null, after: [] });
+const task = (id: string): Task => ({ id, title: id, note: "", doneAt: null, after: [], tags: [] });
 const project = (id: string, name: string, tasks: Task[] = []): Project => ({ id, name, tasks });
 
 describe("prefs", () => {
@@ -55,14 +55,17 @@ describe("prefs", () => {
       })
     ).toEqual({
       lastProject: null,
-      unfolded: { a: { blocked: true, done: false }, d: { blocked: false, done: true } },
+      unfolded: {
+        a: { ready: true, blocked: true, done: false },
+        d: { ready: true, blocked: false, done: true },
+      },
     });
   });
 
   test("keep odd project IDs as entries, never as the object's prototype", () => {
     const prefs = decodePrefs(JSON.parse('{"unfolded":{"__proto__":{"done":true}}}'));
     expect(Object.keys(prefs.unfolded)).toEqual(["__proto__"]);
-    expect(unfoldedIn(prefs, "__proto__")).toEqual({ blocked: false, done: true });
+    expect(unfoldedIn(prefs, "__proto__")).toEqual({ ready: true, blocked: false, done: true });
     expect(unfoldedIn(prefs, "toString")).toEqual(FOLDED);
     expect(unfoldedIn(prefs, "blocked")).toEqual(FOLDED);
   });
@@ -71,6 +74,7 @@ describe("prefs", () => {
     g.localStorage = memory();
     expect(readPrefs()).toEqual({ lastProject: null, unfolded: {} });
     const prefs = withUnfolded({ lastProject: "a", unfolded: {} }, "a", {
+      ready: true,
       blocked: true,
       done: false,
     });
@@ -79,11 +83,11 @@ describe("prefs", () => {
     expect(g.localStorage.getItem("tools.tasks.prefs")).not.toBeNull();
   });
 
-  test("sections start folded and an all-folded entry is dropped", () => {
+  test("Ready starts open, the others folded, and a default entry is dropped", () => {
     let prefs = decodePrefs(undefined);
     expect(unfoldedIn(prefs, "a")).toEqual(FOLDED);
-    prefs = withUnfolded(prefs, "a", { blocked: false, done: true });
-    expect(unfoldedIn(prefs, "a")).toEqual({ blocked: false, done: true });
+    prefs = withUnfolded(prefs, "a", { ready: true, blocked: false, done: true });
+    expect(unfoldedIn(prefs, "a")).toEqual({ ready: true, blocked: false, done: true });
     prefs = withUnfolded(prefs, "a", FOLDED);
     expect(prefs.unfolded).toEqual({});
   });
@@ -91,11 +95,14 @@ describe("prefs", () => {
   test("pruning drops deleted projects", () => {
     const prefs = {
       lastProject: "gone",
-      unfolded: { a: { blocked: true, done: false }, gone: { blocked: true, done: true } },
+      unfolded: {
+        a: { ready: true, blocked: true, done: false },
+        gone: { ready: true, blocked: true, done: true },
+      },
     };
     expect(prunePrefs(prefs, [project("a", "A")])).toEqual({
       lastProject: null,
-      unfolded: { a: { blocked: true, done: false } },
+      unfolded: { a: { ready: true, blocked: true, done: false } },
     });
     const sound = { lastProject: "a", unfolded: {} };
     expect(prunePrefs(sound, [project("a", "A")])).toBe(sound);
@@ -117,9 +124,12 @@ describe("the tab's view", () => {
 
   test("is kept in the tab's draft and fails closed on another version", () => {
     g.sessionStorage = memory();
-    expect(readView()).toEqual({ view: null });
-    writeView({ kind: "ready", projectId: "p" });
-    expect(readView()).toEqual({ view: { kind: "ready", projectId: "p" } });
+    expect(readView()).toEqual({ view: null, tags: [] });
+    writeView({ kind: "ready", projectId: "p" }, [" Electrical ", "electrical", "cellar"]);
+    expect(readView()).toEqual({
+      view: { kind: "ready", projectId: "p" },
+      tags: ["Electrical", "cellar"],
+    });
     g.sessionStorage.setItem("tools.tasks.draft", JSON.stringify({ version: 99, value: {} }));
     const read = readView();
     expect(read.view).toBeNull();
