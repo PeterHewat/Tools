@@ -28,6 +28,7 @@
       </div>
     </header>
     <main class="tasks" id="app"></main>
+    <p id="move-hint" hidden>Arrow Up and Arrow Down move it among the ready tasks.</p>
     <div class="tasks-bottom" id="bottom">
       <div class="tasks-alert" id="alert" role="alert" hidden>
         <span id="alert-text"></span>
@@ -72,19 +73,20 @@
         </p>
         <h3>Chains and forgotten steps</h3>
         <p>
-          Tap a task's title to edit it. <strong>Add next step</strong> tags the field at the bottom
-          with “after” that task: each task typed there comes after the one before, so a chain is
-          quick to type. Remove the tag to go back to adding ready tasks.
+          Tap a task's title to edit it. <strong>Add next step</strong> (the arrow turning right)
+          tags the field at the bottom with “after” that task: each task typed there comes after the
+          one before, so a chain is quick to type. Remove the tag to go back to adding ready tasks.
         </p>
         <p>
-          <strong>After…</strong> picks a task this one comes after. To add a step that was
-          forgotten, type its name and choose “Add”: it goes directly above, and this task waits on
-          it.
+          <strong>After…</strong> (the link) picks a task this one comes after. To add a step that
+          was forgotten, type its name and choose “Add”: it goes directly above, and this task waits
+          on it. The editor lists what the task comes after; × removes a link.
         </p>
-        <h3>Order and goals</h3>
+        <h3>Order</h3>
         <p>
-          Drag a ready task by its handle, or use the moves in its editor, to choose what comes
-          first. <strong>Focus</strong> shows only what still stands in the way of one task.
+          Drag a ready task by its handle to choose what comes first, or focus the handle and press
+          Arrow Up or Arrow Down. <strong>Move to top</strong> in its editor puts it first. A task
+          never goes above one it comes after.
         </p>
         <p>
           Deleting a task that is not done passes its links on: what came after it now comes after

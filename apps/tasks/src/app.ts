@@ -8,7 +8,7 @@ import { byId, downloadText, pickFiles } from "@tools/ui";
 import { askText, confirmAction, showProblems } from "./dialogs.js";
 import { bindDrag } from "./drag.js";
 import { dropTarget } from "./drop.js";
-import { createEditor, type Editor, type EditorHooks, type Move } from "./editor.js";
+import { createEditor, type Editor, type EditorHooks } from "./editor.js";
 import { byName } from "./format.js";
 import { bindProjectMenu } from "./header.js";
 import { followKeyboard } from "./keyboard.js";
@@ -23,7 +23,6 @@ import {
   type Sections,
   settle,
   settleAll,
-  settleGoal,
   tickEffect,
   tickMessage,
 } from "./layout.js";
@@ -33,7 +32,6 @@ import {
   focusByKey,
   focusKey,
   renderAll,
-  renderGoal,
   renderProject,
   restoreAnchor,
   restoreFocus,
@@ -45,7 +43,6 @@ import {
   addTaskBefore,
   deleteTask,
   editTask,
-  goalSet,
   type MoveResult,
   moveDown,
   moveNextTo,
@@ -79,7 +76,7 @@ import {
   updateProject,
 } from "./store.js";
 import { exportFile, freeName, parseImport } from "./transfer.js";
-import type { Project, Task } from "./types.js";
+import type { Project } from "./types.js";
 
 /** How long after the last tick the view settles, counting only time with nothing held. */
 const SETTLE_DELAY = 3000;
@@ -105,7 +102,7 @@ export interface App {
   settleNow(): void;
   /** Redraws from the frozen layout, without settling. */
   render(): void;
-  /** Opens a project's Ready view, the Goal view or All projects (settles first). */
+  /** Opens a project's Ready view or All projects (settles first). */
   setView(view: View): void;
   /** Puts an "after <task>" tag in the quick-add field (Add next step), or removes it. */
   setTag(taskId: string | null): void;
@@ -184,11 +181,6 @@ export function startApp(
 
   // ---- Drawing ----
 
-  /** The Goal view's goal, or null in any other view. */
-  const goalId = () => (view.kind === "goal" ? view.goalId : null);
-  const goalOf = (project: Project | null): Task | null =>
-    project?.tasks.find((t) => t.id === goalId()) ?? null;
-
   function render() {
     if (drag.active()) {
       drawLater = true;
@@ -200,26 +192,11 @@ export function startApp(
     if (tagId !== null && !project?.tasks.some((t) => t.id === tagId)) tagId = null;
     // So does the editor (deleted here or in another tab), without saving.
     if (editor && !project?.tasks.some((t) => t.id === editor!.taskId)) editor = null;
-    let goal = goalOf(project);
-    if (project && view.kind === "goal" && !goal) {
-      // The goal was deleted: back to Ready.
-      view = { kind: "ready", projectId: project.id };
-      tagId = null;
-      placed.clear();
-      frozen = settle(project);
-      remember();
-    }
-    goal = goalOf(project);
     const editing = editor && { taskId: editor.taskId, element: editor.element };
     const draw = () => {
-      if (project && goal) {
-        const rows = placeRows(frozen, project, placed, new Set(goalSet(project, goal.id)));
-        listed = goal.doneAt === null ? rows.ready : [];
-        lastRows = rows;
-        renderGoal(main, project, goal, rows, frozen, listActions, editing);
-      } else if (project) {
+      if (project) {
         const unfolded = unfoldedIn(prefs, project.id);
-        const rows = placeRows(frozen, project, placed, undefined, unfolded.blocked);
+        const rows = placeRows(frozen, project, placed, unfolded.blocked);
         listed = rows.ready;
         lastRows = rows;
         renderProject(main, project, rows, frozen, unfolded, listActions, editing);
@@ -231,13 +208,11 @@ export function startApp(
     };
     if (editor) editor.moving(draw);
     else draw();
-    if (editor && project) editor.update({ project, listed, isGoal: goal?.id === editor.taskId });
+    if (editor && project) editor.update({ project, listed });
     restoreFocus(main, spot);
     // Set only when it changes: rewriting the same text makes a screen reader say it again.
     if (statusEl.textContent !== status) statusEl.textContent = status;
-    quickAdd.setHidden(
-      project === null || editor !== null || (goal !== null && goal.doneAt !== null)
-    );
+    quickAdd.setHidden(project === null || editor !== null);
     quickAdd.showTag(
       tagId === null ? null : (project?.tasks.find((t) => t.id === tagId)?.title ?? null)
     );
@@ -251,10 +226,8 @@ export function startApp(
     if (editor) return;
     const anchor: Anchor = captureAnchor(main, topEdge());
     const project = current();
-    const goal = goalOf(project);
     const before = frozen;
-    if (project && goal) frozen = settleGoal(project, goal.id, placed);
-    else if (project) frozen = settle(project, placed);
+    if (project) frozen = settle(project, placed);
     else frozenAll = settleAll(projects);
     if (project && keeping)
       frozen = keepRow(frozen, before, keeping.shown, project, keeping.taskId);
@@ -425,11 +398,13 @@ export function startApp(
     return stoppedBy === undefined ? null : titleIn(current(), stoppedBy);
   }
 
-  const moves: Record<Move, (p: Project, id: string, l: string[]) => MoveResult> = {
-    up: moveUp,
-    down: moveDown,
-    top: moveToTop,
-  };
+  /** A move by drag or keyboard: one that stops says so in the status line. */
+  async function moveInList(taskId: string, how: (p: Project) => MoveResult) {
+    const stopped = await move(taskId, how);
+    if (!stopped) return;
+    status = `${titleIn(current(), taskId)} comes after ${stopped}`;
+    render();
+  }
 
   async function removeTask(taskId: string) {
     const project = current();
@@ -450,7 +425,6 @@ export function startApp(
     const near = [row?.nextElementSibling, row?.previousElementSibling]
       .map((e) => (e as HTMLElement | null)?.dataset.row)
       .find((id) => id !== undefined);
-    const wasGoal = view.kind === "goal" && view.goalId === taskId;
     const done = await change(
       "Deleting the task",
       (p) => (has(p, taskId) ? deleteTask(p, taskId) : null),
@@ -459,8 +433,7 @@ export function startApp(
       }
     );
     if (!done) return;
-    if (wasGoal && project) setView({ kind: "ready", projectId: project.id });
-    else timer.settleNow();
+    timer.settleNow();
     if (near) focusOn(`title:${near}`);
   }
 
@@ -470,22 +443,11 @@ export function startApp(
     close: () => closeEditor(),
     addNextStep(taskId) {
       closeEditor(false);
-      // The Goal view of a done goal has no quick-add field: the chain is typed in Ready.
-      const project = current();
-      const goal = goalOf(project);
-      if (project && goal && goal.doneAt !== null)
-        setView({ kind: "ready", projectId: project.id });
       setTag(taskId);
     },
-    focus(taskId) {
-      const project = current();
-      if (!project) return;
-      setView({ kind: "goal", projectId: project.id, goalId: taskId });
-      focusOn(`title:${taskId}`);
-    },
-    async move(taskId, how) {
+    async moveToTop(taskId) {
       const shown = [...listed];
-      const stopped = await move(taskId, (p) => moves[how](p, taskId, shown));
+      const stopped = await move(taskId, (p) => moveToTop(p, taskId, shown));
       editor?.say(stopped ? `Comes after ${stopped}` : null);
     },
     remove: (taskId) => void removeTask(taskId),
@@ -518,11 +480,7 @@ export function startApp(
       if (!project) return;
       const target = dropTarget(rows, new Set(readyIds(project)), taskId, gap);
       if (target === null) return;
-      void move(taskId, (p) => moveNextTo(p, taskId, rows, target)).then((stopped) => {
-        if (!stopped) return;
-        status = `${titleIn(current(), taskId)} comes after ${stopped}`;
-        render();
-      });
+      void moveInList(taskId, (p) => moveNextTo(p, taskId, rows, target));
     },
     ended() {
       if (!drawLater) return;
@@ -553,12 +511,10 @@ export function startApp(
       render();
     },
     openProject: (projectId: string) => setView({ kind: "ready", projectId }),
-    closeGoal() {
-      const project = current();
-      const goal = goalId();
-      if (!project) return;
-      setView({ kind: "ready", projectId: project.id });
-      if (goal) focusOn(`title:${goal}`);
+    step(taskId: string, how: "up" | "down") {
+      const shown = [...listed];
+      const by = how === "up" ? moveUp : moveDown;
+      void moveInList(taskId, (p) => by(p, taskId, shown));
     },
   };
 
@@ -578,10 +534,7 @@ export function startApp(
           (p) => {
             // Read in the save's turn: the task added just before may have taken the tag.
             tag = tagId !== null && p.tasks.some((t) => t.id === tagId) ? tagId : null;
-            if (tag !== null) return addTaskAfter(p, id, title, tag);
-            // In the Goal view, the goal comes after a task added without a tag.
-            const goal = p.tasks.find((t) => t.id === goalId());
-            return goal ? addTaskBefore(p, id, title, goal.id) : addTask(p, id, title);
+            return tag === null ? addTask(p, id, title) : addTaskAfter(p, id, title, tag);
           },
           () => {
             if (tag !== null && tagId === tag) tagId = id;

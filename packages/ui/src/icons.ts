@@ -84,6 +84,9 @@ export const ICONS = {
   convert: line('<path d="M3 8h16l-4-4m4 4-4 4M21 16H5l4-4m-4 4 4 4"/>'),
   /** The handle a row is dragged by (Tasks). */
   grip: line('<path d="M9 6h0m6 0h0M9 12h0m6 0h0M9 18h0m6 0h0" stroke-width="3.2"/>'),
+  /** Add the step that comes next, and move a task to the top (Tasks). */
+  "next-step": line('<path d="M5 4v7a4 4 0 0 0 4 4h10M15 11l4 4-4 4"/>'),
+  "to-top": line('<path d="M5 4h14M12 20V9M7 13l5-5 5 5"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -1,6 +1,6 @@
 /**
- * Draws the views: a project's Ready view (Ready, then Blocked and Done, which fold), the Goal
- * view (the goal pinned above what stands in its way) and All projects. Rows come from the frozen layout (`layout.ts`) and show each task's state now, so a
+ * Draws the views: a project's Ready view (Ready, then Blocked and Done, which fold) and All
+ * projects. Rows come from the frozen layout (`layout.ts`) and show each task's state now, so a
  * ticked row stays where it was, struck through, until the view settles.
  *
  * Every element a person can focus carries `data-focus`, so a redraw puts focus back where it was.
@@ -23,8 +23,8 @@ export interface ListActions {
   fold(section: keyof Unfolded, open: boolean): void;
   /** A project's name in All projects: open that project. */
   openProject(projectId: string): void;
-  /** The pinned goal's close button: back to Ready. */
-  closeGoal(): void;
+  /** Arrow Up or Down on a ready task's drag handle: move it one place among the listed ones. */
+  step(taskId: string, how: "up" | "down"): void;
 }
 
 /** The open editor: the task it edits and its element, which its row shows. */
@@ -89,14 +89,36 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
     return li;
   }
 
-  // Dragged by `drag.ts`; a ticked row cannot be. Moving by keyboard is in the editor.
-  const handle = el("span", "tasks-handle");
-  handle.setAttribute("aria-hidden", "true");
-  handle.append(iconSvg("grip"));
-  if (!opts.handle || done) handle.dataset.off = "";
-
-  li.append(tick, title, handle);
+  li.append(tick, title, opts.handle && !done ? handle(task, actions) : handleSlot());
   return li;
+}
+
+/**
+ * The drag handle: dragged by `drag.ts`, and moved with Arrow Up and Down when it has focus. A
+ * ticked row cannot be moved.
+ */
+function handle(task: Task, actions: ListActions): HTMLButtonElement {
+  const b = el("button", "tasks-handle");
+  b.type = "button";
+  b.dataset.focus = `handle:${task.id}`;
+  b.setAttribute("aria-label", `Move ${task.title}`);
+  b.setAttribute("aria-describedby", "move-hint");
+  b.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+  b.append(iconSvg("grip"));
+  b.addEventListener("keydown", (e) => {
+    const how = e.key === "ArrowUp" ? "up" : e.key === "ArrowDown" ? "down" : null;
+    if (!how || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    actions.step(task.id, how);
+  });
+  return b;
+}
+
+/** Where a handle would be, kept so every row has the same width and so the same height. */
+function handleSlot(): HTMLSpanElement {
+  const slot = el("span", "tasks-handle");
+  slot.dataset.off = "";
+  return slot;
 }
 
 const editingIn = (editing: Editing | null, id: string) =>
@@ -176,104 +198,17 @@ export function renderProject(
         )
       );
     // Blocked rows name what they wait on; a ready one placed among them does not.
-    const blocked = blockedRows(project, rows.blocked, frozen, actions, editing);
+    const blocked = rows.blocked.map((id) =>
+      row(project, byId.get(id)!, actions, {
+        waits: byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
+        handle: false,
+        editing: editingIn(editing, id),
+      })
+    );
     if (blocked.length)
       parts.push(foldable("blocked", "Blocked", unfolded.blocked, blocked, actions));
     if (rows.done.length)
       parts.push(foldable("done", "Done", unfolded.done, make(rows.done, false), actions));
-  }
-  root.replaceChildren(...parts);
-}
-
-/** Blocked rows name what they wait on; a ready one placed among them does not. */
-function blockedRows(
-  project: Project,
-  ids: readonly string[],
-  frozen: Frozen,
-  actions: ListActions,
-  editing: Editing | null
-): HTMLLIElement[] {
-  const byId = new Map(project.tasks.map((t) => [t.id, t]));
-  return ids.map((id) =>
-    row(project, byId.get(id)!, actions, {
-      waits: byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
-      handle: false,
-      editing: editingIn(editing, id),
-    })
-  );
-}
-
-/**
- * The Goal view: the goal pinned at the top, with a button that closes the view, then what
- * stands in its way, ready tasks first, then Blocked, which never folds. Nothing below a goal
- * that is done.
- */
-export function renderGoal(
-  root: HTMLElement,
-  project: Project,
-  goal: Task,
-  rows: Sections,
-  frozen: Frozen,
-  actions: ListActions,
-  editing: Editing | null
-): void {
-  const byId = new Map(project.tasks.map((t) => [t.id, t]));
-  const ready = new Set(readyIds(project));
-  const done = goal.doneAt !== null;
-
-  const pinned = row(project, goal, actions, {
-    waits: [],
-    handle: false,
-    editing: editingIn(editing, goal.id),
-  });
-  pinned.classList.add("tasks-goal-row");
-  if (!pinned.hasAttribute("data-editing")) {
-    pinned.querySelector(".tasks-handle")?.remove();
-    const close = el("button", "tasks-goal-close");
-    close.type = "button";
-    close.dataset.focus = "goal-close";
-    close.setAttribute("aria-label", "Close goal");
-    close.append(iconSvg("close"));
-    close.addEventListener("click", () => actions.closeGoal());
-    pinned.append(close);
-  }
-  const head = el("section", "tasks-goal");
-  head.setAttribute("aria-label", "Goal");
-  head.append(el("h2", "tasks-goal-label", "Goal"), list("Goal", [pinned]));
-  const parts: HTMLElement[] = [head];
-
-  if (done) parts.push(el("p", "tasks-empty", "This goal is done."));
-  else {
-    if (rows.ready.length) {
-      const readyRows = rows.ready.map((id) =>
-        row(project, byId.get(id)!, actions, {
-          waits: byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
-          handle: ready.has(id),
-          editing: editingIn(editing, id),
-        })
-      );
-      parts.push(list("Ready", readyRows, true));
-    } else
-      parts.push(
-        el(
-          "p",
-          "tasks-empty",
-          rows.blocked.length
-            ? "Nothing is ready: every task left waits on another."
-            : "Nothing stands in its way."
-        )
-      );
-    const blocked = blockedRows(project, rows.blocked, frozen, actions, editing);
-    if (blocked.length) {
-      const section = el("section", "tasks-section");
-      const heading = el("h2", "tasks-section-head tasks-static-head");
-      heading.append(
-        el("span", "tasks-fold-label", "Blocked"),
-        el("span", "tasks-count", String(blocked.length))
-      );
-      section.append(heading, list("Blocked", blocked));
-      parts.push(section);
-    }
   }
   root.replaceChildren(...parts);
 }

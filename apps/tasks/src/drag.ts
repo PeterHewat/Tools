@@ -1,5 +1,5 @@
 /**
- * Dragging a ready task by its handle within Ready (a project's, or the Goal view's). Pointer
+ * Dragging a ready task by its handle within a project's Ready list. Pointer
  * events, so a mouse, a pen and a finger work alike; only the handle is `touch-action: none`, so
  * the list still scrolls under a finger anywhere else. The other rows make room as the row passes
  * them, and the list scrolls when the row is held near the top or bottom of the screen. Where it

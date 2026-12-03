@@ -42,22 +42,23 @@ above it move down with it, keeping their order, and nothing else moves. Done ta
 in the order, and the rule holds for them too, so a reopened task is back where it was.
 
 The order is the person's priority among the ready tasks, and only a ready task can be moved. It is
-dragged by its handle within Ready, or moved with Move up, Move down and Move to top in its editor
-(its Move group: Up, Down and To top). Moves count only the ready tasks listed in the view: Move up
-puts the task directly above the listed ready task above it, passing any tasks in between. Of the
-tasks it passes, only those that would break the order go with it, keeping their order. The tasks it
-comes after, directly or in turn, go up with it to just above it, and the tasks that come after it
-go down with it to just below it. A task it comes after that is not done cannot go up with it, since
-that task's own place is held by what it waits on. So the move stops just below it, and the editor
-says why ("Comes after Buy paint"). That happens only when a task was ticked out of order. Moving
-down never stops: the tasks that come after the moved one go down with it, even the listed task it
-was meant to pass. Blocked and done tasks that a move passes stay where they are unless the order
-forces them along. Blocked tasks take their places from their links, and can be moved once they are
-ready.
+dragged by its handle within Ready. The handle is also a button: with it focused, Arrow Up and Arrow
+Down move the task one place, and focus stays on the handle so it can be moved again. Move to top in
+the task's editor puts it first. Moves count only the ready tasks listed in the view: Arrow Up puts
+the task directly above the listed ready task above it, passing any tasks in between. Of the tasks
+it passes, only those that would break the order go with it, keeping their order. The tasks it comes
+after, directly or in turn, go up with it to just above it, and the tasks that come after it go down
+with it to just below it. A task it comes after that is not done cannot go up with it, since that
+task's own place is held by what it waits on. So the move stops just below it and says why: a drag
+or an arrow key in the status line ("Paint walls comes after Buy paint"), Move to top in the editor
+("Comes after Buy paint"). That happens only when a task was ticked out of order. Moving down never
+stops: the tasks that come after the moved one go down with it, even the listed task it was meant to
+pass. Blocked and done tasks that a move passes stay where they are unless the order forces them
+along. Blocked tasks take their places from their links, and can be moved once they are ready.
 
-The graph logic (the ready set, the loop check, keeping the order through links and moves, what
-a goal waits on and passing links on when a task is deleted) is plain functions over plain data
-in `model.ts`, with tests, as in the SVG app.
+The graph logic (the ready set, the loop check, keeping the order through links and moves and
+passing links on when a task is deleted) is plain functions over plain data in `model.ts`, with
+tests, as in the SVG app.
 
 ## Screen
 
@@ -75,14 +76,6 @@ words.
   task's "after …", then a **Done** section, both folded at first. Each section keeps the
   project's order, except Done, which shows the most recently ticked first. An empty project
   says to add a task below, and a project with nothing ready says so above Blocked.
-- **Goal**, chosen with Focus in a task's editor. The goal is pinned above the sections and can
-  be ticked there. The sections hold only what still stands in its way: every task it comes after
-  that is not done, then every task those come after that is not done, and so on. The search
-  stops at done tasks, which hold nothing up. There is no Done section, so a task ticked here
-  leaves the view when it settles, and Blocked is always unfolded. When the goal is done, the
-  pinned row is ticked, "This goal is done." is all that is left below it and the quick-add field
-  is hidden. Closing the
-  pinned row, or deleting the goal, returns to Ready.
 - **All projects**: what can be done now, everywhere. It shows every project's ready tasks under
   the project's name, with projects in name order and each group in its project's order. A
   project with nothing ready is left out, and when nothing is ready anywhere the view says so.
@@ -94,7 +87,8 @@ words.
 ## Ticking
 
 A row is three controls: the tick box at its start, the title, which opens the editor, and, on a
-ready task, the drag handle at its end. Each is a full-size tap target.
+ready task, the drag handle at its end. Each is a full-size tap target. All three sit on the row's
+first line; a title that wraps or an "after …" line adds height below it.
 
 Ticking is the most frequent action. On a phone, a row that moves under the finger gets the
 wrong task ticked. So a ticked row stays where it is, struck through and at the same height, and
@@ -104,18 +98,18 @@ The view settles three seconds after the last tick or untick, counting only time
 down and no scrolling. It settles at once when the person opens a task, adds one, or changes
 project or view; opening a task settles every row but its own, which stays where it was shown
 (even ticked, in Ready) until its editor closes. Folding a section does not settle it. When it settles, every task moves to the
-section it now belongs in: done tasks into Done (or out of the Goal and All projects views),
+section it now belongs in: done tasks into Done (or out of All projects),
 tasks that became ready into Ready, and reopened tasks and the tasks waiting on them again into
 Blocked. The row at the top of the screen stays where it is while rows above it leave or arrive.
 Rows move without animation when the system asks for reduced motion.
 
-Until the view settles, ticking a row again undoes its tick exactly, unless another tab has
-changed it since; then the tap is a new tick or untick. A status line at the bottom of
-the view, just above the quick-add field where there is one, says what the latest tick unlocked:
-"Unlocked: Paint walls, Sand walls and 3 more" (up to three names, then two and a count). For a
-reopened task, it says which tasks wait for it again: "Waiting again for Buy paint: Paint walls". In
-All projects it names the project too: "Unlocked in Home: …". A tick that unlocks nothing leaves the
-line empty. A drag that stops early says so on the same line. The line is a polite live region, so
+Until the view settles, ticking a row again undoes its tick exactly, unless another tab has changed
+it since; then the tap is a new tick or untick. A status line at the bottom of the view, just above
+the quick-add field where there is one, says what the latest tick unlocked: "Unlocked: Paint walls,
+Sand walls and 3 more" (up to three names, then two and a count). For a reopened task, it says which
+tasks wait for it again: "Waiting again for Buy paint: Paint walls". In All projects it names the
+project too: "Unlocked in Home: …". A tick that unlocks nothing leaves the line empty. A drag or
+arrow-key move that stops early says so on the same line. The line is a polite live region, so
 screen readers hear it too, and it clears when the view settles.
 
 Missing the line loses nothing. What a tick unlocked is in Ready once the view settles, and a
@@ -135,8 +129,7 @@ any other link is a search in the task's editor.
   moves to the new task, so typing several steps in a row builds a chain. Removing the tag (its
   close button, or Backspace in the empty field) goes back to adding ready tasks. The tag is dropped
   when its task is deleted or the project or view changes, and it is not kept across a reload.
-  Ticking its task keeps it. In the Goal view of a done goal, which has no quick-add field, Add
-  next step returns to Ready first.
+  Ticking its task keeps it.
 - While the quick-add field has focus, the tasks added in it stay shown where they were placed,
   blocked ones too, each marked with what it comes after, and the newest is scrolled into view.
   They take their sections when the field loses focus. So a chain can be watched as it is typed,
@@ -147,16 +140,31 @@ any other link is a search in the task's editor.
   end. Choosing it adds a new task, directly above, that this task then comes after. That is the
   quick way to add a step that was forgotten. The new task waits on nothing; linking it further
   is another After…. The editor also lists the task's links and removes them.
-- In the Goal view, the goal comes after a task added without a tag, and that task goes directly
-  above the goal. A task added with a tag follows only the tag, as anywhere else.
 
 ## Editing a task
 
-Tapping a task's title opens its editor in place, one task at a time. The row grows to show the
-title, note and links, with Add next step, After…, Focus, the moves and Delete. While it is
-open, the quick-add field is hidden and the field being typed in is kept above the on-screen
-keyboard. The row stays where it is while the editor is open, even if an edit moves the task to
-another section. Closing the editor settles the view.
+Tapping a task's title opens its editor in place, one task at a time. Opening it moves neither the
+tick box nor the title: the row's first line stays as it was, with the title now a field in the
+same place and font (no box of its own, only a line under it) and a close button where the drag
+handle was. Everything else opens below it:
+
+```
+[✓]  Charlie                                [×]
+     Note
+     after (Alpha ×) (Bravo ×)
+     [↳] [🔗] [⤒]                          [🗑]
+```
+
+- The note, one line that grows with what is typed.
+- The task's links, as "after" and a chip for each task it comes after, whose × removes the link.
+  It is left out when the task comes after nothing.
+- A row of icon buttons, each a 44px target named in its tooltip and to screen readers: Add next
+  step, After…, Move to top (only on a ready task listed with others, and unusable when it is
+  first already) and, apart at the far end, Delete.
+
+While it is open, the quick-add field is hidden and the field being typed in is kept above the
+on-screen keyboard. The row stays where it is while the editor is open, even if an edit moves the
+task to another section. Closing the editor settles the view.
 
 It is not a `.ui-dock` side panel: `bindDock` gives one panel to one button and reopens it on
 reload, which suits Help but not a different task each time. Editing in the row also keeps the
@@ -164,8 +172,9 @@ person in the project on a phone.
 
 ## Help
 
-Help explains what ready and blocked mean, how to build a chain and add a forgotten step, and how to
-order tasks and focus on one. It also says that tapping a ticked row again undoes the tick until the
+Help explains what ready and blocked mean, how to build a chain and add a forgotten step, what the
+editor's icon buttons do, and how to order tasks: by dragging, with the arrow keys on a focused
+handle, or with Move to top. It also says that tapping a ticked row again undoes the tick until the
 view settles, that a blocked task can still be ticked, and that deleting an unfinished task passes
 its links on.
 
@@ -175,14 +184,13 @@ Projects and tasks are kept in IndexedDB (database `tools-tasks`, one record per
 SVG uses and Notes plans. A change shows on screen only once it is saved. If a tick, an added task,
 a link or a delete cannot be saved, the screen stays as stored and says so.
 
-The tab's draft (sessionStorage, `readDraft`) keeps the open project, the view and the goal, so a
-reload shows the same thing. A goal that is no longer in the open project returns the view to Ready.
-The preferences in localStorage (`tools.tasks.prefs`) keep the project a new tab opens on (the one
-last opened) and which of Blocked and Done are unfolded in each project's Ready view. The Goal
-view's unfolded Blocked does not change them. Each change is made to the project as stored, read
-and written in one transaction, so a change saved in another tab is never written over. Each save
-tells the app's other open tabs (`BroadcastChannel`), which reload what they show; a tab also
-reloads it when it is shown again or restored from the back-forward cache. The app calls `navigator.storage.persist()`.
+The tab's draft (sessionStorage, `readDraft`) keeps the open project or All projects, so a reload
+shows the same thing. The preferences in localStorage (`tools.tasks.prefs`) keep the project a new
+tab opens on (the one last opened) and which of Blocked and Done are unfolded in each project's
+Ready view. Each change is made to the project as stored, read and written in one transaction, so a
+change saved in another tab is never written over. Each save tells the app's other open tabs
+(`BroadcastChannel`), which reload what they show; a tab also reloads it when it is shown again or
+restored from the back-forward cache. The app calls `navigator.storage.persist()`.
 
 Browser storage is not a backup, so **Export** writes every project as one JSON file carrying a
 format version. **Import** checks the whole file first: its version, links to tasks that are
@@ -210,3 +218,5 @@ Gantt charts, and links between projects.
 - A share link carrying one project in its URL, to move it to another device.
 - Subtasks shown nested under a parent, if the flat list proves too long.
 - Delete a project's done tasks at once, if Done grows long.
+- A Goal view: Focus on a task to show only what still stands in its way, if large projects with
+  several goals call for it.

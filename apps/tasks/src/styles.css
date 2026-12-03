@@ -7,6 +7,15 @@
   /* The part of the page the on-screen keyboard covers; keyboard.ts follows it. */
   --tasks-keyboard: 0px;
   --tasks-width: 640px;
+  /* A row's first line: its tick box, title and handle, and in an open editor the title field and
+     the close button in the same places. A 48px row less its 1px border. */
+  --tasks-line: 47px;
+  /* The title's size, at least 16px so iOS does not zoom in on the title field, its line, and the
+     space above it that centres its first line in --tasks-line. Whole pixels: text placed at a
+     fraction of one is rounded differently in a field than in the closed row. */
+  --tasks-title-size: 16px;
+  --tasks-title-height: 21px;
+  --tasks-title-pad: 13px;
   scroll-padding-bottom: calc(var(--tasks-bottom) + var(--tasks-keyboard) + 8px);
 }
 
@@ -74,9 +83,11 @@
   list-style: none;
 }
 
+/* Every part of a row lines up on its first line, so a title that wraps, an "after …" line or an
+   open editor only adds below it. */
 .tasks-row {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   min-height: 48px;
   border-bottom: 1px solid var(--border);
 }
@@ -103,7 +114,7 @@
   flex: none;
   place-items: center;
   width: 44px;
-  min-height: 44px;
+  height: var(--tasks-line);
   padding: 0;
 }
 
@@ -146,16 +157,17 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  justify-content: center;
+  align-self: stretch;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px 4px;
+  min-height: var(--tasks-line);
+  padding: var(--tasks-title-pad) 4px 8px;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
 .tasks-text {
-  line-height: 1.35;
+  font-size: var(--tasks-title-size);
+  line-height: var(--tasks-title-height);
 }
 
 .tasks-row[data-done] .tasks-text {
@@ -163,10 +175,11 @@
   text-decoration: line-through;
 }
 
+/* A whole-pixel line, so the rows below stay on whole pixels too. */
 .tasks-after {
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 18px;
 }
 
 .tasks-after-name[data-done] {
@@ -178,6 +191,8 @@
   flex: none;
   place-items: center;
   width: 44px;
+  height: var(--tasks-line);
+  padding: 0;
   color: var(--muted);
 }
 
@@ -232,8 +247,7 @@
 /* ---------- The task editor, in its row ---------- */
 
 .tasks-row[data-editing] {
-  align-items: flex-start;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
   background: var(--panel);
 }
 
@@ -241,70 +255,115 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 2px 0 0;
 }
 
+/* The closed row's first line: the title field where the title was, the close button where the
+   handle was. */
 .tasks-editor-top {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
 }
 
+/* No box of its own: the text sits exactly where the title's did, in the same font. Its line is
+   drawn as a shadow, which takes no room. */
 .tasks-editor-title,
-.tasks-editor-note,
-.tasks-search-input {
-  width: 100%;
+.tasks-editor-note {
+  display: block;
   min-width: 0;
-  font-size: 16px; /* 16px or more, so iOS does not zoom in on focus */
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--tasks-title-size);
+  line-height: var(--tasks-title-height);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 
+/* One line high, and taller only when the title wraps, as it does in the row (editor.ts). */
 .tasks-editor-title {
   flex: 1 1 auto;
-  min-height: 40px;
+  min-height: var(--tasks-line);
+  padding: var(--tasks-title-pad) 4px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  resize: none;
 }
 
-.tasks-editor-close {
-  width: 44px;
-  height: 44px;
-  border-color: transparent;
-  background: none;
+.tasks-row[data-done] .tasks-editor-title {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
+.tasks-editor-title:focus,
+.tasks-editor-note:focus {
+  outline: none;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* One line that grows with what is typed (editor.ts sets its height). */
 .tasks-editor-note {
-  width: auto;
-  min-height: 3.2em;
   max-height: 40vh;
-  margin-right: 48px;
-  resize: vertical;
-  field-sizing: content;
-  line-height: 1.4;
+  margin-right: 44px;
+  padding: 6px 4px;
+  overflow-y: auto;
+  font-size: 16px;
+  resize: none;
+}
+
+.tasks-editor-note::placeholder {
+  color: var(--muted);
+}
+
+.tasks-editor-top > .tasks-editor-close {
+  height: var(--tasks-line);
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.tasks-editor-close:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* "after Alpha ×, Bravo ×" */
+.tasks-editor-links {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 44px 0 4px;
+  font-size: 14px;
 }
 
 .tasks-editor-head {
-  margin: 0 0 2px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .tasks-editor-link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .tasks-editor-link {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  margin-right: 4px;
-  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  min-height: 28px;
+  padding-left: 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-2);
 }
 
 .tasks-editor-link-name {
-  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -314,18 +373,26 @@
   text-decoration: line-through;
 }
 
+/* Small to see, with a 44px target drawn around it. */
 .tasks-editor-unlink {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 28px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: none;
   color: var(--muted);
   cursor: pointer;
+}
+
+.tasks-editor-unlink::before {
+  position: absolute;
+  inset: -9px -8px;
+  content: "";
 }
 
 .tasks-editor-unlink:hover {
@@ -338,32 +405,29 @@
 }
 
 .tasks-editor-unlink > svg {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
 }
 
-.tasks-editor-actions,
-.tasks-editor-moves {
+/* Icon buttons, with Delete apart at the far end, under the close button. */
+.tasks-editor-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
-  margin-right: 4px;
+  margin-top: 2px;
 }
 
-.tasks-editor-moves {
-  align-items: center;
-  gap: 10px;
+.tasks-editor-icon {
+  width: 44px;
+  height: 44px;
 }
 
-.tasks-editor-moves-label {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+.tasks-editor-icon > svg {
+  width: 20px;
+  height: 20px;
 }
 
-.tasks-editor-actions > .ui-btn,
-.tasks-editor-moves .ui-btn {
-  min-height: 44px;
+.tasks-editor-delete {
+  margin-left: auto;
 }
 
 .ui-btn[aria-disabled="true"] {
@@ -376,7 +440,7 @@
 }
 
 .tasks-editor-message {
-  margin: 0;
+  margin: 0 4px;
   color: var(--warn);
   font-size: 14px;
 }
@@ -461,61 +525,6 @@
   .tasks-search-option:not([aria-disabled="true"]):hover {
     background: var(--panel-2);
   }
-}
-
-/* ---------- Goal view ---------- */
-
-.tasks-goal {
-  margin-bottom: 8px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.tasks-goal-label {
-  margin: 0;
-  padding: 6px 10px 0;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tasks-goal .tasks-row {
-  border-bottom: 0;
-}
-
-.tasks-goal-close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  color: var(--muted);
-}
-
-.tasks-goal-close:hover {
-  color: var(--text);
-}
-
-.tasks-goal-close > svg {
-  width: 20px;
-  height: 20px;
-}
-
-/* Blocked in the Goal view is always unfolded: a heading, not a fold button. */
-.tasks-static-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 8px 0 10px;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* ---------- Sections ---------- */

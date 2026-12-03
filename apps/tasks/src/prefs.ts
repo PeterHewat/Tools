@@ -4,8 +4,8 @@
  * - Preferences (localStorage `tools.tasks.prefs`, the whole app): the project a new tab opens on
  *   and which of Blocked and Done are unfolded in each project's Ready view. Read field by field,
  *   anything missing or unknown given its default.
- * - The tab's view (its draft, sessionStorage via `readDraft`): the open project, the view and
- *   the goal, so a reload shows the same thing. `resolveView` turns it into one that fits the
+ * - The tab's view (its draft, sessionStorage via `readDraft`): the open project or All projects,
+ *   so a reload shows the same thing. `resolveView` turns it into one that fits the
  *   projects as they are now.
  */
 import { readDraft, readStored, writeDraft, writeStored } from "@tools/ui";
@@ -83,20 +83,15 @@ export function prunePrefs(prefs: Prefs, projects: readonly Project[]): Prefs {
 
 // ---- The tab's view ----
 
-export type View =
-  | { kind: "ready"; projectId: string }
-  | { kind: "goal"; projectId: string; goalId: string }
-  | { kind: "all" };
+export type View = { kind: "ready"; projectId: string } | { kind: "all" };
 
 /** A stored view, or null when there is none or it is not a view. */
 export function decodeView(raw: unknown): View | null {
   if (!isObject(raw)) return null;
-  const id = (key: string) => (typeof raw[key] === "string" && raw[key] ? raw[key] : null);
-  const projectId = id("projectId");
   if (raw.kind === "all") return { kind: "all" };
-  if (raw.kind === "ready" && projectId) return { kind: "ready", projectId };
-  const goalId = id("goalId");
-  if (raw.kind === "goal" && projectId && goalId) return { kind: "goal", projectId, goalId };
+  const { projectId } = raw;
+  if (raw.kind === "ready" && typeof projectId === "string" && projectId)
+    return { kind: "ready", projectId };
   return null;
 }
 
@@ -116,8 +111,8 @@ export function writeView(view: View): void {
 
 /**
  * The view to show, given the stored one and the projects (never empty). An unknown project
- * falls back to the last opened, then the first by name. A goal that is not in the open project
- * gives that project's Ready. All projects needs two or more; with one, it is that one's Ready.
+ * falls back to the last opened, then the first by name. All projects needs two or more; with
+ * one, it is that one's Ready.
  */
 export function resolveView(
   stored: View | null,
@@ -130,11 +125,5 @@ export function resolveView(
   if (stored?.kind === "all")
     return projects.length >= 2 ? stored : { kind: "ready", projectId: projects[0].id };
   const project = (stored && find(stored.projectId)) ?? fallback();
-  if (
-    stored?.kind === "goal" &&
-    stored.projectId === project.id &&
-    project.tasks.some((t) => t.id === stored.goalId)
-  )
-    return stored;
   return { kind: "ready", projectId: project.id };
 }

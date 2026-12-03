@@ -109,12 +109,7 @@ describe("the tab's view", () => {
       kind: "ready",
       projectId: "p",
     });
-    expect(decodeView({ kind: "goal", projectId: "p", goalId: "g" })).toEqual({
-      kind: "goal",
-      projectId: "p",
-      goalId: "g",
-    });
-    expect(decodeView({ kind: "goal", projectId: "p" })).toBeNull();
+    expect(decodeView({ kind: "goal", projectId: "p", goalId: "g" })).toBeNull();
     expect(decodeView({ kind: "ready", projectId: "" })).toBeNull();
     expect(decodeView({ kind: "board" })).toBeNull();
     expect(decodeView(undefined)).toBeNull();
@@ -123,8 +118,8 @@ describe("the tab's view", () => {
   test("is kept in the tab's draft and fails closed on another version", () => {
     g.sessionStorage = memory();
     expect(readView()).toEqual({ view: null });
-    writeView({ kind: "goal", projectId: "p", goalId: "g" });
-    expect(readView()).toEqual({ view: { kind: "goal", projectId: "p", goalId: "g" } });
+    writeView({ kind: "ready", projectId: "p" });
+    expect(readView()).toEqual({ view: { kind: "ready", projectId: "p" } });
     g.sessionStorage.setItem("tools.tasks.draft", JSON.stringify({ version: 99, value: {} }));
     const read = readView();
     expect(read.view).toBeNull();
@@ -151,21 +146,6 @@ describe("the tab's view", () => {
     });
     expect(resolveView(null, projects, "w")).toEqual({ kind: "ready", projectId: "w" });
     expect(resolveView(null, projects, null)).toEqual({ kind: "ready", projectId: "a" });
-  });
-
-  test("a goal not in the open project gives Ready", () => {
-    const projects = [home, work];
-    const goal = { kind: "goal", projectId: "h", goalId: "g" } as const;
-    expect(resolveView(goal, projects, null)).toEqual(goal);
-    expect(resolveView({ ...goal, goalId: "t" }, projects, null)).toEqual({
-      kind: "ready",
-      projectId: "h",
-    });
-    // The project is gone: the fallback project's Ready, never its goal.
-    expect(resolveView({ ...goal, projectId: "x" }, projects, "h")).toEqual({
-      kind: "ready",
-      projectId: "h",
-    });
   });
 
   test("All projects needs two projects", () => {

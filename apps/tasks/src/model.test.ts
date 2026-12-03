@@ -8,7 +8,6 @@ import {
   blockedBy,
   deleteTask,
   editTask,
-  goalSet,
   isReady,
   isValidOrder,
   moveDown,
@@ -96,18 +95,6 @@ describe("ready and blocked", () => {
   });
 });
 
-describe("goal", () => {
-  test("the goal waits on every task it comes after that is not done, stopping at done ones", () => {
-    const p = make("A", "*B:A", "C", "D:B,C", "E", "F:E", "G:D,F", "H");
-    expect(goalSet(p, "G")).toEqual(["C", "D", "E", "F"]);
-    expect(goalSet(p, "H")).toEqual([]);
-  });
-
-  test("a goal that is done leaves nothing below it", () => {
-    expect(goalSet(make("A", "*G:A"), "G")).toEqual([]);
-  });
-});
-
 describe("loops", () => {
   const p = make("A", "B:A", "C:B", "D");
 
@@ -156,7 +143,7 @@ describe("adding", () => {
     expect(isValidOrder(p)).toBe(true);
   });
 
-  test("in the Goal view a task goes directly above the goal, which then comes after it", () => {
+  test("a forgotten step goes directly above the task, which then comes after it", () => {
     const p = addTaskBefore(make("A", "G:A", "Z"), "N", "New", "G");
     expect(order(p)).toBe("A N G Z");
     expect(task(p, "G").after).toEqual(["A", "N"]);
@@ -260,8 +247,8 @@ describe("moves", () => {
 
   test("moves count only the listed ready tasks", () => {
     const p = make("A", "B", "C", "G:A,C");
-    // In the Goal view for G only A and C are listed: moving C up passes B as well.
-    expect(order(moveUp(p, "C", goalSet(p, "G")).project)).toBe("C A B G");
+    // B is not listed (it became ready after the view settled): moving C up passes it too.
+    expect(order(moveUp(p, "C", ["A", "C"]).project)).toBe("C A B G");
     expect(order(moveUp(p, "C", readyIds(p)).project)).toBe("A C B G");
   });
 
@@ -368,10 +355,8 @@ describe("random sequences keep the project sound", () => {
           result = deleteTask(p, any);
           log.push(`delete ${any}`);
         } else {
-          // A move among the listed ready tasks: all of them, or a goal's.
-          const goal = pick(ids)!;
-          const listed =
-            random() < 0.5 ? readyIds(p) : goalSet(p, goal).filter((id) => isReady(p, id));
+          // A move among the listed ready tasks: all of them, or some (the rest not shown yet).
+          const listed = random() < 0.5 ? readyIds(p) : readyIds(p).filter(() => random() < 0.6);
           const t = pick(listed);
           if (!t) continue;
           const from = listed.indexOf(t);

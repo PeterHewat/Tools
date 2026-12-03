@@ -8,19 +8,11 @@ import {
   reorder,
   settle,
   settleAll,
-  settleGoal,
   tickEffect,
   tickMessage,
   waitsOf,
 } from "./layout.js";
-import {
-  addTask,
-  addTaskAfter,
-  addTaskBefore,
-  goalSet as goalSetOf,
-  tick,
-  untick,
-} from "./model.js";
+import { addTask, addTaskAfter, tick, untick } from "./model.js";
 import type { Project, Task } from "./types.js";
 
 /** "B:A,C" is task B after A and C; "*3B" is B done at time 3 ("*B" at time 1). */
@@ -120,7 +112,7 @@ describe("placeRows", () => {
     let p = make("A", "B:A");
     p = addTaskAfter(p, "C", "C", "B");
     const placed = new Set(["C"]);
-    expect(placeRows(settle(p, placed), p, placed, undefined, false)).toEqual({
+    expect(placeRows(settle(p, placed), p, placed, false)).toEqual({
       ready: ["A", "C"],
       blocked: ["B"],
       done: [],
@@ -196,33 +188,6 @@ describe("tickEffect and its message", () => {
   });
 });
 
-describe("Goal view", () => {
-  test("holds only what stands in the goal's way, ready then blocked, no Done", () => {
-    const p = make("A", "*B", "C:A,B", "D", "G:C,D", "E:G", "F");
-    const f = settleGoal(p, "G");
-    expect(f).toEqual({ ready: ["A", "D"], blocked: ["C"], done: [], waits: { C: ["A"] } });
-  });
-
-  test("a ticked row stays until it settles; tasks newly in the way are added", () => {
-    const p = make("A", "B:A", "G:B", "X");
-    const frozen = settleGoal(p, "G");
-    const ticked = tick(p, "A", 2);
-    const inWay = (q: Project) => new Set(goalSetOf(q, "G"));
-    expect(placeRows(frozen, ticked, new Set(), inWay(ticked))).toEqual({
-      ready: ["A"],
-      blocked: ["B"],
-      done: [],
-    });
-    const added = addTaskBefore(p, "N", "N", "G");
-    expect(placeRows(frozen, added, new Set(), inWay(added))).toEqual({
-      ready: ["A", "N"],
-      blocked: ["B"],
-      done: [],
-    });
-    expect(settleGoal(ticked, "G")).toMatchObject({ ready: ["B"], blocked: [] });
-  });
-});
-
 describe("reorder", () => {
   test("puts rows in the project's order again, each keeping its section", () => {
     const p = make("A", "B", "C");
@@ -256,15 +221,6 @@ describe("keepRow", () => {
     const keptD = keepRow(settle(after), before, shown, after, "D");
     expect(placeRows(keptD, after).blocked).toEqual(["B", "D"]);
     expect(waitsOf(keptD, after, "D")).toEqual(["C"]);
-  });
-
-  test("in the Goal view, a row no longer in the goal's way stays shown", () => {
-    const p = make("T", "G:T");
-    const before = settleGoal(p, "G");
-    const after = tick(p, "T", 3);
-    const shown = placeRows(before, after, new Set(), new Set(goalSetOf(after, "G")));
-    const kept = keepRow(settleGoal(after, "G"), before, shown, after, "T");
-    expect(placeRows(kept, after, new Set(), new Set(goalSetOf(after, "G"))).ready).toEqual(["T"]);
   });
 
   test("a task not shown is left as settled", () => {

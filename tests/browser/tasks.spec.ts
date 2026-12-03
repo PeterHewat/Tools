@@ -18,7 +18,7 @@ test.afterEach(async ({ page }) => {
   expect(errorLists.get(page)).toEqual([]);
 });
 
-/** The rows of one list ("Ready", "Blocked", "Done", "Goal"), by their task's title. */
+/** The rows of one list ("Ready", "Blocked", "Done"), by their task's title. */
 const list = (page: Page, label: string) => page.locator(`.tasks-list[aria-label="${label}"]`);
 const titles = (within: Locator) => within.locator(".tasks-row .tasks-text");
 const row = (page: Page, title: string) =>
@@ -118,7 +118,7 @@ test("a task ticked, then opened at once, opens where it is shown and settles wh
   await expect(count(page, "Done")).toHaveText("1");
 });
 
-test("After… refuses a loop and adds a forgotten step; Focus shows what stands in the way", async ({
+test("After… refuses a loop and adds a forgotten step; the editor lists and removes links", async ({
   page,
 }) => {
   await page.goto("/Tools/tasks/");
@@ -141,34 +141,166 @@ test("After… refuses a loop and adds a forgotten step; Focus shows what stands
   // A forgotten step goes directly above, and this task comes after it.
   await search.fill("Buy sandpaper");
   await page.getByRole("option", { name: "Add “Buy sandpaper”" }).click();
-  await expect(page.getByRole("list", { name: "Comes after" })).toContainText("Buy sandpaper");
+  const links = page.getByRole("list", { name: "Comes after" });
+  await expect(links).toContainText("Buy sandpaper");
   await page.keyboard.press("Escape");
   await expect(page.locator(".tasks-editor")).toHaveCount(0);
   await expect(titles(list(page, "Ready"))).toHaveText(["Buy sandpaper"]);
   await expect(count(page, "Blocked")).toHaveText("2");
 
-  // Focus: the goal pinned, and only what still stands in its way.
-  await addTasks(page, "Call the landlord");
+  // The link is listed in the editor, and removing it makes the task ready again.
+  await page.locator(".tasks-fold", { hasText: "Blocked" }).click();
+  await openEditor(page, "Sand walls");
+  await page.getByRole("button", { name: "Remove: after Buy sandpaper" }).click();
+  await expect(links).toBeHidden();
+  await page.getByRole("button", { name: "Close editor" }).click();
+  await expect(titles(list(page, "Ready"))).toHaveText(["Buy sandpaper", "Sand walls"]);
+});
+
+test("a ready task moves with the arrow keys on its handle, and to the top from its editor", async ({
+  page,
+}) => {
+  await page.goto("/Tools/tasks/");
+  await addTasks(page, "Alpha", "Bravo", "Charlie");
+  await page.locator("#add-input").blur();
+  const handle = row(page, "Charlie").getByRole("button", { name: "Move Charlie" });
+  await expect(handle).toHaveAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+  await handle.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(titles(list(page, "Ready"))).toHaveText(["Alpha", "Charlie", "Bravo"]);
+  // Focus stays on the handle, so the task can be moved again at once.
+  await expect(handle).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(titles(list(page, "Ready"))).toHaveText(["Charlie", "Alpha", "Bravo"]);
+  await page.keyboard.press("ArrowDown");
+  await expect(titles(list(page, "Ready"))).toHaveText(["Alpha", "Charlie", "Bravo"]);
+  await expect(handle).toBeFocused();
+
+  await openEditor(page, "Bravo");
+  await page.getByRole("button", { name: "Move to top" }).click();
+  // At the top now, it cannot go further.
+  await expect(page.getByRole("button", { name: "Move to top" })).toHaveAttribute(
+    "aria-disabled",
+    "true"
+  );
+  await page.keyboard.press("Escape");
+  await expect(titles(list(page, "Ready"))).toHaveText(["Bravo", "Alpha", "Charlie"]);
+
+  // A task ticked out of order holds back what comes after it: the move stops and says why.
+  await addTasks(page, "Order tiles");
+  await openEditor(page, "Order tiles");
+  await page.getByRole("button", { name: "Add next step" }).click();
+  await addTasks(page, "Collect tiles", "Lay tiles");
+  await page.locator("#add-input").press("Backspace");
   await page.locator("#add-input").blur();
   await page.locator(".tasks-fold", { hasText: "Blocked" }).click();
-  await openEditor(page, "Paint walls");
-  await page.getByRole("button", { name: "Focus" }).click();
-  await expect(titles(list(page, "Goal"))).toHaveText(["Paint walls"]);
-  await expect(titles(list(page, "Ready"))).toHaveText(["Buy sandpaper"]);
-  await expect(titles(list(page, "Blocked"))).toHaveText(["Sand walls"]);
-  await expect(page.locator("main")).not.toContainText("Call the landlord");
-  // A task added without a tag here is one the goal comes after.
-  await addTasks(page, "Buy rollers");
-  await page.locator("#add-input").blur();
-  await expect(titles(list(page, "Ready"))).toHaveText(["Buy sandpaper", "Buy rollers"]);
-  await page.getByRole("button", { name: "Close goal" }).click();
-  await expect(list(page, "Goal")).toHaveCount(0);
+  await tick(page, "Collect tiles").click();
+  await page.clock.runFor(3500);
   await expect(titles(list(page, "Ready"))).toHaveText([
-    "Buy sandpaper",
-    "Buy rollers",
-    "Call the landlord",
+    "Bravo",
+    "Alpha",
+    "Charlie",
+    "Order tiles",
+    "Lay tiles",
   ]);
+  const lay = row(page, "Lay tiles").getByRole("button", { name: "Move Lay tiles" });
+  await lay.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("#status")).toHaveText("Lay tiles comes after Order tiles");
+  await expect(lay).toBeFocused();
+  await openEditor(page, "Lay tiles");
+  await page.getByRole("button", { name: "Move to top" }).click();
+  await expect(page.locator(".tasks-editor-message")).toHaveText("Comes after Order tiles");
+  await page.keyboard.press("Escape");
+  await expect(titles(list(page, "Ready")).last()).toHaveText("Lay tiles");
 });
+
+for (const width of [375, 1024])
+  test(`opening a task moves neither its tick box nor its title, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/Tools/tasks/");
+    await addTasks(page, "Prepare", "Ready one", "Done one");
+    await openEditor(page, "Prepare");
+    await page.getByRole("button", { name: "Add next step" }).click();
+    await addTasks(page, "Blocked one");
+    await page.locator("#add-input").press("Backspace");
+    await page.locator("#add-input").blur();
+    await tick(page, "Done one").click();
+    await page.clock.runFor(3500);
+    for (const section of ["Blocked", "Done"])
+      await page.locator(".tasks-fold", { hasText: section }).click();
+    await expect(row(page, "Blocked one").locator(".tasks-after")).toHaveText("after Prepare");
+
+    /** Where a row's parts are, in page coordinates, closed or with its editor open. */
+    const measure = (title: string) =>
+      row(page, title)
+        .or(page.locator(".tasks-row[data-editing]"))
+        .first()
+        .evaluate((li) => {
+          const box = (e: Element) => {
+            const r = e.getBoundingClientRect();
+            return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
+          };
+          const font = (e: Element) => {
+            const s = getComputedStyle(e);
+            return [s.fontFamily, s.fontSize, s.fontWeight, s.fontStyle, s.lineHeight].join(" ");
+          };
+          const tick = box(li.querySelector(".tasks-box")!);
+          const field = li.querySelector<HTMLTextAreaElement>(".tasks-editor-title");
+          if (!field) {
+            // The title's first line: the text's line box, and the glyphs in it.
+            const text = li.querySelector(".tasks-text")!;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const glyphs = range.getClientRects()[0];
+            const line = box(text);
+            return {
+              tick,
+              text: { x: line.x, y: line.y, height: parseFloat(getComputedStyle(text).lineHeight) },
+              glyphs: { x: glyphs.left + scrollX, height: glyphs.height },
+              font: font(text),
+              end: box(li.querySelector(".tasks-handle")!),
+            };
+          }
+          // A field's text starts at its content box, which is one line high, so it sits in
+          // the same line box as the title did.
+          const s = getComputedStyle(field);
+          const f = box(field);
+          const left = parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+          const top = parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop);
+          const content =
+            f.height - top - parseFloat(s.borderBottomWidth) - parseFloat(s.paddingBottom);
+          return {
+            tick,
+            text: { x: f.x + left, y: f.y + top, height: content },
+            glyphs: null,
+            font: font(field),
+            end: box(li.querySelector(".tasks-editor-close")!),
+          };
+        });
+
+    for (const title of ["Ready one", "Blocked one", "Done one"]) {
+      const closed = await measure(title);
+      await openEditor(page, title);
+      const open = await measure(title);
+      const at = `${title} at ${width}px`;
+      expect(open.font, at).toBe(closed.font);
+      for (const key of ["x", "y", "width", "height"] as const) {
+        expect(Math.abs(open.tick[key] - closed.tick[key]), `${at}: tick ${key}`).toBeLessThan(0.5);
+        expect(Math.abs(open.end[key] - closed.end[key]), `${at}: close ${key}`).toBeLessThan(0.5);
+      }
+      for (const key of ["x", "y", "height"] as const)
+        expect(Math.abs(open.text[key] - closed.text[key]), `${at}: title ${key}`).toBeLessThan(
+          0.5
+        );
+      // The glyphs start where the line box does, as they do in the field.
+      expect(Math.abs(closed.glyphs!.x - closed.text.x)).toBeLessThan(0.5);
+      await page.getByRole("button", { name: "Close editor" }).click();
+      await expect(page.locator(".tasks-editor")).toHaveCount(0);
+    }
+  });
 
 test("a reload keeps projects and the view; export then import adds numbered copies", async ({
   page,
@@ -181,13 +313,10 @@ test("a reload keeps projects and the view; export then import adds numbered cop
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.locator("#project-name")).toHaveText("Home");
   await addTasks(page, "Order tiles");
-  await openEditor(page, "Order tiles");
-  await page.getByRole("button", { name: "Focus" }).click();
-  await expect(titles(list(page, "Goal"))).toHaveText(["Order tiles"]);
 
   await page.reload();
   await expect(page.locator("#project-name")).toHaveText("Home");
-  await expect(titles(list(page, "Goal"))).toHaveText(["Order tiles"]);
+  await expect(titles(list(page, "Ready"))).toHaveText(["Order tiles"]);
 
   // All projects shows what is ready everywhere, under each project's name.
   await menu(page, "All projects");
@@ -293,9 +422,6 @@ test("Tasks has no automated WCAG A/AA violations in either theme", async ({ pag
   await openEditor(page, "Paint walls");
   await page.getByRole("button", { name: "After…" }).click();
   await scan("the editor with After…");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Focus" }).click();
-  await scan("the Goal view");
   await menu(page, "New project…");
   await page.getByRole("button", { name: "Create" }).click();
   await menu(page, "All projects");

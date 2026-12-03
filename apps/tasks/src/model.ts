@@ -1,7 +1,7 @@
 /**
- * The task graph: what is ready, what a link or a move does to the order, what a goal waits on
- * and what deleting a task passes on. Plain functions over plain data; none of them mutates its
- * input, and each change returns a new Project.
+ * The task graph: what is ready, what a link or a move does to the order and what deleting a
+ * task passes on. Plain functions over plain data; none of them mutates its input, and each
+ * change returns a new Project.
  *
  * Decisions where the design leaves room:
  * - Done tasks keep their place in the order, and "a task is never above one it comes after"
@@ -43,13 +43,13 @@ function ready(task: Task, byId: Lookup): boolean {
   );
 }
 
-/** Everything `id` comes after, directly or in turn. `through` decides which tasks to follow. */
-function ancestors(byId: Lookup, id: string, through: (t: Task) => boolean = () => true) {
+/** Everything `id` comes after, directly or in turn. */
+function ancestors(byId: Lookup, id: string) {
   const found = new Set<string>();
   const walk = (from: string) => {
     for (const a of byId.get(from)?.after ?? []) {
       const t = byId.get(a);
-      if (!t || found.has(a) || !through(t)) continue;
+      if (!t || found.has(a)) continue;
       found.add(a);
       walk(a);
     }
@@ -98,17 +98,6 @@ export function blockedBy(project: Project, taskId: string): Task[] {
   return project.tasks[indexOf(project, taskId)].after
     .map((id) => byId.get(id))
     .filter((t): t is Task => t !== undefined && t.doneAt === null);
-}
-
-/**
- * IDs of every task the goal comes after that is not done, then every task those come after
- * that is not done, and so on, in the project's order. Done tasks hold nothing up, so the search
- * stops at them. A goal that is done waits on nothing.
- */
-export function goalSet(project: Project, goalId: string): string[] {
-  if (project.tasks[indexOf(project, goalId)].doneAt !== null) return [];
-  const found = ancestors(lookup(project.tasks), goalId, (t) => t.doneAt === null);
-  return project.tasks.filter((t) => found.has(t.id)).map((t) => t.id);
 }
 
 // ---- Links ----
@@ -206,8 +195,8 @@ export function addTaskAfter(project: Project, id: string, title: string, afterI
 }
 
 /**
- * Adds a task directly above `beforeId`, which then comes after it: a task added in the Goal
- * view without a tag, or "Add 'Title'" in After….
+ * Adds a task directly above `beforeId`, which then comes after it: "Add 'Title'" in After…, a
+ * step that was forgotten.
  */
 export function addTaskBefore(project: Project, id: string, title: string, beforeId: string) {
   const i = indexOf(project, beforeId);
