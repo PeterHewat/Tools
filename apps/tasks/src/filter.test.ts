@@ -55,6 +55,8 @@ test("Rename and Delete show in a project and not in All projects", () => {
   expect(renamed).toEqual(["cellar"]);
   expect(removed).toEqual(["cellar"]);
 
+  // bindMenu's Escape listener stays on window: left open, it would swallow later tests' Escape.
+  menu.hidePopover();
   button.remove();
   menu.remove();
 });
