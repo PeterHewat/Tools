@@ -80,6 +80,14 @@
         "@tools/ui": "workspace:*",
       },
     },
+    "apps/tasks": {
+      "name": "@tools/tasks",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tools/catalog": "workspace:*",
+        "@tools/ui": "workspace:*",
+      },
+    },
     "apps/time": {
       "name": "@tools/time",
       "version": "0.0.0",
@@ -262,6 +270,8 @@
     "@tools/jwt": ["@tools/jwt@workspace:apps/jwt"],
 
     "@tools/svg": ["@tools/svg@workspace:apps/svg"],
+
+    "@tools/tasks": ["@tools/tasks@workspace:apps/tasks"],
 
     "@tools/time": ["@tools/time@workspace:apps/time"],
 

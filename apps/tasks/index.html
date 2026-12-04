@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="ui-header tasks-header" data-tools-header>
+      <div class="tasks-switch">
+        <button type="button" class="ui-btn tasks-project" id="project-button">
+          <span class="tasks-project-name" id="project-name"></span>
+          <svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu tasks-menu" id="project-menu" aria-label="Projects"></div>
+      </div>
+      <div class="tasks-filter">
+        <button type="button" class="ui-btn tasks-tags-button" id="tags-button" hidden>
+          <span id="tags-button-label">Tags</span>
+        </button>
+        <div class="ui-menu tasks-menu" id="tags-menu" aria-label="Tags"></div>
+      </div>
+      <div class="ui-header-end">
+        <button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button>
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="help-toggle"
+          aria-label="Help"
+          aria-controls="help"
+        >
+          <svg data-ui-icon="help"></svg>
+        </button>
+      </div>
+    </header>
+    <main class="tasks" id="app"></main>
+    <p id="move-hint" hidden>Arrow Up and Arrow Down move it among the ready tasks.</p>
+    <div class="tasks-bottom" id="bottom">
+      <div class="tasks-alert" id="alert" role="alert" hidden>
+        <span id="alert-text"></span>
+        <button type="button" class="ui-btn ui-icon-btn" id="alert-close" aria-label="Dismiss">
+          <svg data-ui-icon="close"></svg>
+        </button>
+      </div>
+      <p class="tasks-status" id="status" aria-live="polite"></p>
+      <form class="tasks-add" id="add-form" hidden>
+        <span class="tasks-tag" id="tag" hidden>
+          <span class="tasks-tag-text" id="tag-text"></span>
+          <button type="button" class="tasks-tag-remove" id="tag-remove" aria-label="Remove tag">
+            <svg data-ui-icon="close"></svg>
+          </button>
+        </span>
+        <textarea
+          class="ui-input tasks-add-input"
+          id="add-input"
+          placeholder="Add a task"
+          aria-label="Add a task"
+          enterkeyhint="enter"
+        ></textarea>
+        <button type="submit" class="ui-btn ui-icon-btn" id="add-submit" aria-label="Add">
+          <svg data-ui-icon="plus"></svg>
+        </button>
+      </form>
+    </div>
+    <aside class="ui-dock" id="help" aria-label="Help" hidden>
+      <div class="ui-dock-head"><h2 class="ui-dock-title">Help</h2></div>
+      <div class="ui-dock-body ui-help">
+        <div data-tools-about></div>
+        <h3>To do and blocked</h3>
+        <p>
+          A task is ready when everything it comes after is done. Until then it is blocked, and
+          shows under Blocked with what it needs. To do, Blocked and Done each fold; To do starts
+          open. Ticking a task brings forward the ones that waited on it. A blocked task can still
+          be ticked: work does get done out of order.
+        </p>
+        <p>
+          A ticked row stays where it is for a few seconds, so tapping it again undoes the tick.
+          Then every task moves to its section.
+        </p>
+        <h3>Chains and forgotten steps</h3>
+        <p>
+          Tap a task's title to edit it, and tap outside it to close it. The tick on that task still
+          ticks it. On a closed row the note follows the title when the line has room, and is left
+          out when the title fills the line.
+          <strong>Add a chain of steps</strong> starts a chain at that task: the field at the bottom
+          shows “chain after” it, and each task typed there comes after the one before. × ends the
+          chain, and the field goes back to adding ready tasks.
+        </p>
+        <p>
+          In the editor, <strong>Needs</strong> holds the tasks this one waits on, and
+          <strong>Unlocks</strong> the tasks that wait on it, as tags do; × removes one. Type to
+          find another, or to add a new step: type its name and choose “Add”. One added under Needs
+          goes directly above, and this task waits on it; one added under Unlocks goes below the
+          others it unlocks, in the order typed, and waits on this task.
+        </p>
+        <h3>Tags</h3>
+        <p>
+          A task can have several tags, such as a place and a trade. In its editor, type one and
+          press Enter, or leave the field and what you typed is kept. The tags sit on that line.
+          Focusing it lists the tags already used in the project, and typing narrows the list,
+          marking the part that matches. The same name in another case, or differing only by
+          accents, is the same tag. The closed row shows them at the end of the title's line.
+        </p>
+        <p>
+          <strong>Tags</strong> in the header filters the list. Choose more than one and a task is
+          shown only when it has every one of them. To do, Blocked and Done each keep the tasks that
+          match. A task added while a filter is on is given those tags. In a project, Rename and
+          Delete there change that tag on every task.
+        </p>
+        <h3>Order</h3>
+        <p>
+          Drag a ready task by its handle to choose what comes first, or focus the handle and press
+          Arrow Up or Arrow Down. <strong>Move to top</strong> in its editor puts it first. A task
+          never goes above one it comes after.
+        </p>
+        <p>
+          Deleting a task that is not done passes its links on: what came after it now comes after
+          what it came after.
+        </p>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
