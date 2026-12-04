@@ -15,9 +15,13 @@
   --tasks-title-height: 18px;
   --tasks-title-pad: 7px;
   --tasks-meta-height: 14px;
-  --tasks-after-gap: 2px;
+  --tasks-needs-gap: 2px;
   /* The gap under a field's text before its line, shared by the title and the note. */
   --tasks-underline-gap: 6px;
+  /* A line of a chip field: as tall as the title's field. */
+  --tasks-chip-line: calc(
+    var(--tasks-title-pad) + var(--tasks-title-height) + var(--tasks-underline-gap)
+  );
   scroll-padding-bottom: calc(var(--tasks-bottom) + var(--tasks-keyboard) + 8px);
 }
 
@@ -168,7 +172,7 @@
 .tasks-row[data-waits] {
   --tasks-title-top: calc(
     (
-        var(--tasks-line) - var(--tasks-title-height) - var(--tasks-after-gap) -
+        var(--tasks-line) - var(--tasks-title-height) - var(--tasks-needs-gap) -
           var(--tasks-meta-height)
       ) /
       2
@@ -330,11 +334,11 @@
   color: var(--muted);
 }
 
-/* What it waits on: a second line under the title, cut short when it does not fit. */
-.tasks-after {
+/* What it needs, "needs …": a second line under the title, cut short when it does not fit. */
+.tasks-needs {
   flex: none;
   height: var(--tasks-meta-height);
-  margin-top: var(--tasks-after-gap);
+  margin-top: var(--tasks-needs-gap);
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;
@@ -343,7 +347,7 @@
   white-space: nowrap;
 }
 
-.tasks-after-name[data-done] {
+.tasks-needs-name[data-done] {
   text-decoration: line-through;
 }
 
@@ -518,29 +522,46 @@
   margin-right: 44px;
 }
 
+/* "tags", "after", "before": muted, and as wide for each, so the chips of the three lines align. */
+.tasks-chip-head {
+  flex: none;
+  width: 4.3em;
+  color: var(--muted);
+  font-size: 14px;
+  /* Centred on the first line of chips. */
+  line-height: var(--tasks-chip-line);
+}
+
 .tasks-tag-field {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
-  /* The same height as the title. The chips stay their own size inside it. */
-  height: calc(var(--tasks-title-pad) + var(--tasks-title-height) + var(--tasks-underline-gap));
   padding: 0 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
-.tasks-tag-field::-webkit-scrollbar {
-  display: none;
+/* The chips and the text. One line is as tall as the title; more lines come when they do not fit. */
+.tasks-chip-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--tasks-chip-line);
+  padding: 2.5px 0;
 }
 
 .tasks-tag-chips {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -549,6 +570,8 @@
 .tasks-tag-chip {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
   height: 26px;
   padding-left: 8px;
   border: 1px solid var(--border);
@@ -630,7 +653,7 @@
   text-decoration: line-through;
 }
 
-/* Next step, Move to top, and Delete apart at the far end, under the close button. */
+/* Add a chain of steps, Move to top, and Delete apart at the far end, under the close button. */
 .tasks-editor-actions {
   display: flex;
   align-items: center;
@@ -649,9 +672,10 @@
   height: 20px;
 }
 
+/* Its padding is what lets the three fit side by side on a 320px phone. */
 .tasks-editor-next {
   height: 44px;
-  padding: 0 14px;
+  padding: 0 12px;
   font-size: 14px;
   white-space: nowrap;
 }
@@ -913,7 +937,7 @@
   font-size: 16px; /* 16px or more, so iOS does not zoom in on focus */
 }
 
-/* "after …" while next steps are added: its own line above the field, so a long title leaves the
+/* "chain after …" while a chain is typed: its own line above the field, so a long title leaves the
    field its full width. It is cut short only when it does not fit even there. */
 .tasks-tag {
   display: flex;

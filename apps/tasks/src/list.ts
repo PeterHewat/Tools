@@ -42,7 +42,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
 };
 
 interface RowOptions {
-  /** The tasks named in its "after …", by ID. */
+  /** The tasks named in its "needs …", by ID. */
   waits: readonly string[];
   /** The drag handle shows (a ready task in To do). */
   handle: boolean;
@@ -83,11 +83,11 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
   // What it waits on takes a second line, inside the same row.
   const waits = opts.waits.map((id) => byId.get(id)).filter((t): t is Task => t !== undefined);
   if (waits.length) {
-    const after = el("span", "tasks-after");
-    after.append("after ");
+    const after = el("span", "tasks-needs");
+    after.append("needs ");
     waits.forEach((w, i) => {
       if (i) after.append(", ");
-      const name = el("span", "tasks-after-name", w.title);
+      const name = el("span", "tasks-needs-name", w.title);
       if (w.doneAt !== null) name.dataset.done = "";
       after.append(name);
     });

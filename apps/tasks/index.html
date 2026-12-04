@@ -69,9 +69,9 @@
         <h3>To do and blocked</h3>
         <p>
           A task is ready when everything it comes after is done. Until then it is blocked, and
-          shows under Blocked with what it is waiting on. To do, Blocked and Done each fold; To do
-          starts open. Ticking a task brings forward the ones that waited on it. A blocked task can
-          still be ticked: work does get done out of order.
+          shows under Blocked with what it needs. To do, Blocked and Done each fold; To do starts
+          open. Ticking a task brings forward the ones that waited on it. A blocked task can still
+          be ticked: work does get done out of order.
         </p>
         <p>
           A ticked row stays where it is for a few seconds, so tapping it again undoes the tick.
@@ -82,14 +82,16 @@
           Tap a task's title to edit it, and tap outside it to close it. The tick on that task still
           ticks it. On a closed row the note follows the title when the line has room, and is left
           out when the title fills the line.
-          <strong>Next step</strong> puts “after” that task on a line above the field at the bottom:
-          each task typed there comes after the one before, so a chain is quick to type. Remove the
-          tag to go back to adding ready tasks.
+          <strong>Add a chain of steps</strong> starts a chain at that task: the field at the bottom
+          shows “chain after” it, and each task typed there comes after the one before. × ends the
+          chain, and the field goes back to adding ready tasks.
         </p>
         <p>
-          <strong>After…</strong> holds the tasks this one comes after, as tags do; × removes one.
-          Type to find another, or to add a step that was forgotten: type its name and choose “Add”.
-          It goes directly above, and this task waits on it.
+          In the editor, <strong>Needs</strong> holds the tasks this one waits on, and
+          <strong>Unlocks</strong> the tasks that wait on it, as tags do; × removes one. Type to
+          find another, or to add a new step: type its name and choose “Add”. One added under Needs
+          goes directly above, and this task waits on it; one added under Unlocks goes below the
+          others it unlocks, in the order typed, and waits on this task.
         </p>
         <h3>Tags</h3>
         <p>

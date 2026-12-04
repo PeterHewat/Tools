@@ -1,11 +1,13 @@
 /**
  * A line of chips with a field after them, and a list under it that opens on focus and narrows
- * as you type, marking the part that matches: the editor's tags and what the task comes after.
+ * as you type, marking the part that matches: the editor's tags, what the task needs and what
+ * it unlocks. A muted word starts the line ("Tags", "Needs", "Unlocks"), so it says what the chips
+ * are, as the closed row does: "needs Insulate walls, Fit window".
  *
  * A combobox over a listbox: the arrow keys move through the options that can be picked, Enter
  * picks, Backspace in the empty field removes the last chip, and Escape clears what was typed,
- * then hides the list. The field is one line, so a chip added does not move the rows below: the
- * line scrolls sideways instead.
+ * then hides the list. The chips and the text wrap onto more lines when they do not fit, so every
+ * chip stays in sight; one too long for a whole line is cut short with an ellipsis.
  */
 import { iconSvg } from "@tools/ui";
 import { composing } from "./keyboard.js";
@@ -39,7 +41,11 @@ export interface ChipFieldHooks {
 }
 
 export interface ChipFieldText {
-  /** The field's name, and what it shows when empty. */
+  /** The word the line starts with. */
+  head: string;
+  /** What the empty field shows. */
+  placeholder: string;
+  /** The field's name. */
   field: string;
   chips: string;
   list: string;
@@ -94,8 +100,12 @@ export function createChipField(
   const chipList = document.createElement("ul");
   chipList.className = "tasks-tag-chips";
   chipList.setAttribute("aria-label", text.chips);
+  const head = document.createElement("span");
+  head.className = "tasks-chip-head";
+  head.textContent = text.head;
+  head.setAttribute("aria-hidden", "true");
   const input = oneLineField("tasks-tag-input");
-  input.placeholder = text.field;
+  input.placeholder = text.placeholder;
   input.enterKeyHint = text.enterKeyHint;
   input.dataset.focus = text.focus;
   input.setAttribute("role", "combobox");
@@ -109,7 +119,11 @@ export function createChipField(
   list.hidden = true;
   list.setAttribute("role", "listbox");
   list.setAttribute("aria-label", text.list);
-  field.append(chipList, input);
+  // The chips and the text, beside the word: they wrap under one another, not under the word.
+  const body = document.createElement("div");
+  body.className = "tasks-chip-body";
+  body.append(chipList, input);
+  field.append(head, body);
   element.append(field, list);
 
   let chips: readonly Chip[] = [];
@@ -258,8 +272,6 @@ export function createChipField(
           return li;
         })
       );
-      // Keep the caret in view when a chip takes the room in front of it.
-      field.scrollLeft = field.scrollWidth;
       draw();
     },
     refresh: () => draw(),

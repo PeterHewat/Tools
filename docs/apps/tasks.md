@@ -51,8 +51,8 @@ it passes, only those that would break the order go with it, keeping their order
 after, directly or in turn, go up with it to just above it, and the tasks that come after it go down
 with it to just below it. A task it comes after that is not done cannot go up with it, since that
 task's own place is held by what it waits on. So the move stops just below it and says why: a drag
-or an arrow key in the status line ("Paint walls comes after Buy paint"), Move to top in the editor
-("Comes after Buy paint"). That happens only when a task was ticked out of order. Moving down never
+or an arrow key in the status line ("Paint walls needs Buy paint"), Move to top in the editor
+("Needs Buy paint"). That happens only when a task was ticked out of order. Moving down never
 stops: the tasks that come after the moved one go down with it, even the listed task it was meant to
 pass. Blocked and done tasks that a move passes stay where they are unless the order forces them
 along. Blocked tasks take their places from their links, and can be moved once they are ready.
@@ -74,7 +74,7 @@ measured as the width where a 15-letter name ("Home renovation") no longer fits 
 words.
 
 - **To do**, which a project opens on: the tasks that can be done now, then a **Blocked** section
-  with each task's "after …", then a **Done** section. Each is a section that folds. To do starts
+  with what each task needs ("needs …"), then a **Done** section. Each is a section that folds. To do starts
   open and the other two start folded. Each section keeps the
   project's order, except Done, which shows the most recently ticked first. An empty project
   says to add a task below, and a project with nothing ready says so above Blocked.
@@ -92,7 +92,7 @@ A row is three controls: the tick box at its start, the title, which opens the e
 ready task, the drag handle at its end. Each is a full-size tap target. All three sit on the row's
 one line, with the title centred on the tick box. Its note follows on that line when there is room
 left, and is left out when the title takes the line. Its tags close that line as small pills, taking
-at most half of it. What a blocked task waits on, "after …", takes a second line under the title,
+at most half of it. What a blocked task waits on, "needs …", takes a second line under the title,
 and the two lines are centred on the tick box together, so a row with it is no taller than a row
 without. Opening a task leaves its title where it was.
 
@@ -125,7 +125,7 @@ Deleting a task or a project asks first.
 ## Adding tasks and links
 
 Making a link never needs a long press, a drag or a drawn graph. A chain is built by typing, and
-any other link is picked in the task's editor, in its After… field.
+any other link is picked in the task's editor, in its Needs or Unlocks field.
 
 - The **quick-add** field at the bottom of a project stays above the on-screen keyboard (it follows
   `visualViewport`, in `keyboard.ts`). Like every text field in Tasks it is a textarea one line
@@ -133,22 +133,26 @@ any other link is picked in the task's editor, in its After… field.
   and addresses that no attribute removes. Enter adds the task and keeps the keyboard open. The new row is scrolled into view and lit
   for a moment, fading, so it is plain which row to tap to give it a note, tags or links. Enter on an
   empty field does nothing. A task added without a tag is ready and goes at the end of the project.
-- **Next step** in a task's editor closes the editor and puts an "after Buy paint" tag on a line
-  of its own above the quick-add field, so a long title leaves the field its full width. The task
+- **Add a chain of steps** in a task's editor closes the editor and puts a "chain after Buy paint"
+  tag on a line of its own above the quick-add field, whose hint becomes "Next in the chain", so a long title leaves the field its full width. The task
   added comes after Buy paint, so it goes straight to Blocked, directly below Buy paint if that is
   blocked too. Blocked unfolds if it was folded, and the new task is scrolled into view. The tag then
   moves to the new task, so typing several steps in a row builds a chain. Removing the tag (its
   close button, or Backspace in the empty field) goes back to adding ready tasks. The tag is dropped
   when its task is deleted or the project or view changes, and it is not kept across a reload.
   Ticking its task keeps it.
-- **After…** in a task's editor works as its tags do: a one-line field holding a chip for each
-  task this one comes after, with × to remove the link (or Backspace in the empty field, for the
-  last). Focusing it lists the project's other tasks, and typing narrows the list, marking the part
-  that matches. A task that would make a loop is listed with "comes after this" and cannot be
-  picked; one it already comes after is not listed. The list offers "Add 'Paint'" unless a task
-  that can be picked has exactly that title, ignoring case and spaces at either end. Choosing it
-  adds a new task, directly above, that this task then comes after. That is the quick way to add a
-  step that was forgotten. The new task waits on nothing; linking it further is its own After….
+- **Needs** and **Unlocks** in a task's editor work as its tags do: fields holding a
+  chip for each task this one needs (comes after), and for each task that needs it, with × to
+  remove the link (or Backspace in the empty field, for the last). Focusing one lists the
+  project's other tasks, and typing narrows the list, marking the part that matches. A task that
+  would make a loop is listed with "needs this" (under Needs) or "this needs it" (under Unlocks)
+  and cannot be picked; one already linked on that side is not listed. The list offers "Add
+  'Paint'" unless a task that can be picked has exactly that title, ignoring case and spaces at
+  either end. Under Needs, that adds a new task directly above, which this task then needs: the
+  quick way to add a step that was forgotten. Under Unlocks, it adds a new task below the last task that already
+  needs this one (directly below this one when none does), so steps added one after another keep
+  the order they were typed in; the new task needs this one. The new task is linked to nothing else. Unlocks adds one step at a time,
+  each needing this task, so several are branches, not a chain; a chain is typed with Add a chain of steps.
 
 ## Tags
 
@@ -178,22 +182,27 @@ not: the same spelling in two projects is two tags.
 ## Editing a task
 
 Tapping a task's title opens its editor in place, one task at a time. The title is a field with a
-line under it, and a close button takes the drag handle's place. The note, the tags and After… open
-below, each with the same line:
+line under it, and a close button takes the drag handle's place. The notes, the tags and the
+links open below, each with the same line:
 
 ```
 [✓]  Charlie                                [×]
-     Note
-     [(cellar ×) (electrical ×) Add a tag]
-     [(Alpha ×) (Bravo ×) After…]
-     [Next step] [⤒]                        [🗑]
+     Notes
+     [Tags     (cellar ×) (electrical ×) Add a tag]
+     [Needs    (Alpha ×) (Bravo ×) Add a step]
+     [Unlocks  (Delta ×) Add a step]
+     [Add a chain of steps] [⤒]             [🗑]
 ```
 
-- The note, one line that grows with what is typed.
-- The task's tags, as chips inside the one-line field. See [Tags](#tags).
-- What the task comes after, as chips inside the one-line After… field.
-- A row of buttons, each a 44px target: Next step, in words since a phone shows no tooltip to
-  explain an icon; then Move to top (only on a ready task listed with others, and unusable when it
+- The notes, one line that grows with what is typed.
+- The task's tags, as chips inside the field. See [Tags](#tags).
+- What the task needs and what it unlocks, as chips in the Needs and Unlocks fields. Each of the
+  three chip fields starts with its name, muted and capitalised as a label; the closed row's
+  "needs Alpha, Bravo" stays lowercase, since it follows the title. Chips that do not fit wrap
+  onto more lines beside the name, so none is cut off; one too long for a whole line ends in an
+  ellipsis.
+- A row of buttons, each a 44px target: Add a chain of steps, in words since a phone shows no
+  tooltip to explain an icon, and wide enough that the row is full on a 320px phone; then Move to top (only on a ready task listed with others, and unusable when it
   is first already) and, apart at the far end, Delete, both icons named in their tooltips and to
   screen readers.
 

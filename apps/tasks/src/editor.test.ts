@@ -45,6 +45,7 @@ function hooks(setTags: EditorHooks["setTags"]): EditorHooks {
     link() {},
     unlink() {},
     addBefore() {},
+    addAfter() {},
     setTags,
   };
 }

@@ -110,27 +110,41 @@ export function wouldLoop(project: Project, taskId: string, afterId: string): bo
   return taskId === afterId || ancestors(lookup(project.tasks), afterId).has(taskId);
 }
 
-export interface AfterOption {
+export interface LinkOption {
   task: Task;
-  /** Picking it would make a loop: it comes after this task ("comes after this"). */
+  /** Picking it would make a loop: it is already on the other side of this task. */
   loop: boolean;
-  /** This task already comes directly after it. */
+  /** Already linked to this task on this side. */
   linked: boolean;
 }
 
-/** The tasks offered in After… for `taskId`: every other task, in the project's order. */
-export function afterOptions(project: Project, taskId: string): AfterOption[] {
+/**
+ * The tasks offered to link to `taskId`, every other one in the project's order: for "needs", the
+ * tasks it could come after; for "unlocks", the tasks that could come after it.
+ */
+export function linkOptions(
+  project: Project,
+  taskId: string,
+  side: "needs" | "unlocks"
+): LinkOption[] {
   const task = project.tasks[indexOf(project, taskId)];
-  const later = descendants(project.tasks, taskId);
+  const other =
+    side === "needs"
+      ? descendants(project.tasks, taskId)
+      : ancestors(lookup(project.tasks), taskId);
   return project.tasks
     .filter((t) => t.id !== taskId)
-    .map((t) => ({ task: t, loop: later.has(t.id), linked: task.after.includes(t.id) }));
+    .map((t) => ({
+      task: t,
+      loop: other.has(t.id),
+      linked: side === "needs" ? task.after.includes(t.id) : t.after.includes(taskId),
+    }));
 }
 
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Whether After… offers "Add 'query'": unless a task that can be picked has that title. */
-export function offersAdd(options: readonly AfterOption[], query: string): boolean {
+/** Whether a link field offers "Add 'query'": unless a task that can be picked has that title. */
+export function offersAdd(options: readonly LinkOption[], query: string): boolean {
   return (
     query.trim() !== "" &&
     !options.some((o) => !o.loop && !o.linked && sameTitle(o.task.title, query))
@@ -209,6 +223,25 @@ export function addTaskAfter(
   const i = indexOf(project, afterId);
   const tasks = [...project.tasks];
   tasks.splice(i + 1, 0, newTask(project, id, title, [afterId], tags));
+  return withTasks(project, tasks);
+}
+
+/**
+ * Adds a task that needs `afterId` ("Add" under Unlocks): below the last task that already needs
+ * it, so steps added one after another keep the order they were typed in, or directly below it
+ * when none does.
+ */
+export function addTaskUnlocked(
+  project: Project,
+  id: string,
+  title: string,
+  afterId: string,
+  tags: readonly string[] = []
+) {
+  let below = project.tasks[indexOf(project, afterId)].id;
+  for (const t of project.tasks) if (t.after.includes(afterId)) below = t.id;
+  const tasks = [...project.tasks];
+  tasks.splice(indexOf(project, below) + 1, 0, newTask(project, id, title, [afterId], tags));
   return withTasks(project, tasks);
 }
 

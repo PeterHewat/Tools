@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  addTaskUnlocked,
+  linkOptions,
   addLink,
   addTask,
   addTaskAfter,
   addTaskBefore,
-  afterOptions,
   blockedBy,
   deleteTask,
   editTask,
@@ -111,8 +112,8 @@ describe("loops", () => {
     expect(wouldLoop(p, "A", "D")).toBe(false);
   });
 
-  test("After… lists every other task, marking loops and existing links", () => {
-    const options = afterOptions(p, "B");
+  test("needs lists every other task, marking loops and existing links", () => {
+    const options = linkOptions(p, "B", "needs");
     expect(options.map((o) => [o.task.id, o.loop, o.linked])).toEqual([
       ["A", false, true],
       ["C", true, false],
@@ -120,8 +121,17 @@ describe("loops", () => {
     ]);
   });
 
+  test("unlocks lists every other task: what it comes after would loop, what comes after it is linked", () => {
+    const options = linkOptions(p, "B", "unlocks");
+    expect(options.map((o) => [o.task.id, o.loop, o.linked])).toEqual([
+      ["A", true, false],
+      ["C", false, true],
+      ["D", false, false],
+    ]);
+  });
+
   test("After… offers to add a title unless a pickable task has it", () => {
-    const options = afterOptions(p, "B");
+    const options = linkOptions(p, "B", "needs");
     expect(offersAdd(options, " d ")).toBe(false);
     expect(offersAdd(options, "Paint")).toBe(true);
     // C would loop and A is already linked, so neither can be picked.
@@ -132,6 +142,17 @@ describe("loops", () => {
 });
 
 describe("adding", () => {
+  test("steps added under Unlocks keep the order they were typed in", () => {
+    let q = addTask({ id: "p", name: "Home", tasks: [] }, "A", "Insulate");
+    q = addTask(q, "Z", "Other");
+    q = addTaskUnlocked(q, "B", "Fit", "A");
+    q = addTaskUnlocked(q, "C", "Hang", "A");
+    q = addTaskUnlocked(q, "D", "Tape", "A");
+    expect(q.tasks.map((t) => t.id)).toEqual(["A", "B", "C", "D", "Z"]);
+    expect(q.tasks.slice(1, 4).every((t) => t.after.join() === "A")).toBe(true);
+    expect(isValidOrder(q)).toBe(true);
+  });
+
   test("a task without a tag is ready and goes at the end", () => {
     const p = addTask(make("A", "B:A"), "C", "  Paint  ");
     expect(order(p)).toBe("A B C");

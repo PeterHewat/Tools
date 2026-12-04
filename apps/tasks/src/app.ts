@@ -41,6 +41,7 @@ import {
   addLink,
   addTask,
   addTaskAfter,
+  addTaskUnlocked,
   addTaskBefore,
   deleteTag,
   deleteTask,
@@ -109,7 +110,7 @@ export interface App {
   render(): void;
   /** Opens a project's Ready view or All projects (settles first). */
   setView(view: View): void;
-  /** Puts an "after <task>" tag in the quick-add field (Add next step), or removes it. */
+  /** Puts an "after <task>" tag in the quick-add field (Add a chain of steps), or removes it. */
   setTag(taskId: string | null): void;
   /**
    * Opens a task's editor in its row, in the open project. It settles first, all but the row,
@@ -464,7 +465,7 @@ export function startApp(
   async function moveInList(taskId: string, how: (p: Project) => MoveResult) {
     const stopped = await move(taskId, how);
     if (!stopped) return;
-    status = `${titleIn(current(), taskId)} comes after ${stopped}`;
+    status = `${titleIn(current(), taskId)} needs ${stopped}`;
     render();
   }
 
@@ -510,7 +511,7 @@ export function startApp(
     async moveToTop(taskId) {
       const shown = [...listed];
       const stopped = await move(taskId, (p) => moveToTop(p, taskId, shown));
-      editor?.say(stopped ? `Comes after ${stopped}` : null);
+      editor?.say(stopped ? `Needs ${stopped}` : null);
     },
     remove: (taskId) => void removeTask(taskId),
     async link(taskId, afterId) {
@@ -522,7 +523,9 @@ export function startApp(
       });
       const project = current();
       editor?.say(
-        loop ? `${titleIn(project, afterId)} comes after this, so this cannot come after it.` : null
+        loop
+          ? `${titleIn(project, taskId)} cannot need ${titleIn(project, afterId)}: that would make a loop.`
+          : null
       );
     },
     unlink(taskId, afterId) {
@@ -533,6 +536,13 @@ export function startApp(
       const tags = selected;
       void change("The task", (p) =>
         has(p, taskId) ? addTaskBefore(p, id, title, taskId, tags) : null
+      );
+    },
+    addAfter(taskId, title) {
+      const id = newId();
+      const tags = selected;
+      void change("The task", (p) =>
+        has(p, taskId) ? addTaskUnlocked(p, id, title, taskId, tags) : null
       );
     },
     setTags(taskId, tags) {

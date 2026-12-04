@@ -60,12 +60,9 @@ export function bindQuickAdd(actions: QuickAddActions): QuickAdd {
   return {
     showTag(title) {
       tag.hidden = title === null;
-      tagText.textContent = title === null ? "" : `after ${title}`;
-      remove.setAttribute(
-        "aria-label",
-        title === null ? "Remove tag" : `Stop adding after ${title}`
-      );
-      input.placeholder = title === null ? "Add a task" : "Add the next step";
+      tagText.textContent = title === null ? "" : `chain after ${title}`;
+      remove.setAttribute("aria-label", title === null ? "Remove tag" : "End the chain");
+      input.placeholder = title === null ? "Add a task" : "Next in the chain";
     },
     setHidden(hidden) {
       form.hidden = hidden;

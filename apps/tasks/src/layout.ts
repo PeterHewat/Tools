@@ -105,7 +105,7 @@ export function placeRows(frozen: Frozen, project: Project): Sections {
 }
 
 /**
- * The tasks a row names in its "after …": for a row frozen in Blocked, what it waited on at the
+ * The tasks a row names in its "needs …": for a row frozen in Blocked, what it waited on at the
  * last settle, and for one frozen in Ready, nothing (it waited on nothing then), so a row keeps
  * its height as tasks are ticked and reopened; otherwise what it waits on now.
  */
@@ -132,7 +132,7 @@ export function reorder(frozen: Frozen, project: Project): Frozen {
  * stays in the section and place it was shown in (`shown`, the rows as last drawn) while its
  * editor is open, so the editor never opens in a folded section or out of the view. `next` is the
  * settled layout, `before` the layout the row was drawn from (for what a Blocked row names in its
- * "after …"). A task `shown` does not hold is left as `next` has it.
+ * "needs …"). A task `shown` does not hold is left as `next` has it.
  */
 export function keepRow(
   next: Frozen,

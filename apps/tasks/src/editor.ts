@@ -5,7 +5,7 @@
  * save or another tab's change. Only the parts drawn from the project (links, Move to top) are
  * redrawn.
  *
- * The title, the note, the tags and what the task comes after are each a line of text with a
+ * The title, the notes, the tags, what the task needs and what it unlocks are each a line of text with a
  * line under it. The close
  * button takes the drag handle's place. The title field is a textarea kept to one paragraph, so
  * a pasted line break becomes a space. The note and the tags open below the title.
@@ -13,7 +13,7 @@
 import { debounce, iconSvg, type IconName } from "@tools/ui";
 import { createChipField, type ChipOption } from "./chip-field.js";
 import { composing } from "./keyboard.js";
-import { afterOptions, offersAdd, readyIds } from "./model.js";
+import { linkOptions, offersAdd, readyIds } from "./model.js";
 import { cleanTag, knownTags, sameTag, suggestTags, TAG_MAX, withTag, withoutTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
@@ -30,8 +30,10 @@ export interface EditorHooks {
   remove(taskId: string): void;
   link(taskId: string, afterId: string): void;
   unlink(taskId: string, afterId: string): void;
-  /** "Add 'title'" in After…. */
+  /** "Add 'title'" in Needs: a new task directly above, which this one then needs. */
   addBefore(taskId: string, title: string): void;
+  /** "Add 'title'" in Unlocks: a new task below the ones this unlocks, which needs this one. */
+  addAfter(taskId: string, title: string): void;
   /**
    * Replaces the task's tags. Settles once the save has been drawn, so the editor can tell an
    * older save from the list it has now.
@@ -53,7 +55,7 @@ export interface Editor {
   update(state: EditorState): void;
   /** Saves what is typed and not saved yet. */
   flush(): void;
-  /** A line under the actions ("comes after Buy paint"); null clears it. */
+  /** A line under the actions ("Needs Buy paint"); null clears it. */
   say(message: string | null): void;
   focusTitle(): void;
   /** Runs a redraw that takes the editor out of the page and back, without saving on blur. */
@@ -77,7 +79,7 @@ const iconButton = (icon: IconName, label: string, focus: string, className = ""
   return b;
 };
 
-/** "Add 'title'" among the tasks After… offers. */
+/** "Add 'title'" among the tasks a link field offers. */
 const ADD = "\u0000add";
 
 /** Marked unusable without `disabled`, which would drop focus from a button just pressed. */
@@ -120,9 +122,9 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   note.className = "tasks-editor-note";
   note.value = task.note;
   note.rows = 1;
-  note.placeholder = "Note";
+  note.placeholder = "Notes";
   note.dataset.focus = "edit-note";
-  note.setAttribute("aria-label", "Note");
+  note.setAttribute("aria-label", "Notes");
 
   function save() {
     const typed = title.value.trim();
@@ -191,6 +193,8 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   const tags = createChipField(
     "tasks-editor-tags",
     {
+      head: "Tags",
+      placeholder: "Add a tag",
       field: "Add a tag",
       chips: "Tags",
       list: "Tags already used",
@@ -250,48 +254,60 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
     if (tags.input.value.trim()) addTag(tags.input.value);
   }
 
-  // ---- After: the tasks this one comes after, as chips, and a search to add one ----
+  // ---- Links: what this task needs (the tasks it comes after), and what it unlocks ----
 
-  const after = createChipField(
-    "tasks-editor-after",
-    {
-      field: "After…",
-      chips: "Comes after",
-      list: "Tasks",
-      focus: "edit-after",
-      enterKeyHint: "done",
-    },
-    {
-      options(query) {
-        const all = project ? afterOptions(project, id) : [];
-        const q = query.trim();
-        const lower = q.toLowerCase();
-        const list: ChipOption[] = all
-          .filter((o) => !o.linked && (!lower || o.task.title.toLowerCase().includes(lower)))
-          .map((o) => ({
-            key: o.task.id,
-            label: o.task.title,
-            note: o.loop ? "comes after this" : o.task.doneAt ? "done" : "",
-            disabled: o.loop,
-          }));
-        // A forgotten step: a new task directly above, which this one then comes after.
-        if (offersAdd(all, q)) list.push({ key: ADD, label: `Add “${q}”`, add: true });
-        return list;
+  function linkField(side: "needs" | "unlocks") {
+    const after = side === "needs";
+    const name = after ? "Needs" : "Unlocks";
+    return createChipField(
+      `tasks-editor-${side}`,
+      {
+        head: name,
+        placeholder: "Add a step",
+        field: name,
+        chips: name,
+        list: "Tasks",
+        focus: `edit-${side}`,
+        enterKeyHint: "done",
       },
-      pick(option, query) {
-        if (option.key === ADD) hooks.addBefore(id, query.trim());
-        else hooks.link(id, option.key);
-      },
-      remove: (afterId) => hooks.unlink(id, afterId),
-    }
-  );
+      {
+        options(query) {
+          const all = project ? linkOptions(project, id, side) : [];
+          const q = query.trim();
+          const lower = q.toLowerCase();
+          const list: ChipOption[] = all
+            .filter((o) => !o.linked && (!lower || o.task.title.toLowerCase().includes(lower)))
+            .map((o) => ({
+              key: o.task.id,
+              label: o.task.title,
+              note: o.loop ? (after ? "needs this" : "this needs it") : o.task.doneAt ? "done" : "",
+              disabled: o.loop,
+            }));
+          // A step not in the list yet: a new task, directly above this one or directly below.
+          if (offersAdd(all, q)) list.push({ key: ADD, label: `Add “${q}”`, add: true });
+          return list;
+        },
+        pick(option, query) {
+          const title = query.trim();
+          if (option.key === ADD) {
+            if (after) hooks.addBefore(id, title);
+            else hooks.addAfter(id, title);
+          } else if (after) hooks.link(id, option.key);
+          else hooks.link(option.key, id);
+        },
+        remove: (other) => (after ? hooks.unlink(id, other) : hooks.unlink(other, id)),
+      }
+    );
+  }
+  const needsField = linkField("needs");
+  const unlocksField = linkField("unlocks");
 
   // ---- Actions ----
 
   // Words, not an icon: a phone shows no tooltip to explain one.
   const next = button("edit-next", "ui-btn tasks-editor-next");
-  next.textContent = "Next step";
-  next.setAttribute("aria-label", "Add next step");
+  // Each task typed in the bottom field then comes after the one before.
+  next.textContent = "Add a chain of steps";
   next.addEventListener("click", () => hooks.addNextStep(id));
   // Only a ready task listed in the view moves; shown and usable from `update`.
   const toTop = iconButton("to-top", "Move to top", "edit-top");
@@ -314,7 +330,15 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   message.className = "tasks-editor-message";
   message.setAttribute("role", "status");
 
-  element.append(top, note, tags.element, after.element, actions, message);
+  element.append(
+    top,
+    note,
+    tags.element,
+    needsField.element,
+    unlocksField.element,
+    actions,
+    message
+  );
 
   element.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !e.defaultPrevented && !composing(e)) {
@@ -344,20 +368,22 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
       // An older save can redraw before the list just shown has been written.
       if (tagWrites === 0) showTags(current.tags);
       else tags.refresh();
-      after.setChips(
+      const chip = (t: Task, remove: string) => ({
+        key: t.id,
+        label: t.title,
+        done: t.doneAt !== null,
+        remove,
+      });
+      needsField.setChips(
         current.after.flatMap((a) => {
           const t = byId.get(a);
-          return t
-            ? [
-                {
-                  key: a,
-                  label: t.title,
-                  done: t.doneAt !== null,
-                  remove: `Remove: after ${t.title}`,
-                },
-              ]
-            : [];
+          return t ? [chip(t, `Remove: needs ${t.title}`)] : [];
         })
+      );
+      unlocksField.setChips(
+        state.project.tasks
+          .filter((t) => t.after.includes(id))
+          .map((t) => chip(t, `Remove: unlocks ${t.title}`))
       );
       const ready = new Set(readyIds(state.project));
       const at = state.listed.filter((t) => ready.has(t));
