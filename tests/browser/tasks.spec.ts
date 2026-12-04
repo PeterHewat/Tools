@@ -664,9 +664,10 @@ test("the header fits from 320px to 1280px, the name cut short, with no sideways
   await menu(page, "Rename…");
   await page
     .locator("dialog textarea")
-    .fill("A very long project name for the kitchen and the garden");
+    // Too long for the room at 480px, with a wide margin at 640px whatever the system font.
+    .fill("A long project name for the kitchen garden");
   await page.getByRole("button", { name: "Rename" }).click();
-  await expect(page.locator("#project-name")).toContainText("A very long");
+  await expect(page.locator("#project-name")).toContainText("A long project");
   for (const width of [320, 360, 390, 425, 426, 480, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 700 });
     const fit = await page.evaluate(() => {
