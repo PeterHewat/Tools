@@ -63,7 +63,8 @@ tests, as in the SVG app.
 
 ## Screen
 
-The header holds the project switcher, a `.ui-menu` named after the open project. It lists the
+The header stays at the top of the window however far the list scrolls, so the projects, Tags and
+Help are always one tap away. It holds the project switcher, a `.ui-menu` named after the open project. It lists the
 projects by name, with **All projects** above them once there are two or more. It creates projects
 (a new one opens at once), renames and deletes the open project, and holds Export and Import. In All
 projects it has no Rename or Delete. The theme switch and Help sit at the end, and Help is a

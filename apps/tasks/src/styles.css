@@ -22,6 +22,7 @@
   --tasks-chip-line: calc(
     var(--tasks-title-pad) + var(--tasks-title-height) + var(--tasks-underline-gap)
   );
+  scroll-padding-top: 56px;
   scroll-padding-bottom: calc(var(--tasks-bottom) + var(--tasks-keyboard) + 8px);
 }
 
@@ -31,7 +32,11 @@
 
 /* ---------- Header ---------- */
 
+/* It stays at the top however long the list, so the projects and Help are always a tap away. */
 .tasks-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   flex-wrap: nowrap;
 }
 

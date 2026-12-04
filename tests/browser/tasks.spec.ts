@@ -385,6 +385,20 @@ test("the editor's buttons fit side by side on a 320px phone", async ({ page }) 
   expect(fit).toBe(true);
 });
 
+test("the header stays at the top of a list scrolled far down", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto("/Tools/tasks/");
+  await addTasks(page, ...Array.from({ length: 20 }, (_, i) => `Step ${i + 1}`));
+  await page.locator("#add-input").blur();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  const top = await page
+    .locator("[data-tools-header]")
+    .evaluate((h) => h.getBoundingClientRect().top);
+  expect(top).toBe(0);
+  await expect(page.getByRole("button", { name: "Help" })).toBeInViewport();
+});
+
 test("chips that do not fit wrap onto more lines, none cut off", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto("/Tools/tasks/");
