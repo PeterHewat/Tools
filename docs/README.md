@@ -24,7 +24,7 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
 | [Notes](apps/notes.md)       | Planned | Write Markdown and organise a small local collection of notes.                                                                                            |
 | [Magnet](apps/magnet.md)     | Planned | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
-| [Password](apps/password.md) | Planned | Generate strong passwords and passphrases with your choice of length, characters and words.                                                               |
+| [Password](apps/password.md) | Planned | Generate strong passwords, passphrases and PINs with your choice of length, characters and words.                                                         |
 
 ## Shared groundwork and boundaries
 

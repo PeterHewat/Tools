@@ -10,7 +10,10 @@ week, a paragraph someone rewrote. Both sides are pasted, typed, opened or dropp
 and the comparison follows every edit. Nothing leaves the page, and it works offline.
 
 Catalog entry: slug `diff`, name "Diff", no `title` (the name is not an abbreviation), tags
-`diff`, `compare`, `text`, `json`, `developer`. The blurb is the roadmap's purpose line.
+`diff`, `compare`, `text`, `json`, `developer`, `status: "beta"`, `listed: true` and `art: true`.
+The blurb is the roadmap's purpose line. The icon is a 24 × 24 path of two offset documents.
+`compactHeader` and `compactHome` are measured on the built app ([Screen](#screen)), and `jsBudget`
+is set from the measured build ([Size and speed](#size-and-speed)).
 
 ## Sides
 
@@ -20,86 +23,94 @@ within it. The names say which way the change goes in every layout, which "left"
 not once the view is unified.
 
 Each side is an editor from `@tools/editor` in `exact` mode: only `\n` breaks a line, a `\r` stays
-a character and is drawn as ␍, and invisible characters (a byte-order mark, zero-width and
-non-breaking spaces, control characters) are drawn as symbols. That is what lets Copy and Download
-give back exactly what came in, and lets a difference nobody can see still be shown. Colours follow
-the content: JSON gets the JSON syntax, XML and SVG the XML syntax, anything else stays plain. The
-language is chosen from the file's extension when one was opened, otherwise from the first
-non-space character (`{` or `[` is JSON, `<` is XML).
+a character and is drawn as ␍, and invisible characters are drawn as symbols. CodeMirror already
+draws the byte-order mark and control characters; Diff turns on the editor's `invisibles` option
+([Packages](#packages)), which adds the no-break spaces (U+00A0, U+202F), the zero-width space and
+non-joiner (U+200B, U+200C) and the word joiner (U+2060). The zero-width joiner (U+200D) is left
+alone, so emoji sequences stay whole. That is what lets Copy and Download give back exactly what
+came in, and lets a difference nobody can see still be shown.
+
+Colours follow the content: JSON gets the JSON syntax, XML and SVG the XML syntax, anything else
+stays plain. When a file is opened, the language comes from its extension: `.json`, `.jsonc`,
+`.json5`, `.geojson` and `.webmanifest` are JSON; `.xml`, `.svg`, `.xsd`, `.xsl`, `.plist` and
+`.html` are XML. Otherwise it comes from the first non-space character (`{` or `[` is JSON, `<` is
+XML), decided again only on Open, a paste into an empty side, or Clear, never as the text is
+edited.
 
 Each side's heading row (`.ui-row` above its editor) holds its name, the file name once one is
 opened, its line count, and its own buttons: **Open** (`pickFiles`), **Copy** (`copyText`),
 **Download** (`downloadText`, named after the opened file or `before.txt` / `after.txt`) and
-**Clear**. A file dropped on a side's editor (`onFileDrop`) replaces that side. Two files dropped
-at once anywhere on the page fill Before and After in the order the browser gives them. Opening,
-dropping and clearing are one undo step in that editor (`setText(text, "edit")`).
+**Clear**. Opening, dropping and clearing are one undo step in that editor
+(`setText(text, "edit")`).
+
+Dropped files (`onFileDrop`): one file on a side's editor fills that side; one file anywhere else
+fills Before if it is empty, otherwise After; two files fill Before then After, in the order the
+browser gives them. More than two are refused: "Diff compares two files at a time."
 
 Files are read as UTF-8 with `textFromBytes` from `@tools/bytes` (fatal, byte-order mark kept). A
 file that is not valid UTF-8 or holds a NUL byte is refused for that side, which keeps its text:
 "photo.png is not text: Diff compares UTF-8 text." A file starting with a UTF-16 byte-order mark
-says so by name. A file over 10 MiB is refused before it is read.
+says so by name. Each side is capped at 10 MiB: a file over it is refused before it is read, and a
+paste that would take a side over it is refused with the same message.
 
 **Swap** in the header exchanges the two sides, texts and file names together.
 
 ## Text mode
 
-Text mode, which a new tab opens on, compares the texts line by line and marks the changed
-characters inside changed lines. It is `@codemirror/merge`, reached only through the
-`createDiffView` wrapper in `@tools/editor` ([below](#packages)). Both sides scroll together.
+Text mode, which a new tab opens on, diffs the texts character by character and groups the changes
+into whole lines, marking changed characters within them. It is `@codemirror/merge`, reached only
+through `createDiffView` in `@tools/editor/diff` ([below](#packages)). Both sides scroll together.
 
 - **Side by side** puts Before and After next to each other, aligned, with spacers where one side
   has lines the other lacks. Both are editable.
 - **Unified** shows one editor holding After, with Before's removed lines between its lines,
-  struck through. After is edited there. Before is edited in its own card above, which folds to
-  its heading row ("Before · notes.txt · 120 lines") and starts folded once both sides hold text.
+  struck through (the strike-through comes from the site theme; the package sets none). One
+  removal shows at most 2,000 lines (`deletedChunkMaxLines`). After is edited there. Before is
+  edited in its own card above, which folds to its heading row ("Before · notes.txt · 120 lines").
+  The card folds when unified view opens and when a draft with both sides filled is restored, not
+  on later edits.
 
-Until the View control in the header is pressed, the width decides: side by side from 720px,
-unified below, re-decided as the window is resized. Once pressed, the choice is kept
-(`tools.diff.prefs`) and holds at every width; on a phone, side by side still works, half the width
-each, with long lines wrapped.
+The View control in the header is a menu: **Side by side**, **Unified** and **Automatic**.
+Automatic, where a new tab starts, lets the width decide: side by side from 720px, unified below,
+re-decided as the window is resized. Choosing Side by side or Unified keeps that choice
+(`tools.diff.prefs`) at every width until Automatic is chosen again. On a phone, side by side still
+works, half the width each; the Wrap setting decides whether long lines wrap.
 
-**Fold unchanged** (Settings, on by default) collapses each run of unchanged lines of four or more
-to a bar naming how many lines it hides, leaving three lines of context beside each change.
-Pressing the bar opens it.
+**Fold unchanged** (Settings, on by default) uses the package's `collapseUnchanged` with
+`margin: 3` and `minSize: 4`: a stretch of unchanged lines between two changes folds once it has at
+least 10 lines (7 at the start or end of the text), leaving three lines beside each change, behind a
+bar naming how many lines it hides. Each bar is focusable (`tabindex="0"`, `role="button"`), and
+pressing it, or Enter or Space on it, opens it.
 
-**Previous** and **Next** in the header move to the change before or after the caret, selecting it
-in both sides and scrolling it into view; between them a counter reads "3 of 12". F7 and Shift-F7
-do the same from anywhere on the page, as in other diff editors. With no changes, both buttons are
-disabled and the counter reads "No changes".
+**Previous** and **Next** in the header move to the change before or after the caret of the side
+last focused, wrapping round at either end, selecting the change in both sides and scrolling it
+into view. Between them a counter reads "3 of 12" on a change, "– of 12" between changes and "No
+changes" with none, when both buttons are disabled. The counter has a fixed width and tabular
+figures, so the header's collapse points do not move as it changes. F7 / Shift-F7 and
+Alt-ArrowDown / Alt-ArrowUp do the same from anywhere on the page; F7 alone is caret browsing in
+Firefox.
 
 **Copy diff** and **Download diff** (in a "⋯ diff" menu on After's heading row) give the
-comparison as a unified diff in the format `diff -u` and `git apply` read: `--- before.txt`,
-`+++ after.txt`, `@@` hunks with three lines of context, and `\ No newline at end of file` where a
-side does not end in a line break. Download names it `before.txt.diff` after Before's file name.
-Line endings inside it are each line's own, so a CRLF file gives a CRLF patch. It is written from
-the texts as they are, never with an Ignore setting applied: a patch that left out real changes
-would not apply.
+comparison as a git-style unified diff with one name: `--- a/<name>` and `+++ b/<name>`, where the
+name is Before's file name or `text.txt`, then `@@` hunks with three lines of context, and
+`\ No newline at end of file` where a side does not end in a line break. `git apply` and `patch`
+both apply it to that one file. Download names it `<name>.diff`. Header and `@@` lines end in LF;
+content lines keep their own endings, so a CRLF file gives CRLF content lines. The patch is built
+from the two texts and the view's chunks, which are the texts' real differences; an approximate
+diff still gives a correct patch, only a less minimal one.
 
-### What counts as a difference
+### Notices
 
-By default every character counts, line endings included. Settings has three Ignore switches, all
-off by default and kept in the preferences:
+The status line below the sides explains differences that are hard to see. When the texts differ
+but are equal once the byte-order mark, line endings, final line break, trailing whitespace and
+Unicode normalisation are set aside, it names every one of those causes that applies, in that
+order: "Only the byte-order mark and line endings differ: Before starts with a BOM and uses CRLF,
+After uses LF." A side whose lines end in more than one way has "mixed line endings". Text that
+differs only in Unicode normalisation is "Same text in a different Unicode normalisation"; it says
+NFC or NFD only when each side is entirely that form. Identical texts give "No differences".
 
-- **Line endings**: CRLF, LF and a lone CR are the same line break.
-- **Trailing whitespace**: spaces and tabs before a line break or the end of the text.
-- **Amount of whitespace**: a run of spaces and tabs inside a line equals any other run, but not
-  none; indentation counts as a run.
-
-What an Ignore setting hides is not shown as a change and does not count, but stays in the texts,
-in Copy, in Download and in the patch. The status line says what is being ignored ("12 changes,
-ignoring line endings").
-
-The status line below the sides (a polite live region) also explains differences that are hard to
-see. When nothing else differs it names the cause and offers the switch that hides it:
-
-- "Only line endings differ: Before uses CRLF, After LF." with **Ignore line endings**.
-- "Only trailing whitespace differs." with **Ignore trailing whitespace**.
-- "Only the byte-order mark differs: Before starts with one."
-- "Only the final line break differs: After ends with one."
-- "Same text in a different Unicode form (NFC and NFD)": the characters look alike but are
-  encoded differently; there is no switch, since that is a real difference in the bytes.
-- "No differences" when the texts are identical, and "No differences, ignoring line endings" when
-  an Ignore setting is all that makes them equal.
+A notice names the cause and nothing more: there is no switch to hide it ([Later](#later)). The
+notices are worked out from the two texts in `lib/notices.ts`, not from the view.
 
 When both sides are JSON objects or arrays and they differ, the status line adds "Both sides are
 JSON." with **Compare as JSON**.
@@ -110,73 +121,90 @@ JSON mode compares what two documents mean, not how they are written. Object key
 order; array items keep theirs. A key missing on one side is added or removed, never the same as
 `null`. Numbers are compared as exact decimals without rounding: `1.0`, `1` and `1e0` are equal,
 `0` and `-0` are equal, and `9007199254740993` differs from `9007199254740992`, which
-`JSON.parse` would make equal. Strings are compared decoded, so `"\u00e9"` equals `"é"`. Text
-mode remains the way to see how two documents are written.
+`JSON.parse` would make equal. Strings are compared decoded with `JSON.parse(raw)`, so `"é"`
+equals `"é"`. Text mode remains the way to see how two documents are written.
 
 Both sides are parsed with `parse` from `@tools/json-core`. Almost-JSON (comments, trailing commas,
 single quotes, the rest of the repairs the JSON app fixes) is compared as the JSON it stands for,
-and the side's heading says so: "Almost JSON: 2 comments". A repeated key keeps its last value, as
-`JSON.parse` does, and the heading names it: "Key "id" repeated at line 14; the last one counts". A
-side that does not parse shows the parser's message underlined at its place (`setError`) and
-compares nothing, rather than comparing whatever came before the error; its heading offers **Open
-in JSON**, which opens the [JSON app](json.md) on that side's text to fix it. Editing the inputs
-never rewrites them: JSON mode neither formats nor sorts.
+and the side's heading says so: "Almost JSON: 2 comments". `NaN` and `Infinity`, which the parser
+repairs to `null`, compare as `null`, and the heading names that repair like any other. A repeated
+key keeps its last value, as `JSON.parse` does, and the heading names it: "Key "id" repeated at
+line 14; the last one counts". A side that does not parse shows the parser's message underlined at
+its place (`setError`) and compares nothing, rather than comparing whatever came before the error;
+its heading offers **Open in JSON**, which opens the [JSON app](json.md) on that side's text to fix
+it. Editing the inputs never rewrites them: JSON mode neither formats nor sorts.
+
+Switching between Text and JSON keeps both editors, their text and their undo history: JSON mode
+uses the diff view's `"plain"` layout, two editors without the merge extensions.
 
 ### How changes are found
 
 A change is **added** (only in After), **removed** (only in Before) or **changed** (both have a
-value at that path and they differ, including a change of type). Objects are matched by key.
-Arrays are matched in order: items equal on both sides are paired by a longest common subsequence
-over their fingerprints, so an item inserted at the front is one addition rather than every item
-changed. Within each run of unpaired items, items are paired in order while both are objects or
-both arrays, and compared inside; the rest are added or removed whole. A value added or removed is
-one change however much it holds. Fingerprints are hashes of each value's meaning, computed bottom
-up and confirmed by a full comparison when two match. Both walks use an explicit stack, as the
-parser does, so nesting as deep as `JSON.parse` accepts cannot overflow the call stack.
+value at that path and they differ, including a change of type). Objects are matched by key. A
+value added or removed is one change however much it holds.
+
+Arrays are matched in order. The items equal at the start and end are set aside first; the rest are
+paired by a diff over their fingerprints (the app's own Myers diff, O(ND)), so an item inserted at
+the front is one addition rather than every item changed. If that diff would pass a cost cap (about
+10⁷ steps), items are paired in order instead and the status line says "Large arrays: changes are
+approximate". Within each run of unpaired items, when Before's run and After's are the same length
+they are paired by position: two objects or two arrays are compared inside, any other pair is
+**changed**. When the runs differ in length, the items are added or removed whole.
+
+Fingerprints are hashes of each value's meaning, computed bottom up and confirmed by a full
+comparison when two match. An object's hash is taken over its keys sorted, so key order does not
+count, and a repeated key counts by its last value. Both walks use an explicit stack, as the parser
+does, so nesting as deep as `JSON.parse` accepts cannot overflow the call stack.
 
 ### Showing them
 
 The two sides stay as written, in the same panes as Text mode's side by side but not aligned, since
 key order may differ. Each change is highlighted where it is (`setHighlights`): a removed value or
 member in Before, an added one in After, a changed value in both. Below the panes, the **Changes**
-card lists every change in document order of After (of Before for removals): its path, its kind,
-and the two values on one line each, a scalar as written and a container summarised ("object, 4
-keys"). The list shows the first 1,000 and says how many more there are.
+card lists every change: its path, its kind, and the two values on one line each, a scalar as
+written and a container summarised ("object, 4 keys"). The list follows After's document order; a
+removal is placed after its nearest sibling kept in After. It shows the first 1,000 and says
+"Showing 1,000 of 4,210"; Previous and Next still visit every change. The card is hidden in Text
+mode.
 
-Selecting a change in the list, or with Previous / Next / F7, selects its value in both sides
-(`select` with `focus: false`) and marks its row (`aria-current`). Paths are written as the JSON
-app writes them, `data.items[3].id` or, by the Settings choice, the JSON Pointer `/data/items/3/id`.
-A path differs on each side when array items moved, and then both are given:
-`items[3] → items[4]`. **Copy changes** on the card copies the list as text, one change a line.
+Selecting a change in the list, or with Previous / Next and their keys, selects its value in both
+sides (`select` with `focus: false`) and marks its row (`aria-current`). Paths are written as the
+JSON app writes them, `data.items[3].id` or, by the Settings choice, the JSON Pointer
+`/data/items/3/id`. A change at the root is labelled "(root)", since both forms are empty there. A
+path differs on each side when array items moved, and then both are given: `items[3] → items[4]`.
+**Copy changes** on the card copies the list as text, one tab-separated line a change: kind,
+path (or both paths), Before's value, After's value.
 
-The View control does not apply in JSON mode and is disabled; the panes are side by side from 720px
+The View menu does not apply in JSON mode and is disabled; the panes are side by side from 720px
 and stacked below, each about 40% of the window's height, with the Changes card after them.
 
 ## Screen
 
-The header is one row: the build's "‹ Tools Diff", then **Text | JSON** (a `.ui-seg`), **Side by
-side | Unified** (a `.ui-seg` of two icon buttons), **Swap**, then Previous, the counter and Next
-as one `.ui-seg`. In `.ui-header-end`: the Settings cog (`.ui-menu`), the theme switch
-(`bindThemeToggle`) and Help (`.ui-dock` with `bindToolHelp("diff")`).
+The header is one row: the build's "‹ Tools Diff" and its beta badge, then **Text | JSON** (a
+`.ui-seg`), the View menu (`.ui-menu`), **Swap**, then Previous, the counter and Next as one
+`.ui-seg`. In `.ui-header-end`: the Settings cog (`.ui-menu`), the theme switch and Help
+(`.ui-dock`), both wired by `bindToolHelp("diff")`.
 
-Settings holds the three Ignore switches, Fold unchanged, Wrap long lines (on by default) and the
-JSON path style (JavaScript / JSON Pointer). Every on-off setting is a `.ui-switch`.
+Settings holds Fold unchanged and Wrap long lines (on by default), each a `.ui-switch`, and the JSON
+path style as two items, JavaScript and JSON Pointer, marked with `aria-checked`.
 
-The header collapses in levels, each at the width where the one before stops fitting, measured
-when the app is built: first "‹ Tools Diff" reduces to "‹" (catalog `compactHeader`); then View and
-Swap fold into a "⋯" menu; then the phone layout, where Text / JSON also folds into "⋯", leaving
-"‹", Previous, the counter, Next, "⋯", the theme switch and Help on one row that never wraps.
-Buttons keep their size at every width.
+The header collapses in levels, each at the width where the one before stops fitting; the beta
+badge is part of what is measured. First "‹ Tools Diff" reduces to "‹" (catalog `compactHeader`,
+with `compactHome` if dropping "Tools" alone fits first); then View and Swap fold into a "⋯" menu;
+then the phone layout, where Text / JSON and the Settings cog fold into "⋯" too, leaving "‹",
+Previous, the counter, Next, "⋯", the theme switch and Help on one row that never wraps. The widths
+are measured by hand on the built app and written into the catalog and `lib/header.ts`. Buttons
+keep their size at every width.
 
 Help explains Before and After and the colours, Text and JSON mode and what JSON mode treats as
-equal, each Ignore setting, the status-line notices, the keys, and that nothing is uploaded.
+equal, the status-line notices, the keys, and that nothing is uploaded.
 
 ## Stored
 
 - **Preferences**, `tools.diff.prefs` in localStorage, read field by field with a default for
-  anything missing or unknown (`parsePrefs`, as in the JSON app): `view` (`"split"`, `"unified"`
-  or absent while the width decides), `ignoreLineEndings`, `ignoreTrailing`, `ignoreWhitespace`,
-  `foldUnchanged`, `wrap`, `paths` (`"js"` or `"pointer"`).
+  anything missing or unknown (`parsePrefs`, as in the JSON app), so reading them never fails:
+  `view` (`"split"`, `"unified"`, or absent for Automatic), `foldUnchanged`, `wrap`, `pathStyle`
+  (`"js"` or `"pointer"`, as the JSON app names it).
 - **The tab's draft**, `readDraft` / `writeDraft("diff", 1, …)`, written as typing pauses
   (`debounce`) and as the page is left: `before`, `after`, `beforeName`, `afterName` and `mode`
   (`"text"` or `"json"`). Each field is read with a default, so another app can write only the two
@@ -186,42 +214,45 @@ equal, each Ignore setting, the status-line notices, the keys, and that nothing 
 - Nothing else: no history of comparisons, no share links (the texts are the point and would leave
   the page in the URL), no IndexedDB.
 
-Diff is not released, so until it is, a change to either format fails closed and says to clear the
-app's storage; from release the saved-format rules in `AGENTS.md` apply.
+Diff is not released, so until it is, only the draft fails closed: `readDraft` refuses another
+version, and the page says to clear the app's storage. From release the saved-format rules in
+`AGENTS.md` apply.
 
 ## Hand-offs
 
 Another app opens Diff on two texts by writing its draft, `writeDraft("diff", 1, { before, after,
 mode })`, and following a plain link to `../diff/`, as Codec and Digests open each other. No app
 does so yet (see [Later](#later)). Diff hands off to JSON with **Open in JSON**, writing the JSON
-app's draft (`{ text }`, version 1) for the tab.
+app's draft (`{ text }`, version 1) for the tab. A side over the JSON app's 2 MB draft limit writes
+nothing, and its heading says "Too large to open in JSON; download it instead".
 
 ## Accessibility and keys
 
 Each editor is labelled ("Before", "After"). Changes are never colour alone: changed lines carry a
 gutter marker, removed text in the unified view is struck through, and the Changes list names each
-kind in words. The counter and the status line are polite live regions, so moving to a change
-announces "Change 3 of 12: lines 40 to 42". F7 / Shift-F7 move between changes, Escape closes a
-menu or Help and returns focus to its button, and every header control is reachable by Tab. The
-merge view's colours come from the site's tokens in both themes, at contrast that passes the axe
-check.
+kind in words. The counter is a polite live region that speaks on navigation: moving to a change
+announces "Change 3 of 12: lines 40 to 42". The status line is a polite live region updated after
+typing pauses, not on each edit. F7 / Shift-F7 and Alt-ArrowDown / Alt-ArrowUp move between changes,
+a fold bar opens on Enter or Space, Escape closes a menu or Help and returns focus to its button,
+and every header control is reachable by Tab. The merge view's colours come from the site's tokens
+in both themes, at contrast that passes the axe check.
 
 ## Size and speed
 
-Comparisons run on the main thread. The text diff uses `@codemirror/merge`'s own diff with its
-`scanLimit` (500) and a 1-second `timeout`, past which it falls back to a faster, less exact
-comparison; the wrapper times it, and the status line then says "Large and very different: changes
-are approximate". The merge view re-compares as each edit lands; if that makes typing lag on
-large texts, the wrapper defers it to a pause (`debounce`), to be measured when built. JSON mode
-re-compares 300 ms after typing pauses. Sides are capped at 10 MiB each, the same order as the
-largest files the editor is used with elsewhere.
+Comparisons run on the main thread. The text diff is `@codemirror/merge`'s own, given
+`diffConfig: { scanLimit: 500, timeout: 1000 }` explicitly, since a given config replaces the
+package's default. Past those limits it falls back to a faster, less exact comparison; the wrapper
+reads that from `Chunk.precise`, and the status line then says "Large and very different: changes
+are approximate". The merge view re-compares as each edit lands; if that makes typing lag on large
+texts, the wrapper defers it to a pause (`debounce`), to be measured when built. JSON mode
+re-compares 300 ms after typing pauses. Sides are capped at 10 MiB each.
 
-Budget: `@tools/editor` is about 120 KB gzipped in each app that uses it; `@codemirror/merge`
-adds about 18 KB (17.6 KB measured for 6.13.0's module alone); the app's own code and
-`@tools/json-core` perhaps 15 KB. The catalog entry starts at `jsBudget: { entryGzip: 165,
-totalGzip: 165 }`, then is set to the measured size with a little room. Nothing is lazy-loaded: the
-merge view is what the first paint shows, and the JSON comparison is too small to be worth a chunk
-(the service worker precaches every chunk anyway).
+Budget: `@tools/editor` is about 120 KiB gzipped in each app that uses it; `@codemirror/merge`
+adds about 18 KiB (17.6 KiB measured for 6.13.0's module alone); the app's own code and
+`@tools/json-core` perhaps 15 KiB. The catalog entry starts at `jsBudget: { entryGzip: 165,
+totalGzip: 165 }` (KiB), then is set to the measured size with a little room. Nothing is
+lazy-loaded: the merge view is what the first paint shows, and the JSON comparison is too small to
+be worth a chunk (the service worker precaches every chunk anyway).
 
 ## Code
 
@@ -232,55 +263,81 @@ merge view is what the first paint shows, and the JSON comparison is too small t
 - `lib/session.ts`: the draft's fields read with defaults, and written.
 - `lib/files.ts`: reading a `File` for a side: size cap, UTF-8, NUL and UTF-16 checks, language
   from the extension.
-- `lib/ignore.ts`: the Ignore settings as a diff function: normalises both texts with a map from
-  each normalised offset back to the original, runs the editor's diff on them and maps the changes
-  back, so highlights land on the real text.
-- `lib/notices.ts`: what the status line says when only line endings, trailing whitespace, the
-  byte-order mark, the final line break or the Unicode form differ.
-- `lib/patch.ts`: the unified diff from the two texts and the view's line chunks.
+- `lib/notices.ts`: from the two texts, when they differ but are equal once the byte-order mark,
+  line endings, final line break, trailing whitespace and Unicode normalisation are set aside, the
+  causes that apply, in that order, and the sentence that names them.
+- `lib/patch.ts`: pure; the git-style unified diff from the two texts, the name and the view's
+  chunks.
 - `lib/json-compare.ts`: the structural comparison over two `JsonNode` trees: exact decimals,
-  decoded strings, fingerprints, array pairing; returns changes with paths and source spans on each
-  side.
-- `lib/changes-list.ts`: the Changes card and its selection.
+  decoded strings, fingerprints, array pairing (its own Myers diff with the cost cap); returns
+  changes with paths and source spans on each side.
+- `lib/changes-list.ts`: the Changes card, its order and its selection.
 - `lib/header.ts`: the collapse levels and the "⋯" menu.
 
 ### Packages
 
-- `@tools/editor` gains `@codemirror/merge` at an exact pin and `diff-view.ts`, exporting
-  `createDiffView(parent, options)`: two `Editor`s (`before`, `after`) with the existing API,
-  `setLayout("split" | "unified")` keeping texts, selection and history, `setFoldUnchanged`,
-  `setDiff(fn)` for the app's Ignore function, `next()` / `previous()`, `chunks` as plain
-  `{ fromA, toA, fromB, toB }` objects, `approximate`, and an `onChunks` callback. It also exports
-  `diffTexts(a, b)`, the merge package's diff with the limits above, for the app's Ignore function.
-  `createEditor`'s extensions move into one builder that both use, and the merge colours come from
-  the site theme. The editor description gets a line for it.
-- `@tools/json-core` gains `path.ts`, moved from the JSON app: `jsPath`, `jsonPointer` and
-  `PathSegment`, now that a second app writes paths. The JSON app imports them from there.
+- `@tools/editor` gains `@codemirror/merge` at an exact pin and a subpath export,
+  `@tools/editor/diff`, so apps that do not compare never bundle the merge package. It exports
+  `createDiffView(parent, options)`:
+  - two `Editor`s (`before`, `after`) with the existing API. `createEditor`'s extension list moves
+    into one builder that both use, and the `Editor` object is split from its construction
+    (`wrapView(view, compartments)`), so the merge view's two `EditorView`s get the same `Editor`
+    as any other;
+  - `setLayout("split" | "unified" | "plain")`, where `"plain"` is two editors without the merge
+    extensions, for JSON mode. A layout change re-creates the views and carries text, selection
+    and undo history across through the history state. Unified view is given Before as a `Text`
+    built with `split("\n")`, since a string would lose its `\r`s;
+  - `setFoldUnchanged(on)` (`collapseUnchanged` with `margin: 3, minSize: 4`, bars made
+    focusable), `next()` / `previous()` over the chunks (the package's `goToNextChunk` acts on one
+    editor and only places a cursor), `chunks` as plain `{ fromA, toA, fromB, toB }` objects,
+    `approximate` (from `Chunk.precise`), and an `onChunks` callback. It passes
+    `diffConfig: { scanLimit: 500, timeout: 1000 }` and `mergeControls: false`, and the merge
+    colours and the unified view's strike-through come from the site theme.
+
+  `Editor` gains `setLanguage(language)` and `setLineWrapping(on)`, each a compartment, and the
+  builder gains an `invisibles` option ([Sides](#sides)); only Diff turns it on, so other apps are
+  unchanged. The editor description gets a section for the diff view.
+
+- `@tools/json-core` gains `path.ts`, moved from `apps/json/src/lib/path.ts` and exported from its
+  index: `jsPath`, `jsonPointer` and `PathSegment`, now that a second app writes paths. `nodeAt`
+  and `Located` stay in the JSON app, which imports the rest from there.
 
 ## Tests
 
 Pure logic, under `bun test`:
 
-- `prefs`, `session`: missing, wrong-typed and unknown fields fall back to defaults.
-- `ignore`: CRLF against LF, trailing spaces and tabs, whitespace runs, a lone CR, mapped offsets
-  never splitting a surrogate pair, and no change reported where only ignored characters differ.
-- `notices`: each notice and its precedence; nothing said for a real difference.
-- `patch`: fixed fixtures equal to `diff -u` output, including empty sides, no final line break on
-  either side, CRLF lines and a change on the first and last lines; the patch applies to Before
-  and gives After.
+- `prefs`, `session`: missing, wrong-typed and unknown fields fall back to defaults; a draft of
+  another version is refused.
+- `notices`: each cause alone; several together, named in the fixed order; mixed line endings; NFC
+  and NFD named only when each side is entirely that form; "No differences"; nothing said for a
+  real difference.
+- `patch`: the patch applies to Before and gives After, checked by a small applier in the test,
+  including empty sides, no final line break on either side, CRLF lines and a change on the first
+  and last lines; header and `@@` lines end in LF. Byte-equal to `diff -u` output only on fixtures
+  whose diff is unambiguous.
 - `json-compare`: key order ignored; `null` against missing; `1.0` = `1` = `1e0`, `-0` = `0`,
-  `9007199254740993` ≠ `9007199254740992`; `"\u00e9"` = `"é"`; an item inserted at the front of
-  an array is one addition; type changes; a root scalar; the last of a repeated key; 100,000 levels
-  of nesting without overflow; spans pointing at the right text.
-- `files`: valid UTF-8 with and without a BOM, invalid bytes, a NUL, a UTF-16 BOM, the size cap.
-- `@tools/editor`'s `diff-view` under happy-dom: chunks for known texts, `next` / `previous`
-  order, layout switch keeping both texts.
+  `9007199254740993` ≠ `9007199254740992`; `"é"` = `"é"`; `NaN` against `null` equal; an item
+  inserted at the front of an array is one addition; same-length runs of unpaired items paired by
+  position, as changed or compared inside; unequal runs added and removed; arrays past the cost cap
+  paired in order and marked approximate; fingerprints ignoring key order; type changes; a root
+  scalar labelled "(root)"; the last of a repeated key; 100,000 levels of nesting without overflow;
+  spans pointing at the right text.
+- `changes-list`: After's order with removals after their nearest kept sibling; "Showing 1,000 of
+  N"; Copy changes as tab-separated lines.
+- `files`: valid UTF-8 with and without a BOM, invalid bytes, a NUL, a UTF-16 BOM, the size cap,
+  language from each extension.
+- `@tools/json-core`'s `path`: the tests moved with it from the JSON app.
+- `@tools/editor`'s `diff-view` under happy-dom: chunks for known texts; `next` / `previous` order
+  and wrapping round at both ends; a layout switch keeping both texts and their undo history; the
+  plain layout with no merge extensions; a CRLF Before kept exact in unified view.
 
 Browser (`tests/browser/diff.spec.ts`, Playwright): typing in both sides updates the counter; F7
-moves through changes; Swap; unified at 390px with Before's card; a reload restores the draft; a
-CRLF file against an LF one shows the line-ending notice and its switch hides every change; JSON
-mode with reordered keys reports no differences; invalid JSON shows its error and Open in JSON
-opens JSON on that text; no horizontal scroll at 360px; axe in both themes.
+and Alt-ArrowDown move through changes; a fold bar opens from the keyboard; Swap; the View menu's
+three choices; unified at 390px with Before's card; a reload restores the draft; a CRLF file
+against an LF one shows the line-ending notice; three dropped files are refused; JSON mode with
+reordered keys reports no differences, and switching back to Text keeps undo history; invalid JSON
+shows its error and Open in JSON opens JSON on that text; no horizontal scroll at 360px; axe in
+both themes.
 
 ## Scope boundaries
 
@@ -301,24 +358,77 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
 - **Numbers by exact value, strings decoded.** JSON mode answers "do these mean the same"; how they
   are written is Text mode's question. Exactness beyond `JSON.parse` is the point of `json-core`.
 - **Almost-JSON is accepted, invalid JSON is not.** Comments and trailing commas carry no meaning,
-  so config files compare; a parse error stops the comparison rather than half-comparing.
+  so config files compare; a parse error stops the comparison rather than half-comparing. `NaN`
+  and `Infinity` compare as the `null` the parser makes of them, and the heading says so.
 - **`@codemirror/merge`, not the app's own aligned editors.** It already aligns, collapses, syncs
-  scroll and marks inline changes, at about 18 KB; its `diffConfig.override` lets the Ignore
-  settings live in the app.
+  scroll and marks inline changes, at about 18 KiB.
 - **No lazy loading.** The merge view is the first thing shown, and lazy chunks are precached
   regardless.
 - **Before / After, not Left / Right**, because unified view has no left or right.
 - **Exact editors.** Without them CodeMirror would turn CRLF into LF and Copy would change the text.
-- **Ignore settings default off, with notices.** Every character counts until the person says
-  otherwise, and the notice makes an invisible difference visible and one press away from hidden.
+- **No Ignore settings yet.** `@codemirror/merge` maps positions across unchanged text by equal
+  offsets on both sides, re-diffs slices of about 1,000 characters round each edit, and
+  `reconfigure({ diffConfig })` does not recompute; a diff that normalised the texts would show
+  false changes after edits and cut lines. Every character counts, and the notices name the cause
+  of an invisible difference.
+- **Notices name every cause, in a fixed order, from the texts.** One sentence covers a file that
+  differs in its BOM and its line endings at once, and working from the texts rather than the view
+  keeps `lib/notices.ts` pure.
+- **The diff view lives in `@tools/editor`, behind a subpath.** The merge views get the same
+  `Editor` API from one builder, apps that do not compare never bundle `@codemirror/merge`, and
+  re-creating views with the history state lets every layout change, the plain one included, keep
+  undo.
+- **Invisible spaces drawn in Diff only.** No-break and zero-width characters are exactly the
+  differences Diff must show; other apps keep CodeMirror's defaults, and U+200D stays undrawn so
+  emoji are not broken apart.
+- **A git-style patch with one name.** `a/` and `b/` with the same name let both `git apply` and
+  `patch` apply it to that file; with no Ignore settings the view's chunks are the real
+  differences, so the patch is always correct, if not always minimal.
+- **Previous / Next written in the wrapper.** The package's `goToNextChunk` moves one editor's
+  cursor only; the wrapper selects in both sides, wraps round, and adds Alt-arrow keys because
+  Firefox takes F7.
+- **Fold unchanged as the package does it.** `collapseUnchanged` is used as it is, described as it
+  behaves, and its bars made reachable by keyboard.
+- **JSON arrays paired by a bounded diff.** Trimming the common ends then a Myers diff over
+  fingerprints finds insertions cheaply; the cost cap keeps huge, very different arrays responsive
+  and says when pairing is approximate; same-length runs paired by position read as edits in
+  place.
+- **Paths written by `@tools/json-core`.** A second app writes paths, so they move to the shared
+  package; locating nodes stays in the JSON app, which alone needs it.
+- **Settings fold on a phone.** The cog goes into "⋯" so navigation, the theme switch and Help fit
+  one row; widths are measured by hand with the beta badge in place, not guessed.
+- **Unified view styled by the site.** The package draws no strike-through, so the theme adds it;
+  the 2,000-line cap keeps one huge removal from swamping the view.
+- **The theme switch through `bindToolHelp`.** It already calls `bindThemeToggle`; wiring it twice
+  would bind the button twice.
+- **One size cap for every way in.** Pasting bypasses the file check, so the 10 MiB cap is applied
+  to pastes as well; budgets are given in KiB, as the build measures them.
+- **Open in JSON refuses rather than truncates.** The JSON app's draft holds 2 MB; a larger side
+  writes nothing and says to download it instead.
+- **Preferences never fail; only the draft fails closed.** A missing or unknown preference has a
+  harmless default, while a draft of another version could hold anything.
+- **A View menu with Automatic.** Two buttons could leave width-decides but never return to it;
+  the path style is a choice of two, so menu items with `aria-checked`, not a switch.
+- **Live regions that speak when asked.** Navigation announces the change it reached; the status
+  line waits for typing to pause, so a screen reader is not interrupted at every key.
+- **Character diff grouped into lines.** That is what the merge package does, so the description
+  says so rather than "line by line".
+- **Open details decided now.** List order, the 1,000 cap, dropping, language detection, Copy
+  changes, wrap on a phone, when Before's card folds and the Changes card in Text mode are written
+  down so the build does not guess.
+- **Tests follow the design.** Patches are checked by applying them rather than by matching
+  `diff -u` byte for byte, which differs on ambiguous diffs.
 - **Unified by width until chosen**, like the theme: a sensible start on a phone, then the person's
-  choice wherever they are.
+  choice wherever they are, and Automatic to go back.
 - **A unified diff to copy, not JSON Patch.** The patch format is standard and simple to get right;
   JSON Patch's shifting array indices need their own care (Later).
 - **No share links.** The texts are often private and large.
 
 ## Later
 
+- **Ignore settings**: line endings, trailing whitespace and amount of whitespace, built by
+  normalising both texts and re-creating the comparison on each pause, or by a diff the app runs
+  itself, so positions stay true after edits.
 - **Compare from other apps**: JSON's "Compare with opened" (the document as opened against as
   edited) and the SVG app comparing a drawing's SVG with its last export, through the draft above.
 - **Apply a change across**: copy a change from one side to the other (the merge view's revert
