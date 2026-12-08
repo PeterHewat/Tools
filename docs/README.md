@@ -21,9 +21,9 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Time](apps/time.md)         | Stable  | Convert Unix timestamps and ISO dates across time zones, find a call time for people in several zones, and measure durations and ages.                    |
 | [Tasks](apps/tasks.md)       | Stable  | A to-do list where tasks can wait on others, showing only what can be done now. Ticking one off brings forward what waited on it.                         |
 | [Diff](apps/diff.md)         | Next    | Compare two texts or JSON documents, with clear changes and navigation.                                                                                   |
-| [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and related data.                                                                                                      |
+| [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
 | [Notes](apps/notes.md)       | Planned | Write Markdown and organise a small local collection of notes.                                                                                            |
-| [Magnet](apps/magnet.md)     | Planned | Inspect torrent metadata and convert infohashes and magnet links.                                                                                         |
+| [Magnet](apps/magnet.md)     | Planned | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
 | [Password](apps/password.md) | Planned | Generate strong passwords and passphrases with your choice of length, characters and words.                                                               |
 
 ## Shared groundwork and boundaries
