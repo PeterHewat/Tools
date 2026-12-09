@@ -81,6 +81,39 @@ test("typing in both sides updates the counter, and F7 and Alt+↓ move through 
   expect(widths.size).toBe(1);
 });
 
+test("a paste is held to the 10 MiB cap by what it leaves, not what it replaces", async ({
+  page,
+}) => {
+  await page.goto("/Tools/diff/");
+  // 6.6 MB in After, from a dropped file.
+  await page.locator("#after-editor").evaluate((target) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["after line\n".repeat(600_000)], "big.txt"));
+    target.dispatchEvent(
+      new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true })
+    );
+  });
+  await expect(page.locator("#after-note")).toHaveText("big.txt · 600,000 lines");
+  const paste = () =>
+    side(page, "After").evaluate((target) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "pasted line\n".repeat(550_000));
+      target.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })
+      );
+    });
+  // Select all and paste a new version of the same size: allowed.
+  await side(page, "After").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await paste();
+  await expect(page.locator("#after-note")).toHaveText("big.txt · 550,000 lines");
+  // Added to what is there, the same paste would pass the cap.
+  await page.keyboard.press("ControlOrMeta+End");
+  await paste();
+  await expect(page.locator("#after-note")).toContainText("That paste is too large");
+  await expect(page.locator("#after-note")).toContainText("550,000 lines");
+});
+
 test("a fold bar opens from the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const before = lines(40);
@@ -94,6 +127,14 @@ test("a fold bar opens from the keyboard", async ({ page }) => {
   await bars.first().focus();
   await page.keyboard.press(" ");
   await expect(bars).toHaveCount(0);
+  // Bars that come back with the setting are reachable too.
+  await page.locator("#settings-btn").click();
+  const fold = page.locator("#settings-menu").getByRole("switch", { name: "Fold unchanged" });
+  await fold.click();
+  await fold.click();
+  await page.keyboard.press("Escape");
+  await expect(bars).toHaveCount(2);
+  await expect(bars.first()).toHaveAttribute("tabindex", "0");
 });
 
 test("Swap exchanges the sides; the View menu's three choices", async ({ page }) => {
@@ -131,7 +172,7 @@ test("unified at 390px folds Before's card to its heading", async ({ page }) => 
   await page.setViewportSize({ width: 390, height: 800 });
   await openWith(page, { before: "a\nb\nc\n", after: "a\nB\nc\n", beforeName: "notes.txt" });
   await expect(page.locator("#main")).toHaveAttribute("data-layout", "unified");
-  await expect(page.locator("#before-note")).toHaveText("notes.txt · 4 lines");
+  await expect(page.locator("#before-note")).toHaveText("notes.txt · 3 lines");
   await expect(page.locator("#before-editor")).toBeHidden();
   await expect(page.locator(".cm-deletedLine")).toHaveText("b");
   await expect(page.locator(".cm-deletedLine del")).toHaveCSS(

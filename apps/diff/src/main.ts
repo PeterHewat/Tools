@@ -13,6 +13,7 @@ import {
   debounce,
   downloadText,
   dropDraft,
+  MAX_DRAFT,
   pickFiles,
   registerServiceWorker,
   writeDraft,
@@ -156,13 +157,18 @@ function describeEdits(edits: readonly Edit[]): string {
     .join(", ");
 }
 
+/** Lines as `wc -l` counts them, but a last line without a break counts too: "a\nb\n" is 2. */
+function lineTotal(editor: Editor): number {
+  return editor.lineCount - (editor.line(editor.lineCount) === "" ? 1 : 0);
+}
+
 /** The heading row: file name, line count, and in JSON mode what parsing found. */
 function showSide(side: Side): void {
   const editor = editors[side];
   const note = byId(`${side}-note`);
   const parts: string[] = [];
   if (names[side]) parts.push(names[side]!);
-  parts.push(plural(editor.lineCount, "line"));
+  parts.push(plural(lineTotal(editor), "line"));
   let error = false;
   let toJson = false;
   if (fileErrors[side]) {
@@ -194,7 +200,8 @@ function showSide(side: Side): void {
   note.textContent = parts.join(" · ");
   note.dataset.error = String(error);
   byId(`${side}-to-json`).hidden = !toJson;
-  byId<HTMLButtonElement>(`${side}-clear`).disabled = !editor.text;
+  // Not editor.text, which would build the whole side as a string at every key.
+  byId<HTMLButtonElement>(`${side}-clear`).disabled = lineTotal(editor) === 0;
 }
 
 // ---------- Files ----------
@@ -283,8 +290,12 @@ byId("merged").addEventListener(
 
 function pasting(side: Side, e: ClipboardEvent): void {
   const text = e.clipboardData?.getData("text/plain") ?? "";
-  const current = editors[side].text;
-  if (utf8Length(current) + utf8Length(text) > MAX_SIDE) {
+  const editor = editors[side];
+  const current = editor.text;
+  // The paste replaces the selection: select all and paste a new version of a large file.
+  const { from, to } = editor.selection;
+  const replaced = utf8Length(current.slice(from, to));
+  if (utf8Length(current) - replaced + utf8Length(text) > MAX_SIDE) {
     e.preventDefault();
     e.stopPropagation();
     fileErrors[side] = sizeMessage("That paste");
@@ -295,9 +306,8 @@ function pasting(side: Side, e: ClipboardEvent): void {
 }
 
 /** The JSON app keeps a draft of up to 2 MB: a larger side would not survive the trip. */
-const JSON_DRAFT_LIMIT = 2 * 1024 * 1024;
 const jsonTooLarge = (text: string) =>
-  utf8Length(JSON.stringify({ version: 1, value: { text } })) > JSON_DRAFT_LIMIT;
+  utf8Length(JSON.stringify({ version: 1, value: { text } })) > MAX_DRAFT;
 
 function openInJson(side: Side): void {
   const text = editors[side].text;
@@ -488,7 +498,7 @@ const statusSoon = debounce(showStatus, 300);
 /** An object or array, strict or almost JSON. */
 function isJsonDocument(text: string): boolean {
   if (languageFromText(text) !== "json") return false;
-  const parsed = parse(text);
+  const parsed = parsedText(text);
   return parsed.ok && (parsed.root.kind === "object" || parsed.root.kind === "array");
 }
 
@@ -497,12 +507,26 @@ compareJsonBtn.addEventListener("click", () => setMode("json"));
 // ---------- JSON mode ----------
 
 let parsedSides: Record<Side, ParseResult | null> = { before: null, after: null };
+
+/**
+ * The last few texts parsed and what parsing found: the status line and JSON mode both parse
+ * each side after every pause, and on a large side only the side that changed is worth it.
+ */
+const parses: { text: string; result: ParseResult }[] = [];
+function parsedText(text: string): ParseResult {
+  const at = parses.findIndex((p) => p.text === text);
+  // Most recent first, so the side that did not change stays while the other is replaced.
+  const entry = at >= 0 ? parses.splice(at, 1)[0] : { text, result: parse(text) };
+  parses.unshift(entry);
+  parses.length = Math.min(parses.length, 2);
+  return entry.result;
+}
 let jsonChanges: JsonChange[] = [];
 let jsonApproximate = false;
 
 function runJson(): void {
   compareSoon.cancel();
-  parsedSides = { before: parse(editors.before.text), after: parse(editors.after.text) };
+  parsedSides = { before: parsedText(editors.before.text), after: parsedText(editors.after.text) };
   const a = parsedSides.before;
   const b = parsedSides.after;
   if (a?.ok && b?.ok) {
@@ -657,9 +681,16 @@ function save(): void {
     dropDraft("diff", DRAFT_VERSION);
     return;
   }
+  const before = editors.before.text;
+  const after = editors.after.text;
+  // Already past what a draft keeps: drop it without building one.
+  if (utf8Length(before) + utf8Length(after) > MAX_DRAFT) {
+    dropDraft("diff", DRAFT_VERSION);
+    return;
+  }
   writeSession({
-    before: editors.before.text,
-    after: editors.after.text,
+    before,
+    after,
     beforeName: names.before,
     afterName: names.after,
     mode,
