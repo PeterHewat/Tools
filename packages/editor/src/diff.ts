@@ -165,8 +165,8 @@ const focusableBars: Extension = [
 
 /**
  * The merge colours from the site's tokens, in both themes: removed in the danger colour, added
- * in the ok colour, the changed characters deeper, and removed lines in the unified view struck
- * through (the package draws none).
+ * in the ok colour, the changed characters deeper and in the text colour, and removed lines in
+ * the unified view in the text colour and struck through (the package draws none).
  */
 const diffTheme = EditorView.theme({
   "&.cm-merge-a .cm-changedLine, .cm-deletedChunk": {
@@ -186,6 +186,10 @@ const diffTheme = EditorView.theme({
   "&.cm-merge-b .cm-deletedText": {
     background: "color-mix(in srgb, var(--danger) 24%, transparent)",
   },
+  // The syntax colours fall below 4.5:1 on the tints (a number in the light theme, a string in
+  // the dark one), so changed characters, and the unified view's removed lines, take the text
+  // colour: the tint and the strike-through mark them.
+  ".cm-changedText span, .cm-deletedChunk span": { color: "var(--text)" },
   ".cm-deletedChunk": { paddingLeft: "0" },
   ".cm-deletedChunk .cm-deletedLine": { padding: "0 10px" },
   ".cm-deletedChunk .cm-deletedLine del": {
