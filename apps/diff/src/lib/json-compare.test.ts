@@ -97,6 +97,19 @@ describe("arrays", () => {
     ]);
   });
 
+  test("the cap is shared by every array of one comparison", () => {
+    const one = "[1, 2, 3, 4, 5, 6]";
+    const other = "[6, 5, 4, 3, 2, 1]";
+    const alone = compare(one, other, 200);
+    expect(alone.approximate).toBe(false);
+    const many = compare(
+      `[${one}, ${one}, ${one}, ${one}]`,
+      `[${other}, ${other}, ${other}, ${other}]`,
+      200
+    );
+    expect(many.approximate).toBe(true);
+  });
+
   test("past the cost cap, items are paired in order and marked approximate", () => {
     const r = compare("[1, 2, 3, 4]", "[5, 6, 7]", 2);
     expect(r.approximate).toBe(true);
@@ -113,10 +126,16 @@ describe("myersPairs", () => {
   test("the longest run of equal items", () => {
     const a = "abcabba";
     const b = "cbabac";
-    const pairs = myersPairs(a.length, b.length, (i, j) => a[i] === b[j])!;
+    const { pairs } = myersPairs(a.length, b.length, (i, j) => a[i] === b[j])!;
     expect(pairs).toHaveLength(4);
     for (const [i, j] of pairs) expect(a[i]).toBe(b[j]);
-    expect(myersPairs(0, 3, () => false)).toEqual([]);
+    expect(myersPairs(0, 3, () => false)?.pairs).toEqual([]);
+  });
+
+  test("its trace counts against the cap", () => {
+    // Nothing in common: d reaches 3, keeping 1 + 3 + 5 + 7 numbers.
+    expect(myersPairs(2, 2, () => false, 1_000)!.steps).toBeGreaterThan(16);
+    expect(myersPairs(2, 2, () => false, 16)).toBeNull();
   });
 });
 

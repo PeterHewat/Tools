@@ -7,8 +7,8 @@
  * decoded. A value added or removed is one change however much it holds.
  *
  * Arrays: the items equal at both ends are set aside, then the rest are paired by a Myers diff over
- * fingerprints. Past the cost cap the items are paired in order instead, and the result is marked
- * approximate. Between pairs, runs of the same length are paired by position (two objects or two
+ * fingerprints. Once the comparison's cost cap is spent, items are paired in order instead, and
+ * the result is marked approximate. Between pairs, runs of the same length are paired by position (two objects or two
  * arrays compared inside, anything else changed); runs of different lengths are added and removed.
  *
  * Every walk uses an explicit stack, as the parser does, so nesting as deep as `JSON.parse`
@@ -48,7 +48,10 @@ export interface Comparison {
   approximate: boolean;
 }
 
-/** About 10⁷ steps of the Myers diff over one array's items. */
+/**
+ * About 10⁷ steps of the Myers diff, shared by every array of one comparison. The diff's trace
+ * counts against it too (one step a number kept), so it also bounds memory: about 40 MB.
+ */
 export const COST_CAP = 10_000_000;
 
 // ---------- Values ----------
@@ -200,14 +203,15 @@ function equal(a: JsonNode, b: JsonNode, ta: Tree, tb: Tree): boolean {
 // ---------- Pairing array items ----------
 
 /**
- * The pairs of a Myers diff (O(ND)) of two sequences, ascending; null past `cap` steps.
+ * The pairs of a Myers diff (O(ND)) of two sequences, ascending, and the steps it took; null past
+ * `cap` steps, counting the numbers its trace keeps.
  */
 export function myersPairs(
   n: number,
   m: number,
   same: (i: number, j: number) => boolean,
   cap = COST_CAP
-): [number, number][] | null {
+): { pairs: [number, number][]; steps: number } | null {
   const max = n + m;
   const offset = max + 1;
   const v = new Int32Array(2 * max + 3);
@@ -234,6 +238,7 @@ export function myersPairs(
       }
     }
     trace.push(v.slice(offset - d, offset + d + 1));
+    steps += 2 * d + 1;
     if (steps > cap) return null;
   }
   const pairs: [number, number][] = [];
@@ -251,7 +256,7 @@ export function myersPairs(
     y = prevY;
   }
   while (x > 0 && y > 0) pairs.push([--x, --y]);
-  return pairs.reverse();
+  return { pairs: pairs.reverse(), steps };
 }
 
 // ---------- The comparison ----------
@@ -284,6 +289,7 @@ export function compareJson(rootA: JsonNode, rootB: JsonNode, cap = COST_CAP): C
   const tb = fingerprint(rootB);
   const changes: JsonChange[] = [];
   let approximate = false;
+  let budget = cap;
   const link = (up: PathLink | null, seg: PathSegment): PathLink => ({ up, seg });
 
   const removed = (node: JsonNode, at: PathLink, spanA: Span, anchor: number) =>
@@ -357,8 +363,9 @@ export function compareJson(rootA: JsonNode, rootB: JsonNode, cap = COST_CAP): C
         (i, j) =>
           ta.hash.get(x[start + i]) === tb.hash.get(y[start + j]) &&
           equal(x[start + i], y[start + j], ta, tb),
-        cap
+        budget
       );
+      budget = matches ? budget - matches.steps : 0;
       let i = start;
       let j = start;
       /** End of the last item After keeps, where a removal after it is placed. */
@@ -392,7 +399,7 @@ export function compareJson(rootA: JsonNode, rootB: JsonNode, cap = COST_CAP): C
         else whole(toI, toJ);
       };
       if (matches) {
-        for (const [mi, mj] of matches) {
+        for (const [mi, mj] of matches.pairs) {
           run(start + mi, start + mj);
           kept = y[start + mj].end;
           i = start + mi + 1;
