@@ -1,2 +1,424 @@
-/* Diff's own layout. Tokens and controls come from @tools/ui/base.css. */
+/* Diff's own layout. Tokens and controls come from @tools/ui/base.css; cards and notes from
+   tool.css. */
 @import "@tools/ui/base.css";
+@import "@tools/ui/tool.css";
+
+/* The page is the comparison: header on top, the texts filling what is left in Text mode. */
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Header ---------- */
+
+.diff-header {
+  flex-wrap: nowrap;
+}
+
+.diff-view-btn svg {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+}
+
+/* Previous | counter | Next, one control. The counter keeps one width and tabular figures, so
+   nothing beside it moves as it changes. */
+.diff-counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11ch;
+  min-height: var(--ui-control);
+  margin-left: -1px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: var(--ui-control-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diff-nav > .ui-btn:last-child {
+  margin-left: -1px;
+}
+
+.diff-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.diff-check {
+  display: inline-block;
+  width: 1em;
+  color: var(--accent);
+}
+
+.diff-example {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.diff-settings {
+  width: 250px;
+}
+
+.diff-more {
+  width: 250px;
+}
+
+/* "⋯" and its sections appear only as their controls leave the bar. */
+.diff-more-btn,
+.diff-more-view,
+.diff-more-phone {
+  display: none;
+}
+
+.diff-more > :is(.diff-more-view, .diff-more-phone) > .ui-menu-label {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Second level: View and Swap fold into "⋯" (FOLD_VIEW in lib/header.ts). */
+@media (width < 700px) {
+  .diff-view-btn,
+  .diff-swap {
+    display: none;
+  }
+
+  .diff-more-btn {
+    display: inline-flex;
+  }
+
+  .diff-more-view {
+    display: block;
+  }
+
+  .diff-more > .diff-more-view:first-of-type > .ui-menu-label:first-child {
+    margin-top: 2px;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* Third level, a phone (PHONE in lib/header.ts): Text / JSON and Settings fold in too. One row:
+   ‹, Previous, the counter, Next, then "⋯", the theme switch and Help. */
+@media (width < 460px) {
+  .diff-modes,
+  .diff-settings-btn {
+    display: none;
+  }
+
+  .diff-more-phone {
+    display: block;
+  }
+
+  .diff-more > .diff-more-phone:first-child > .ui-menu-label:first-child {
+    margin-top: 2px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .diff-more > .diff-more-view > .ui-menu-label {
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ---------- The sides ---------- */
+
+.diff-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 10px;
+}
+
+.diff-alert {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.diff-sides {
+  display: grid;
+  min-height: 0;
+}
+
+.diff-side .ui-row {
+  margin-bottom: 6px;
+}
+
+.diff-main h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.diff-head h2 {
+  flex: none;
+  margin-right: 0;
+}
+
+.diff-note {
+  flex: 1 1 0;
+}
+
+.diff-head .ui-pane-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.diff-fold {
+  display: none;
+}
+
+.diff-fold svg {
+  transition: transform 0.15s;
+}
+
+.before-folded .diff-fold svg {
+  transform: rotate(-90deg);
+}
+
+.diff-editor,
+.diff-merged {
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.diff-editor .cm-editor {
+  height: 100%;
+}
+
+/* Side by side: one card, the two headings over their halves, the aligned texts below them,
+   scrolling together. */
+.diff-main[data-layout="split"] .diff-sides {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.diff-main[data-layout="split"] .diff-side {
+  display: contents;
+}
+
+.diff-main[data-layout="split"] .diff-editor {
+  display: none;
+}
+
+.diff-main[data-layout="split"] .diff-merged {
+  grid-column: 1 / -1;
+}
+
+.diff-merged .cm-mergeView {
+  height: 100%;
+}
+
+.diff-main:not([data-layout="split"]) .diff-merged {
+  display: none;
+}
+
+/* Unified: Before's card above, folding to its heading; After fills the rest. */
+.diff-main[data-layout="unified"] .diff-sides {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.diff-main[data-layout="unified"] .diff-fold {
+  display: inline-flex;
+}
+
+.diff-main[data-layout="unified"] #before-editor {
+  height: min(30vh, 260px);
+}
+
+.diff-main[data-layout="unified"].before-folded #before-editor {
+  display: none;
+}
+
+.diff-main[data-layout="unified"].before-folded #before-card .ui-row {
+  margin-bottom: 0;
+}
+
+.diff-main[data-layout="unified"] #after-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.diff-main[data-layout="unified"] #after-editor {
+  flex: 1;
+}
+
+.diff-main[data-layout="unified"] .ui-card + .ui-card {
+  margin-top: 0;
+}
+
+/* JSON: the two texts as written, side by side when there is room, each about 40% of the
+   window stacked; the page scrolls to the Changes card after them. */
+.diff-main[data-mode="json"] {
+  overflow-y: auto;
+}
+
+.diff-main[data-layout="plain"] .diff-sides {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.diff-main[data-layout="plain"] .ui-card + .ui-card {
+  margin-top: 0;
+}
+
+.diff-main[data-layout="plain"] .diff-editor {
+  height: 40vh;
+}
+
+@media (width >= 720px) {
+  .diff-main[data-layout="plain"] .diff-sides {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .diff-main[data-layout="plain"] .diff-editor {
+    height: 55vh;
+  }
+}
+
+/* Invisible characters drawn as small labels, as Codec draws them; the line numbers stay, so
+   changes can be found by line. */
+.diff-sides .ui-data .cm-gutters {
+  display: flex;
+}
+
+/* ---------- JSON highlights ---------- */
+
+.diff-removed,
+.diff-changed-a {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.diff-added,
+.diff-changed-b {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+}
+
+/* ---------- Status line ---------- */
+
+.diff-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- Changes ---------- */
+
+.diff-changes {
+  flex: none;
+}
+
+.diff-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.diff-row {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: 0 10px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  font: 13px/1.45 var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.diff-row:hover,
+.diff-row:focus-visible {
+  outline: none;
+  background: var(--panel-2);
+}
+
+.diff-row[aria-current="true"] {
+  background: var(--accent-dim);
+}
+
+.diff-row-kind {
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+}
+
+.diff-row--added .diff-row-kind {
+  color: var(--ok);
+}
+
+.diff-row--removed .diff-row-kind {
+  color: var(--danger);
+}
+
+.diff-row--changed .diff-row-kind {
+  color: var(--warn);
+}
+
+.diff-row-path {
+  overflow-wrap: anywhere;
+}
+
+.diff-row-value {
+  grid-column: 2;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keys only where there is a keyboard. */
+@media (any-hover: none) {
+  .diff-keys-only {
+    display: none;
+  }
+}
+
+@media (width < 720px) {
+  .diff-main {
+    padding: 8px;
+  }
+}
