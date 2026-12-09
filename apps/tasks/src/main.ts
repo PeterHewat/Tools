@@ -1,9 +1,8 @@
-import { bindToolHelp, byId, confirmAction, downloadText, registerServiceWorker } from "@tools/ui";
+import { bindToolHelp, byId, registerServiceWorker, showStoreFailure } from "@tools/ui";
 import { startApp } from "./app.js";
 import { newId } from "./model.js";
 import { readPrefs, readView } from "./prefs.js";
 import { clearProjects, loadProjects, onStoreChange, type StoreFailure } from "./store.js";
-import { storedDump } from "./transfer.js";
 
 bindToolHelp("tasks");
 registerServiceWorker();
@@ -28,45 +27,21 @@ const p = (text: string, tag: "p" | "h2" = "p") => {
 
 /** What is stored cannot be read by this version: offer it as it is, then a way to start again. */
 function showFailure(failure: StoreFailure) {
-  const list = document.createElement("ul");
-  for (const problem of failure.problems) {
-    const li = document.createElement("li");
-    li.textContent = problem;
-    list.append(li);
-  }
-  const download = document.createElement("button");
-  download.type = "button";
-  download.className = "ui-btn ui-btn--primary";
-  download.textContent = "Download what is stored";
-  download.addEventListener("click", () => {
-    const file = storedDump(failure.records, new Date());
-    downloadText(file.filename, file.text, "application/json");
-  });
-  const clear = document.createElement("button");
-  clear.type = "button";
-  clear.className = "ui-btn ui-btn--danger";
-  clear.textContent = "Clear storage";
-  clear.addEventListener("click", async () => {
-    const ok = await confirmAction(
-      "Clear storage",
+  showStoreFailure(main, {
+    title: "Your tasks cannot be read",
+    intro:
+      "What is stored in this browser was saved in a format this version of Tasks does not read. Download it as it is, then clear storage to start again.",
+    problems: failure.problems,
+    records: failure.records,
+    dumpName: "tasks",
+    clearMessage:
       "Delete every project and task stored in this browser? Download them first if you may want them.",
-      "Clear"
-    );
-    if (!ok) return;
-    await clearProjects();
-    location.reload();
+    clear: clearProjects,
+    onStop: () => {
+      byId<HTMLButtonElement>("project-button").disabled = true;
+      byId("add-form").hidden = true;
+    },
   });
-  const actions = document.createElement("div");
-  actions.className = "ui-failure-actions";
-  actions.append(download, clear);
-  stop(
-    p("Your tasks cannot be read", "h2"),
-    p(
-      "What is stored in this browser was saved in a format this version of Tasks does not read. Download it as it is, then clear storage to start again."
-    ),
-    list,
-    actions
-  );
 }
 
 async function boot() {

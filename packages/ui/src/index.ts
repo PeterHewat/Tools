@@ -15,6 +15,8 @@ export * from "./debounce.js";
 export * from "./time-fields.js";
 export * from "./one-line.js";
 export * from "./dialogs.js";
+export * from "./idb.js";
+export * from "./store-failure.js";
 
 declare global {
   interface ImportMetaEnv {

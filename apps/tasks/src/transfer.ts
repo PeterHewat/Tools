@@ -38,17 +38,6 @@ export function exportFile(projects: readonly Project[], now: Date): ExportFile 
   return { text: `${JSON.stringify(file, null, 2)}\n`, filename: `tasks-${isoDate(now)}.json` };
 }
 
-/**
- * What the store holds, exactly as it was read, for the screen that says it cannot be read. This
- * is not an Export file and Import does not take it.
- */
-export function storedDump(records: readonly unknown[], now: Date): ExportFile {
-  return {
-    text: `${JSON.stringify(records, null, 2)}\n`,
-    filename: `tasks-stored-${isoDate(now)}.json`,
-  };
-}
-
 export type ImportResult =
   | {
       ok: true;
