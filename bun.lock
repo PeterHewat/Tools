@@ -34,6 +34,17 @@
         "@tools/ui": "workspace:*",
       },
     },
+    "apps/diff": {
+      "name": "@tools/diff",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tools/bytes": "workspace:*",
+        "@tools/catalog": "workspace:*",
+        "@tools/editor": "workspace:*",
+        "@tools/json-core": "workspace:*",
+        "@tools/ui": "workspace:*",
+      },
+    },
     "apps/digests": {
       "name": "@tools/digests",
       "version": "0.0.0",
@@ -259,6 +270,8 @@
     "@tools/codec": ["@tools/codec@workspace:apps/codec"],
 
     "@tools/codes": ["@tools/codes@workspace:apps/codes"],
+
+    "@tools/diff": ["@tools/diff@workspace:apps/diff"],
 
     "@tools/digests": ["@tools/digests@workspace:apps/digests"],
 
