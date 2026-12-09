@@ -175,6 +175,19 @@ export const APPS: readonly ToolsApp[] = [
     status: "stable",
     listed: true,
   },
+  {
+    slug: "notes",
+    name: "Notes",
+    blurb:
+      "Write Markdown and keep a small collection of notes in this browser, with a live preview, search and .md export.",
+    icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 15.5h7M9 19h4",
+    tags: ["notes", "markdown", "writing", "preview", "offline"],
+    art: true,
+    compactHeader: 720,
+    jsBudget: { entryGzip: 200, totalGzip: 200 },
+    status: "beta",
+    listed: true,
+  },
 ];
 
 export function findApp(slug: string): ToolsApp | undefined {

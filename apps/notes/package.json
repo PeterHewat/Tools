@@ -1,0 +1,17 @@
+{
+  "name": "@tools/notes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@tools/catalog": "workspace:*",
+    "@tools/editor": "workspace:*",
+    "@tools/ui": "workspace:*"
+  },
+  "description": "Write Markdown and keep notes in this browser"
+}

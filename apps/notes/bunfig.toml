@@ -1,0 +1,3 @@
+[test]
+# The preview and editor need a DOM; the Markdown logic is pure.
+preload = ["./src/test-setup.ts"]

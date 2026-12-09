@@ -83,6 +83,15 @@
         "@tools/ui": "workspace:*",
       },
     },
+    "apps/notes": {
+      "name": "@tools/notes",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tools/catalog": "workspace:*",
+        "@tools/editor": "workspace:*",
+        "@tools/ui": "workspace:*",
+      },
+    },
     "apps/svg": {
       "name": "@tools/svg",
       "version": "0.0.0",
@@ -304,6 +313,8 @@
     "@tools/json-core": ["@tools/json-core@workspace:packages/json-core"],
 
     "@tools/jwt": ["@tools/jwt@workspace:apps/jwt"],
+
+    "@tools/notes": ["@tools/notes@workspace:apps/notes"],
 
     "@tools/svg": ["@tools/svg@workspace:apps/svg"],
 
