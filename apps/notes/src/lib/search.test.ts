@@ -43,6 +43,17 @@ describe("findAll", () => {
   });
 });
 
+describe("findAll with expanding characters", () => {
+  test("a match inside a Hangul syllable covers it whole", () => {
+    expect(findAll(fold("한글"), queryWords("하"))).toEqual([{ from: 0, to: 1 }]);
+    expect(findAll(fold("한글"), queryWords("\u1112"))).toEqual([{ from: 0, to: 1 }]);
+  });
+  test("snippet marks are non-empty", () => {
+    const s = snippet("한글", queryWords("하"))!;
+    expect(s.marks).toEqual([{ from: 0, to: 1 }]);
+  });
+});
+
 describe("queryWords / matches", () => {
   test("folds, splits and drops empties", () => {
     expect(queryWords("  Été   Ça ")).toEqual(["ete", "ca"]);
@@ -120,11 +131,16 @@ describe("displayTitle", () => {
       text: "Hello x",
       fallback: true,
     });
-    expect(displayTitle({ title: "", text: "\n\n- [x] **Do** `it` ~~now~~_" }).text).toBe(
+    expect(displayTitle({ title: "", text: "\n\n- [x] **Do** `it` ~~now~~" }).text).toBe(
       "Do it now"
     );
     expect(displayTitle({ title: "", text: "> 1. quoted" }).text).toBe("quoted");
     expect(displayTitle({ title: "", text: "2) item" }).text).toBe("item");
+  });
+  test("leaves ordinary text alone", () => {
+    expect(displayTitle({ title: "", text: "#tag here" }).text).toBe("#tag here");
+    expect(displayTitle({ title: "", text: "snake_case and 2*3" }).text).toBe("snake_case and 2*3");
+    expect(displayTitle({ title: "", text: ">quote" }).text).toBe(">quote");
   });
   test("falls back to Untitled", () => {
     expect(displayTitle({ title: "", text: "" })).toEqual({ text: "Untitled", fallback: true });

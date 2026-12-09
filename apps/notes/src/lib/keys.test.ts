@@ -29,3 +29,15 @@ test("Mac uses meta", () => {
   expect(isNewNoteKey(k("n", { ctrlKey: true, altKey: true }), true)).toBe(false);
   expect(isNewNoteKey(k("n", { metaKey: true, altKey: true }), false)).toBe(false);
 });
+
+test("Mac accepts the physical N key when Option composes another character", () => {
+  expect(isNewNoteKey(k("˜", { metaKey: true, altKey: true, code: "KeyN" } as never), true)).toBe(
+    true
+  );
+  expect(isNewNoteKey(k("˜", { metaKey: true, altKey: true }), true)).toBe(false);
+});
+test("off Mac the code is ignored", () => {
+  expect(isNewNoteKey(k("ń", { ctrlKey: true, altKey: true, code: "KeyN" } as never), false)).toBe(
+    false
+  );
+});

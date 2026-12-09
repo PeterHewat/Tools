@@ -3,6 +3,8 @@ export interface Folded {
   text: string;
   /** `map[i]` is the original offset of folded unit `i`; `map[text.length]` is the original length. */
   map: number[];
+  /** `ends[i]` is the original end offset of the character folded unit `i` came from. */
+  ends: number[];
 }
 
 export interface Range {
@@ -16,18 +18,22 @@ const MARK = /\p{M}/u;
 export function fold(text: string): Folded {
   let out = "";
   const map: number[] = [];
+  const ends: number[] = [];
   let offset = 0;
   for (const ch of text) {
     for (const part of ch.normalize("NFD")) {
       if (MARK.test(part)) continue;
       const lower = part.toLowerCase();
-      for (let i = 0; i < lower.length; i++) map.push(offset);
+      for (let i = 0; i < lower.length; i++) {
+        map.push(offset);
+        ends.push(offset + ch.length);
+      }
       out += lower;
     }
     offset += ch.length;
   }
   map.push(text.length);
-  return { text: out, map };
+  return { text: out, map, ends };
 }
 
 export function queryWords(query: string): string[] {
@@ -43,7 +49,7 @@ export function findAll(folded: Folded, words: readonly string[]): Range[] {
     if (word === "") continue;
     let at = folded.text.indexOf(word);
     while (at !== -1) {
-      found.push({ from: folded.map[at]!, to: folded.map[at + word.length]! });
+      found.push({ from: folded.map[at]!, to: folded.ends[at + word.length - 1]! });
       at = folded.text.indexOf(word, at + 1);
     }
   }
@@ -102,10 +108,12 @@ export function displayTitle(note: { title: string; text: string }): {
   for (const line of note.text.split(/\r?\n/)) {
     if (line.trim() === "") continue;
     const stripped = line
-      .replace(/^\s*(?:(?:#{1,6}|>)\s*)*/, "")
+      .replace(/^\s*(?:(?:#{1,6}|>)(?:\s+|$))*/, "")
       .replace(/^(?:[-*+]|\d+[.)])\s+/, "")
       .replace(/^\[[ xX]\]\s+/, "")
-      .replace(/\*\*|~~|[*_`]/g, "")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+      .replace(/(?<![\p{L}\p{N}])([*_])(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}])/gu, "$2")
       .trim();
     return { text: stripped === "" ? "Untitled" : stripped, fallback: true };
   }
