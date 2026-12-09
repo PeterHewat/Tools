@@ -137,12 +137,17 @@ describe("Markdown keys", () => {
     press(only, "Enter");
     expect(only.text).toBe("");
 
-    // An empty second item first makes the list loose, as lang-markdown does; again ends it.
-    const second = make("- a\n- ");
-    press(second, "Enter");
-    expect(second.text).toBe("- a\n\n- ");
-    press(second, "Enter");
-    expect(second.text).toBe("- a\n\n");
+    // An empty second item ends a tight list too, rather than making it loose.
+    for (const [text, ended] of [
+      ["- a\n- ", "- a\n"],
+      ["1. a\n2. ", "1. a\n"],
+      ["- [ ] a\n- [ ] ", "- [ ] a\n"],
+    ]) {
+      const second = make(text);
+      press(second, "Enter");
+      expect(second.text).toBe(ended);
+      expect(second.selection.head).toBe(ended.length);
+    }
   });
 
   test("Enter outside markup is a plain new line", () => {

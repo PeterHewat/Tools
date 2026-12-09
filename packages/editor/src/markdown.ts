@@ -14,14 +14,15 @@
  * `FrontMatterContent` between them, which may be empty. Without its closing line the text is
  * ordinary Markdown.
  *
- * Enter and Backspace are `@codemirror/lang-markdown`'s `insertNewlineContinueMarkup` and
+ * Enter and Backspace are `@codemirror/lang-markdown`'s `insertNewlineContinueMarkupCommand`
+ * (with `nonTightLists: false`, so Enter on any empty item ends the list) and
  * `deleteMarkupBackward`, the only parts of that package used: tree-shaking leaves out its HTML,
  * CSS and JavaScript languages (measured in `docs/editor.md`).
  */
 import {
   commonmarkLanguage,
   deleteMarkupBackward,
-  insertNewlineContinueMarkup,
+  insertNewlineContinueMarkupCommand,
 } from "@codemirror/lang-markdown";
 import { HighlightStyle, Language, syntaxHighlighting } from "@codemirror/language";
 import { EditorSelection, Prec, type Extension, type StateCommand } from "@codemirror/state";
@@ -244,7 +245,9 @@ const writable =
 const markdownKeys = keymap.of([
   { key: "Mod-b", run: toggleStars(2) },
   { key: "Mod-i", run: toggleStars(1) },
-  { key: "Enter", run: writable(insertNewlineContinueMarkup) },
+  // Enter on an empty item ends the list, even on a tight list's second item (which
+  // lang-markdown would otherwise make loose).
+  { key: "Enter", run: writable(insertNewlineContinueMarkupCommand({ nonTightLists: false })) },
   { key: "Backspace", run: writable(deleteMarkupBackward) },
 ]);
 

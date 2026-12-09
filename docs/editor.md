@@ -79,8 +79,9 @@ and `@codemirror/lang-markdown` pinned exactly. It exports:
   `[ ]` marks, and front matter), drawn with the site's tokens, so they need no `colours` option.
   The keys sit below an app's own `keys`: Mod-B and Mod-I add or remove `**` or `*` around each
   selection (with the stars inside it or just outside it; an empty selection gets the pair with
-  the caret between), Enter continues a list or quote (`insertNewlineContinueMarkup`) and
-  Backspace removes a level of its markup (`deleteMarkupBackward`). Like any language, it is
+  the caret between), Enter continues a list or quote and on an empty item ends the list
+  (`insertNewlineContinueMarkupCommand({ nonTightLists: false })`, so a tight list is never made
+  loose), and Backspace removes a level of its markup (`deleteMarkupBackward`). Like any language, it is
   left off above 30,000,000 characters, keys and colours with it.
 - `parseMarkdown(text)`: the same parser's tree as plain `{ type, from, to, children }` objects
   with Lezer's node names, the root a `Document`, so an app never imports `@lezer/*`.
