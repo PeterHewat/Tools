@@ -7,7 +7,7 @@
  */
 import type { JsonNode } from "./ast.js";
 import { csvRows } from "./convert.js";
-import type { PathSegment } from "./path.js";
+import type { PathSegment } from "@tools/json-core/path";
 
 export interface Table {
   node: JsonNode & { kind: "array" };
