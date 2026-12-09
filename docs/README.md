@@ -20,7 +20,7 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Digests](apps/digests.md)   | Stable  | Hash text and files with every SHA at once, check an expected digest, and compute HMAC.                                                                   |
 | [Time](apps/time.md)         | Stable  | Convert Unix timestamps and ISO dates across time zones, find a call time for people in several zones, and measure durations and ages.                    |
 | [Tasks](apps/tasks.md)       | Stable  | A to-do list where tasks can wait on others, showing only what can be done now. Ticking one off brings forward what waited on it.                         |
-| [Diff](apps/diff.md)         | Next    | Compare two texts or JSON documents, with clear changes and navigation.                                                                                   |
+| [Diff](apps/diff.md)         | Beta    | Compare two texts or JSON documents, with clear changes and navigation.                                                                                   |
 | [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
 | [Notes](apps/notes.md)       | Planned | Write Markdown and organise a small local collection of notes.                                                                                            |
 | [Magnet](apps/magnet.md)     | Planned | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
@@ -33,7 +33,7 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 - `@tools/editor` supplies CodeMirror behind one API; see the
   [editor description](editor.md) and [ADR 003](adr/003-codemirror-for-code-editing.md).
 - `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url and Web Crypto helpers.
-- `@tools/json-core` supplies source-preserving JSON parsing and formatting.
+- `@tools/json-core` supplies source-preserving JSON parsing, formatting and paths.
 
 Core features run locally, offline and from static hosting, under
 [ADR 001](adr/001-static-apps-no-framework.md). Certs' optional revocation relay requires
