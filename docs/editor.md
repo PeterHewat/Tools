@@ -20,10 +20,10 @@ in the editor's `slots`. `wrapView(view, slots)` gives the `Editor` API over any
 that list, so the API does not care who made the view. `createEditor` is the two together; the
 diff view below makes its views its own way and wraps them the same.
 
-A feature that only some apps need goes behind a subpath of the package (`@tools/editor/diff`),
-in its own module that builds on `editorExtensions` and `wrapView`, so apps that do not import it
-never bundle its CodeMirror package. `src/index.ts` is what every app gets; `src/editor.ts` is
-internal.
+A feature that only some apps need goes behind a subpath of the package, in its own module, so
+apps that do not import it never bundle its CodeMirror package: `@tools/editor/diff` builds on
+`editorExtensions` and `wrapView`, and `@tools/editor/markdown` supplies a `CustomLanguage`.
+`src/index.ts` is what every app gets; `src/editor.ts` is internal.
 
 Options an app may turn on:
 
@@ -66,6 +66,44 @@ its text), `approximate` says the package fell back to its faster, less exact co
 before the caret of the side last focused, in both sides, wrapping round. `textChunks(before,
 after)` gives the chunks for two texts without a view. The comparison always uses
 `diffConfig: { scanLimit: 500, timeout: 1000 }`, and the merge colours come from the site's tokens.
+
+## Markdown
+
+`@tools/editor/markdown` is Markdown for the [Notes app](apps/notes.md), with `@lezer/markdown`
+and `@codemirror/lang-markdown` pinned exactly. It exports:
+
+- `markdownLanguage`, a `CustomLanguage` for `createEditor`'s `language`: CommonMark with `GFM`
+  (`Table`, `TaskList`, `Strikethrough`, `Autolink`) and front matter, its colours and its keys,
+  as one extension. Colours are the classes `t-heading`, `t-emphasis`, `t-strong`, `t-strike`,
+  `t-link`, `t-url`, `t-code`, `t-quote` and `t-mark` (the `#`, `*`, `` ` ``, `>`, list and
+  `[ ]` marks, and front matter), drawn with the site's tokens, so they need no `colours` option.
+  The keys sit below an app's own `keys`: Mod-B and Mod-I add or remove `**` or `*` around each
+  selection (with the stars inside it or just outside it; an empty selection gets the pair with
+  the caret between), Enter continues a list or quote (`insertNewlineContinueMarkup`) and
+  Backspace removes a level of its markup (`deleteMarkupBackward`). Like any language, it is
+  left off above 30,000,000 characters, keys and colours with it.
+- `parseMarkdown(text)`: the same parser's tree as plain `{ type, from, to, children }` objects
+  with Lezer's node names, the root a `Document`, so an app never imports `@lezer/*`.
+
+A note is prose, so its editor also takes the prose options above: `gutter: false`,
+`lineWrapping`, ``closeBrackets: "`(["``, `onScroll` and `topOffset`.
+
+**Front matter** is a block extension in `src/markdown.ts`: only when the first line is `---` and
+a later line is `---` (each may end in spaces or tabs), a `FrontMatter` node spans both lines,
+with a `FrontMatterMark` for each and the `FrontMatterContent` between (possibly empty). Only
+`---` closes it; without a closing line the text is ordinary Markdown. Whether the first line
+opens front matter depends on a line that may be far below, so the parser never reuses the old
+tree's first block, or anything inside old front matter, when the editor parses again after an
+edit.
+
+**`@codemirror/lang-markdown`, measured** (Vite library build, minified, `gzip -9`, December
+2026): `@lezer/markdown` with `GFM` and the CodeMirror pieces it needs came to 96,584 bytes;
+adding the package's two commands and its CommonMark language data came to 99,250 bytes
+(+2.6 KiB). Neither build held any of its HTML, CSS or JavaScript languages (no lang-html
+attribute names, lang-css colour names or JavaScript node names), so it is used rather than
+ported. The whole subpath adds 16.0 KiB to an app using `createEditor` (139,657 → 156,078 bytes);
+`@lezer/markdown` with `GFM` alone is about 20 KiB. `markdown()` itself is not used: it would
+bring the HTML language in.
 
 ## Later
 

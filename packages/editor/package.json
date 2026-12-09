@@ -6,7 +6,8 @@
   "description": "The code editor the apps share: CodeMirror 6 behind a small API (ADR 003)",
   "exports": {
     ".": "./src/index.ts",
-    "./diff": "./src/diff.ts"
+    "./diff": "./src/diff.ts",
+    "./markdown": "./src/markdown.ts"
   },
   "scripts": {
     "typecheck": "bun check",
@@ -16,6 +17,7 @@
     "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lang-markdown": "6.5.3",
     "@codemirror/lang-xml": "6.1.0",
     "@codemirror/language": "6.13.1",
     "@codemirror/merge": "6.13.0",
@@ -24,6 +26,7 @@
     "@codemirror/view": "6.44.2",
     "@lezer/common": "1.5.7",
     "@lezer/highlight": "1.2.5",
+    "@lezer/markdown": "1.8.3",
     "@tools/ui": "workspace:*"
   }
 }
