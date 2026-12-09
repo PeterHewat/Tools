@@ -150,3 +150,36 @@ describe("createEditor", () => {
     expect(ed.dom.querySelector(".t-number")?.textContent).toBe("1");
   });
 });
+
+describe("settings changed later", () => {
+  test("invisibles draws the no-break and zero-width characters, and leaves U+200D alone", () => {
+    const text = "a b c​d‌e⁠f‍g";
+    const drawn = (ed: ReturnType<typeof make>) =>
+      [...ed.dom.querySelectorAll(".cm-specialChar")].map((s) => s.textContent);
+    const ed = make(text, { language: null, exact: true, invisibles: true });
+    expect(drawn(ed)).toEqual(["U+00A0", "U+202F", "U+200B", "U+200C", "U+2060"]);
+    expect(ed.text).toBe(text);
+    // Without it, only what CodeMirror draws anyway.
+    expect(drawn(make(text, { language: null, exact: true }))).toEqual(["U+200B"]);
+  });
+
+  test("setLineWrapping wraps long lines and stops again", () => {
+    const ed = make("x", { language: null });
+    const wraps = () => ed.dom.querySelector(".cm-content")!.classList.contains("cm-lineWrapping");
+    expect(wraps()).toBe(false);
+    ed.setLineWrapping(true);
+    expect(wraps()).toBe(true);
+    ed.setLineWrapping(false);
+    expect(wraps()).toBe(false);
+  });
+
+  test("setLanguage gives the text the language's structure, and takes it away", () => {
+    const ed = make(DOC, { language: null });
+    expect(ed.canFold).toBe(false);
+    ed.setLanguage("json");
+    expect(ed.canFold).toBe(true);
+    ed.setLanguage(null);
+    expect(ed.canFold).toBe(false);
+    expect(ed.text).toBe(DOC);
+  });
+});
