@@ -14,9 +14,9 @@ import type { Mode } from "./session.js";
 import type { PathStyle, ViewChoice } from "./prefs.js";
 
 /** Below this width View and Swap fold into "⋯". */
-export const FOLD_VIEW = 700;
+export const FOLD_VIEW = 586;
 /** Below this width the phone layout: Text / JSON and Settings fold into "⋯" too. */
-export const PHONE = 460;
+export const PHONE = 482;
 
 export interface HeaderState {
   mode: Mode;
@@ -55,7 +55,7 @@ export function bindHeader(actions: HeaderActions): Header {
     more.close();
   };
 
-  for (const b of all("[data-mode]")) {
+  for (const b of all("button[data-mode]")) {
     b.addEventListener("click", () => actions.mode(b.dataset.mode as Mode));
   }
   for (const b of all("[data-mode-choice]")) {
@@ -91,7 +91,7 @@ export function bindHeader(actions: HeaderActions): Header {
 
   return {
     show(state) {
-      for (const b of all("[data-mode]")) setPressed(b, b.dataset.mode === state.mode);
+      for (const b of all("button[data-mode]")) setPressed(b, b.dataset.mode === state.mode);
       const radio = (b: HTMLElement, on: boolean) => {
         b.setAttribute("aria-checked", String(on));
         b.querySelector(".diff-check")!.textContent = on ? "✓" : "";

@@ -27,12 +27,12 @@ body {
 }
 
 /* Previous | counter | Next, one control. The counter keeps one width and tabular figures, so
-   nothing beside it moves as it changes. */
+   nothing beside it moves as it changes; what is wider ("1,000 of 4,210") takes two lines. */
 .diff-counter {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 11ch;
+  width: 11.5ch;
   min-height: var(--ui-control);
   margin-left: -1px;
   border: 1px solid var(--border);
@@ -40,7 +40,8 @@ body {
   color: var(--text);
   font-size: var(--ui-control-font);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  line-height: 1.1;
+  text-align: center;
 }
 
 .diff-nav > .ui-btn:last-child {
@@ -92,7 +93,7 @@ body {
 }
 
 /* Second level: View and Swap fold into "⋯" (FOLD_VIEW in lib/header.ts). */
-@media (width < 700px) {
+@media (width < 586px) {
   .diff-view-btn,
   .diff-swap {
     display: none;
@@ -115,10 +116,15 @@ body {
 
 /* Third level, a phone (PHONE in lib/header.ts): Text / JSON and Settings fold in too. One row:
    ‹, Previous, the counter, Next, then "⋯", the theme switch and Help. */
-@media (width < 460px) {
+@media (width < 482px) {
   .diff-modes,
   .diff-settings-btn {
     display: none;
+  }
+
+  /* Narrower, so the row fits 320px: "No changes" takes two lines. */
+  .diff-counter {
+    width: 9ch;
   }
 
   .diff-more-phone {
@@ -329,6 +335,12 @@ body {
   background: color-mix(in srgb, var(--ok) 18%, transparent);
 }
 
+/* The syntax colours fall below 4.5:1 on these tints, so what is highlighted takes the text
+   colour, as the merge view's changed characters do. */
+.diff-editor :is(.diff-removed, .diff-added, .diff-changed-a, .diff-changed-b) span {
+  color: var(--text);
+}
+
 /* ---------- Status line ---------- */
 
 .diff-status {
@@ -390,12 +402,19 @@ body {
   color: var(--ok);
 }
 
+/* The danger colour alone is 4.4:1 on the dark panel; a fifth of the text colour lifts it past
+   4.5:1 on the panel and on a hovered row, in both themes. */
 .diff-row--removed .diff-row-kind {
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 80%, var(--text));
 }
 
 .diff-row--changed .diff-row-kind {
   color: var(--warn);
+}
+
+/* On the selected row's accent the kind colours and muted values lose their contrast. */
+.diff-row[aria-current="true"] :is(.diff-row-kind, .diff-row-value) {
+  color: var(--text);
 }
 
 .diff-row-path {
