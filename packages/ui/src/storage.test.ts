@@ -1,7 +1,22 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readStored, writeStored } from "./storage.js";
 
-const g = globalThis as unknown as { localStorage?: Storage; sessionStorage?: Storage };
+const original = {
+  localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
+  sessionStorage: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
+};
+/** Replaces a storage area for one test; the DOM test setup defines them read-only. */
+const g = {
+  set localStorage(value: Storage) {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value });
+  },
+  get localStorage(): Storage {
+    return globalThis.localStorage;
+  },
+  set sessionStorage(value: Storage) {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value });
+  },
+};
 
 function memory(): Storage {
   const items = new Map<string, string>();
@@ -18,8 +33,10 @@ function memory(): Storage {
 }
 
 afterEach(() => {
-  delete g.localStorage;
-  delete g.sessionStorage;
+  for (const [name, descriptor] of Object.entries(original)) {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else Reflect.deleteProperty(globalThis, name);
+  }
 });
 
 describe("stored values", () => {

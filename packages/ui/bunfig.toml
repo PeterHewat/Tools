@@ -1,0 +1,3 @@
+[test]
+# Dialogs, one-line fields and icons build DOM elements, so tests need a DOM.
+preload = ["./src/test-setup.ts"]

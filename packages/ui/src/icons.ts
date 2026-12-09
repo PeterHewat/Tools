@@ -53,6 +53,11 @@ export const ICONS = {
     '<path d="M10 13.5a4.5 4.5 0 0 0 6.8.5l2.9-2.9a4.6 4.6 0 0 0-6.5-6.5l-1.4 1.4"/><path d="M14 10.5a4.5 4.5 0 0 0-6.8-.5l-2.9 2.9a4.6 4.6 0 0 0 6.5 6.5l1.4-1.4"/>'
   ),
   text: line('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+  sidebar: line('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>'),
+  columns: line('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'),
+  eye: line(
+    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+  ),
   mail: line('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>'),
   phone: line(
     '<path d="M21 16.5v3a2 2 0 0 1-2.2 2A18 18 0 0 1 2.5 5.2 2 2 0 0 1 4.5 3h3a2 2 0 0 1 2 1.6l.6 2.9a2 2 0 0 1-.6 1.8l-1.3 1.3a14 14 0 0 0 5.2 5.2l1.3-1.3a2 2 0 0 1 1.8-.6l2.9.6a2 2 0 0 1 1.6 2z"/>'
