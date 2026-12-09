@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test";
+// The platform streams: happy-dom, registered for the DOM tests, puts its own on the globals.
+import { TransformStream as PlatformTransform } from "node:stream/web";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import {
   crc32,
   dosTime,
   fromDosTime,
   readZip,
+  runTransform,
   streamDeflate,
   streamInflate,
   writeZip,
@@ -228,6 +231,46 @@ test("stops at maxTotal when the declared sizes lie", async () => {
   expect(p).toContain("bomb.md");
 });
 
+test("entries it does not want are listed by name, never inflated or checked", async () => {
+  const zip = await writeZip(
+    [
+      { name: "photo.png", data: new Uint8Array(3000), modified: when },
+      { name: "a/Note.md", data: utf8("note"), modified: when },
+    ],
+    deflate
+  );
+  const want = (name: string) => name.endsWith(".md");
+  for (const [offset, value] of [
+    [10, 14], // LZMA
+    [8, 0x0801], // encrypted
+    [24, 500 * 1024 * 1024], // declared far past maxTotal
+    [16, 1234], // checksum
+  ] as const) {
+    const read = await readZip(
+      patchCentral(zip, offset, value, offset === 8 || offset === 10 ? 2 : 4),
+      {
+        inflate,
+        maxTotal: 1000,
+        want,
+      }
+    );
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.entries.map((e) => e.name)).toEqual(["a/Note.md"]);
+    expect(read.skipped).toEqual(["photo.png"]);
+  }
+  const all = await readZip(zip, options);
+  expect(all.ok && all.skipped).toEqual([]);
+});
+
+test("zip64 in the central directory refuses the zip even for unwanted entries", async () => {
+  const zip = await writeZip(files, null);
+  const read = await readZip(patchCentral(zip, 24, 0xffffffff, 4), {
+    ...options,
+    want: () => false,
+  });
+  expect(read.ok ? null : read.problem).toContain("zip64");
+});
+
 test("refuses a checksum mismatch, naming the file", async () => {
   const zip = await writeZip(files, null);
   const p = await problem(patchCentral(zip, 16, 1234, 4));
@@ -299,6 +342,36 @@ test.if(streamInflate !== null)("the stream inflater stops past its limit", asyn
   const out = await streamInflate!(packed, 1000);
   expect(out.length).toBeGreaterThan(1000);
   expect(out.length).toBeLessThan(1_000_000);
+});
+
+/** Inflates as browsers do: all of one written chunk at once, 1000 bytes out per byte in. */
+function greedyInflater(written: number[]) {
+  return platformTransform({
+    transform(chunk, controller) {
+      const n = (chunk as Uint8Array).byteLength;
+      written.push(n);
+      for (let i = 0; i < n; i++) controller.enqueue(new Uint8Array(1000));
+    },
+  });
+}
+
+const platformTransform = (transformer?: Transformer<BufferSource, Uint8Array>) =>
+  new PlatformTransform(transformer) as unknown as TransformStream<BufferSource, Uint8Array>;
+
+test("runTransform feeds slices and stops writing past its limit", async () => {
+  const written: number[] = [];
+  const out = await runTransform(new Uint8Array(1024 * 1024), greedyInflater(written), 100_000);
+  // One slice in, at most one slice's output past the limit, and nothing more written.
+  expect(out.length).toBeGreaterThan(100_000);
+  expect(out.length).toBeLessThanOrEqual(100_000 + 64 * 1024 * 1000);
+  expect(Math.max(...written)).toBeLessThanOrEqual(64 * 1024);
+  expect(written.reduce((a, b) => a + b, 0)).toBeLessThan(1024 * 1024);
+});
+
+test("runTransform passes everything through without a limit", async () => {
+  const data = new Uint8Array(200_000).map((_, i) => i % 251);
+  const out = await runTransform(data, platformTransform(), Infinity);
+  expect(out).toEqual(data);
 });
 
 test.if(streamInflate !== null)("the stream inflater rejects damaged data", async () => {

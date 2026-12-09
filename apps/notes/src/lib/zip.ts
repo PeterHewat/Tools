@@ -39,31 +39,47 @@ const concat = (chunks: readonly Uint8Array[], total: number) => {
   return out;
 };
 
-/** Runs `data` through a compression transform, reading at most just past `limit` bytes. */
-async function transform(
+/** How much is written to a compression stream at a time. */
+const SLICE = 16 * 1024;
+
+/**
+ * Runs `data` through a compression transform, reading at most just past `limit` bytes. Browsers
+ * inflate all of one written chunk before anything can be read, so the input goes in slices: once
+ * the output passes `limit`, nothing more is written, and at most one slice's output is held.
+ */
+export async function runTransform(
   data: Uint8Array,
   stream: TransformStream<BufferSource, Uint8Array>,
-  limit = Infinity
+  limit: number
 ): Promise<Uint8Array> {
   const writer = stream.writable.getWriter();
-  // Errors surface on the reading side; the write's own rejection is expected then.
-  writer
-    .write(data as Uint8Array<ArrayBuffer>)
-    .then(() => writer.close())
-    .catch(() => {});
   const reader = stream.readable.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    total += value.length;
-    if (total > limit) {
-      await reader.cancel().catch(() => {});
-      break;
+  let stop = false;
+  const reading = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      chunks.push(value);
+      total += value.length;
+      if (total > limit) {
+        stop = true;
+        await reader.cancel().catch(() => {});
+        return;
+      }
     }
+  })();
+  // Awaited below; this only keeps an early failure from being reported as unhandled.
+  reading.catch(() => {});
+  try {
+    for (let at = 0; at < data.length && !stop; at += SLICE)
+      await writer.write(data.subarray(at, at + SLICE) as Uint8Array<ArrayBuffer>);
+    if (!stop) await writer.close();
+  } catch {
+    // The stream failed or was cancelled; the reading side says which.
   }
+  await reading;
   return concat(chunks, total);
 }
 
@@ -79,14 +95,14 @@ const supported = (make: () => unknown) => {
 /** `CompressionStream("deflate-raw")`, where the browser has it. */
 export const streamDeflate: Deflate | null =
   typeof CompressionStream === "function" && supported(() => new CompressionStream("deflate-raw"))
-    ? (data) => transform(data, new CompressionStream("deflate-raw"))
+    ? (data) => runTransform(data, new CompressionStream("deflate-raw"), Infinity)
     : null;
 
 /** `DecompressionStream("deflate-raw")`, where the browser has it. */
 export const streamInflate: Inflate | null =
   typeof DecompressionStream === "function" &&
   supported(() => new DecompressionStream("deflate-raw"))
-    ? (data, limit) => transform(data, new DecompressionStream("deflate-raw"), limit)
+    ? (data, limit = Infinity) => runTransform(data, new DecompressionStream("deflate-raw"), limit)
     : null;
 
 let crcTable: Uint32Array | null = null;
@@ -217,7 +233,15 @@ export interface ZipEntry {
   modified: Date;
 }
 
-export type ZipRead = { ok: true; entries: ZipEntry[] } | { ok: false; problem: string };
+export type ZipRead =
+  | {
+      ok: true;
+      /** The entries wanted, read and checked. */
+      entries: ZipEntry[];
+      /** The names of the other entries, never inflated or checked. */
+      skipped: string[];
+    }
+  | { ok: false; problem: string };
 
 const DAMAGED = "It is not a zip file, or it is damaged.";
 const ZIP64 = "It uses zip64, which Notes does not read.";
@@ -252,13 +276,15 @@ interface CentralEntry {
 }
 
 /**
- * The files in a zip, in central directory order, without directory entries. Refuses zip64,
+ * The files in a zip, in central directory order, without directory entries. Refuses zip64 in the
+ * end record or the central directory. Of the entries `want` takes (all, without it), refuses
  * encryption, methods other than stored and deflated (and deflated with no `inflate`), more than
  * `maxTotal` bytes unpacked (it stops there), and an entry whose size or checksum does not match.
+ * The other entries are only named.
  */
 export async function readZip(
   bytes: Uint8Array,
-  options: { inflate: Inflate | null; maxTotal: number }
+  options: { inflate: Inflate | null; maxTotal: number; want?: (name: string) => boolean }
 ): Promise<ZipRead> {
   const fail = (problem: string): ZipRead => ({ ok: false, problem });
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -283,6 +309,7 @@ export async function readZip(
   if (!fits(centralOffset, centralSize) || centralOffset + centralSize > end) return fail(DAMAGED);
 
   const central: CentralEntry[] = [];
+  const skipped: string[] = [];
   const centralEnd = centralOffset + centralSize;
   let at = centralOffset;
   for (let i = 0; i < count; i++) {
@@ -308,7 +335,11 @@ export async function readZip(
     );
     if (entry.packed === 0xffffffff || entry.size === 0xffffffff || entry.offset === 0xffffffff)
       return fail(ZIP64);
-    if (!entry.name.endsWith("/")) central.push(entry);
+    // A name ending in "/" is a directory.
+    if (!entry.name.endsWith("/")) {
+      if (options.want && !options.want(entry.name)) skipped.push(entry.name);
+      else central.push(entry);
+    }
     at = next;
   }
 
@@ -345,5 +376,5 @@ export async function readZip(
     if (data.length !== e.size || crc32(data) !== e.crc) return damaged;
     entries.push({ name: e.name, data, modified: fromDosTime(e.time, e.date) });
   }
-  return { ok: true, entries };
+  return { ok: true, entries, skipped };
 }

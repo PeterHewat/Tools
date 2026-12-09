@@ -23,8 +23,25 @@ export const MAX_FILE = 10 * 1024 * 1024;
 export const MAX_UNPACKED = 100 * 1024 * 1024;
 /** The longest title, in UTF-16 units as the title field counts them. */
 export const TITLE_MAX = 200;
-/** The longest file name before its extension, in code points. */
+/** The longest file name before its extension, in code points… */
 const NAME_MAX = 100;
+/** …and in UTF-8 bytes, leaving room for " (nn).md" under the usual 255-byte limit. */
+const NAME_BYTES = 240;
+
+const utf8Length = (codePoint: number) =>
+  codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+
+/** At most NAME_MAX code points and NAME_BYTES bytes, cut between code points. */
+function cutName(name: string): string {
+  let bytes = 0;
+  let out = "";
+  for (const c of Array.from(name).slice(0, NAME_MAX)) {
+    bytes += utf8Length(c.codePointAt(0)!);
+    if (bytes > NAME_BYTES) break;
+    out += c;
+  }
+  return out;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The local date, YYYY-MM-DD. */
@@ -42,7 +59,7 @@ export function fileBase(title: string, text: string): string {
       .replace(/[/\\:*?"<>|\p{Cc}\p{Cs}]/gu, "")
       .replace(/ {2,}/g, " ")
   );
-  const base = trimDots(Array.from(cleaned).slice(0, NAME_MAX).join(""));
+  const base = trimDots(cutName(cleaned));
   if (base === "") return "Untitled";
   // Windows reserves these names whatever follows the first dot.
   const dot = base.indexOf(".");
@@ -147,14 +164,24 @@ const TEXT = /\.(?:md|markdown|txt)$/i;
 const quote = (name: string) => `“${name}”`;
 const baseName = (path: string) => path.split(/[/\\]/).pop() ?? "";
 
-/** At most TITLE_MAX units, without ending on half a surrogate pair. */
-function cutTitle(title: string): string {
+/**
+ * An imported title as the one-line title field holds it: line breaks and tabs become one space,
+ * lone surrogates go, and it is cut to TITLE_MAX units without ending on half a surrogate pair.
+ */
+function cutTitle(raw: string): string {
+  const title = raw.replace(/[\r\n\t]+/g, " ").replace(/\p{Cs}/gu, "");
   if (title.length <= TITLE_MAX) return title;
   const code = title.charCodeAt(TITLE_MAX - 1);
   return title.slice(0, code >= 0xd800 && code <= 0xdbff ? TITLE_MAX - 1 : TITLE_MAX);
 }
 
-const titleFromName = (path: string) => cutTitle(baseName(path).replace(TEXT, "").trim());
+const titleFromName = (path: string) => cutTitle(baseName(path).replace(TEXT, "")).trim();
+
+/** Whether Import reads a zip entry: Markdown or text, but not macOS's `__MACOSX/` or dot-files. */
+function importable(path: string): boolean {
+  const base = baseName(path);
+  return TEXT.test(base) && !base.startsWith(".") && !/(?:^|[/\\])__MACOSX[/\\]/.test(path);
+}
 
 /** A text file's contents, or the problem with it, without naming where it came from. */
 function readText(bytes: Uint8Array): { text: string } | { problem: string } {
@@ -216,14 +243,26 @@ function readManifest(entry: ZipEntry): Manifest {
   return problems.length ? { ok: false, problems } : { ok: true, notes };
 }
 
-/** A zip's notes, skipped and loose counts, or its problems, each naming `entry` paths only. */
-function readZipNotes(entries: readonly ZipEntry[]): {
+/**
+ * A zip's notes, skipped and loose counts, or its problems, each naming `entry` paths only.
+ * `entries` are the manifest and the importable entries; `others` names the rest.
+ */
+function readZipNotes(
+  entries: readonly ZipEntry[],
+  others: readonly string[]
+): {
   notes: NewNote[];
   skipped: number;
   loose: number;
   problems: string[];
 } {
-  const out = { notes: [] as NewNote[], skipped: 0, loose: 0, problems: [] as string[] };
+  const out = {
+    notes: [] as NewNote[],
+    // An entry whose name ends in a separator is a folder, not a file.
+    skipped: others.filter((name) => baseName(name) !== "").length,
+    loose: 0,
+    problems: [] as string[],
+  };
   const fromEntry = (entry: ZipEntry, title: string, created: number, updated: number) => {
     const r = readText(entry.data);
     if ("problem" in r) out.problems.push(`${quote(entry.name)} ${r.problem}.`);
@@ -239,7 +278,12 @@ function readZipNotes(entries: readonly ZipEntry[]): {
     for (const e of entries) if (!byName.has(e.name)) byName.set(e.name, e);
     for (const n of manifest.notes) {
       const entry = byName.get(n.file);
-      if (!entry) out.problems.push(`${MANIFEST} lists ${quote(n.file)}, which is not in the zip.`);
+      if (!entry)
+        out.problems.push(
+          others.includes(n.file)
+            ? `${MANIFEST} lists ${quote(n.file)}, which is not a Markdown or text file.`
+            : `${MANIFEST} lists ${quote(n.file)}, which is not in the zip.`
+        );
       else fromEntry(entry, cutTitle(n.title), n.created, n.updated);
       listed.add(n.file);
     }
@@ -247,16 +291,14 @@ function readZipNotes(entries: readonly ZipEntry[]): {
 
   for (const entry of entries) {
     if (manifest && (entry === manifestEntry || listed.has(entry.name))) continue;
-    const base = baseName(entry.name);
-    if (base === "") continue;
-    const junk = base.startsWith(".") || /(?:^|[/\\])__MACOSX[/\\]/.test(entry.name);
-    if (junk || !TEXT.test(base)) {
+    if (!importable(entry.name)) {
+      // A notes.json that is not a Notes manifest.
       out.skipped++;
       continue;
     }
     if (manifest) out.loose++;
     const time = +entry.modified;
-    fromEntry(entry, titleFromName(base), time, time);
+    fromEntry(entry, titleFromName(entry.name), time, time);
   }
   return out;
 }
@@ -272,12 +314,16 @@ export async function parseImport(
   let loose = 0;
   for (const file of files) {
     if (/\.zip$/i.test(file.name)) {
-      const read = await readZip(file.bytes, { inflate, maxTotal: MAX_UNPACKED });
+      const read = await readZip(file.bytes, {
+        inflate,
+        maxTotal: MAX_UNPACKED,
+        want: (name) => name === MANIFEST || importable(name),
+      });
       if (!read.ok) {
         problems.push(`${quote(file.name)}: ${read.problem}`);
         continue;
       }
-      const r = readZipNotes(read.entries);
+      const r = readZipNotes(read.entries, read.skipped);
       problems.push(...r.problems.map((p) => `${quote(file.name)}: ${p}`));
       notes.push(...r.notes);
       skipped += r.skipped;

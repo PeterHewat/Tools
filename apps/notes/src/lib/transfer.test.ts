@@ -51,13 +51,24 @@ test("fileBase gives Windows' reserved names a trailing _", () => {
   expect(fileBase("Console", "")).toBe("Console");
 });
 
+const bytes = (s: string) => new TextEncoder().encode(s).length;
+
 test("fileBase cuts to 100 code points without splitting a pair, then trims again", () => {
+  expect(fileBase("é".repeat(150), "")).toBe("é".repeat(100));
   const cut = fileBase("😀".repeat(150), "");
-  expect(Array.from(cut)).toHaveLength(100);
-  expect(cut).toBe("😀".repeat(100));
   expect(cut.isWellFormed()).toBe(true);
   expect(fileBase(`${"a".repeat(98)}. b`, "")).toBe("a".repeat(98));
   expect(fileBase("x\ud800y", "")).toBe("xy");
+});
+
+test("fileBase keeps to 240 UTF-8 bytes, on a code point boundary", () => {
+  expect(fileBase("", "漢".repeat(150))).toBe("漢".repeat(80));
+  expect(fileBase("😀".repeat(150), "")).toBe("😀".repeat(60));
+  const mixed = fileBase(`a${"😀".repeat(70)}`, "");
+  expect(mixed).toBe(`a${"😀".repeat(59)}`);
+  expect(bytes(mixed)).toBeLessThanOrEqual(240);
+  // The byte cut can expose a dot or space, which is trimmed again.
+  expect(fileBase(`${"漢".repeat(79)} .漢漢`, "")).toBe("漢".repeat(79));
 });
 
 test("fileBase falls back to the first line, then Untitled", () => {
@@ -229,6 +240,56 @@ test("manifest titles are cut to 200 without splitting a pair", async () => {
   const zip = await manifestZip(shoppingManifest({}, { title: `${"a".repeat(199)}😀` }));
   const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
   expect(r.notes[0].title).toBe("a".repeat(199));
+});
+
+test("imported titles are one line, without lone surrogates", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { title: "Two\r\nlines\there\ud800 too" }));
+  const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(r.notes[0].title).toBe("Two lines here too");
+  const loose = ok(await parseImport([asFile("a\nb\tc\udc00.md", utf8("x"))], null));
+  expect(loose.notes[0].title).toBe("a b c");
+});
+
+test("a newline-heavy manifest title is cut after joining its lines", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { title: `${"a\n".repeat(150)}` }));
+  const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(r.notes[0].title).toBe("a ".repeat(100));
+});
+
+test("entries Import does not read cannot refuse the zip", async () => {
+  const base = await writeZip(
+    [
+      { name: "photo.png", data: new Uint8Array(5000), modified: when },
+      { name: "Note.md", data: utf8("n"), modified: when },
+    ],
+    deflate
+  );
+  const patch = (offset: number, value: number, size: 2 | 4) => {
+    const copy = base.slice();
+    const v = new DataView(copy.buffer);
+    const at = v.getUint32(copy.length - 22 + 16, true) + offset;
+    if (size === 2) v.setUint16(at, value, true);
+    else v.setUint32(at, value, true);
+    return copy;
+  };
+  for (const zip of [
+    patch(10, 14, 2), // LZMA
+    patch(8, 0x0801, 2), // encrypted
+    patch(24, 200 * 1024 * 1024, 4), // declared 200 MB
+  ]) {
+    const r = ok(await parseImport([asFile("mixed.zip", zip)], null));
+    expect(r.notes).toEqual([{ title: "Note", text: "n", created: +when, updated: +when }]);
+    expect(r.skipped).toBe(1);
+  }
+});
+
+test("a manifest listing a file Import does not read is a named problem", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { file: "photo.png" }), [
+    { name: "photo.png", data: new Uint8Array(10), modified: when },
+  ]);
+  const p = problems(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(p).toHaveLength(1);
+  expect(p[0]).toContain("photo.png");
 });
 
 test("decodeText: strict UTF-8, BOM dropped, line ends to \\n", () => {
