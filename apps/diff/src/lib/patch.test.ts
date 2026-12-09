@@ -60,6 +60,16 @@ describe("unifiedPatch", () => {
     );
   });
 
+  test("file names as git writes them, so patch and git apply both read them", () => {
+    const heads = (name: string) =>
+      unifiedPatch("a\n", "b\n", name, textChunks("a\n", "b\n")).split("\n").slice(0, 2);
+    expect(heads("notes.txt")).toEqual(["--- a/notes.txt", "+++ b/notes.txt"]);
+    // A space would end the name for patch; a tab after it keeps it whole.
+    expect(heads("my notes.txt")).toEqual(["--- a/my notes.txt\t", "+++ b/my notes.txt\t"]);
+    expect(heads('say "hi".txt')).toEqual(['--- "a/say \\"hi\\".txt"', '+++ "b/say \\"hi\\".txt"']);
+    expect(heads("a\\b\u0001.txt")).toEqual(['--- "a/a\\\\b\\001.txt"', '+++ "b/a\\\\b\\001.txt"']);
+  });
+
   test("empty sides", () => {
     expect(roundTrip("", "a\nb\n")).toBe(
       "--- a/text.txt\n+++ b/text.txt\n@@ -0,0 +1,2 @@\n+a\n+b\n"

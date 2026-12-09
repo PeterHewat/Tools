@@ -20,6 +20,35 @@ function lineStarts(text: string): number[] {
   return starts;
 }
 
+const ESCAPES: Record<string, string> = {
+  '"': '\\"',
+  "\\": "\\\\",
+  "\t": "\\t",
+  "\n": "\\n",
+  "\r": "\\r",
+};
+
+/** What git C-quotes in a file name: a quote, a backslash and the control characters. */
+// oxlint-disable-next-line no-control-regex
+const QUOTED = /["\\\u0000-\u001f\u007f]/g;
+
+/**
+ * A file name in the header as git writes it: C-quoted when it holds a quote, a backslash or a
+ * control character, and ended by a tab when it holds a space, without which `patch` would stop
+ * the name at the space.
+ */
+function header(prefix: string, name: string): string {
+  // `search` ignores the flag's lastIndex, so the one expression serves both.
+  if (name.search(QUOTED) >= 0) {
+    const quoted = (prefix + name).replace(
+      QUOTED,
+      (c) => ESCAPES[c] ?? `\\${c.charCodeAt(0).toString(8).padStart(3, "0")}`
+    );
+    return `"${quoted}"`;
+  }
+  return prefix + name + (name.includes(" ") ? "\t" : "");
+}
+
 /** Index of the line an offset starts (one past the end counts as a line after the last). */
 function lineIndex(starts: readonly number[], length: number, offset: number): number {
   if (offset > length) return starts.length;
@@ -62,7 +91,7 @@ export function unifiedPatch(
     b2: Math.min(lineIndex(startsB, after.length, c.toB), b.length),
   }));
 
-  const out: string[] = [`--- a/${name}\n`, `+++ b/${name}\n`];
+  const out: string[] = [`--- ${header("a/", name)}\n`, `+++ ${header("b/", name)}\n`];
   const line = (prefix: string, text: string) =>
     out.push(prefix + text + (text.endsWith("\n") ? "" : "\n" + NO_NEWLINE));
 
