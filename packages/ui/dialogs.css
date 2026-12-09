@@ -1,0 +1,112 @@
+/*
+ * Dialogs (dialogs.ts), one-line fields (one-line.ts) and the storage failure screen.
+ */
+
+.ui-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+.ui-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.ui-dialog-title {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.ui-dialog-body p {
+  margin: 0 0 10px;
+}
+
+.ui-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-dialog-field > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ui-dialog-field > textarea {
+  font-size: 16px;
+}
+
+.ui-dialog-field > textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.ui-dialog-problem {
+  min-height: 1.5em;
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.ui-dialog-problems {
+  max-height: 40vh;
+  margin: 0 0 12px;
+  padding-left: 20px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.ui-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ui-btn.ui-btn--danger {
+  border-color: var(--danger);
+  /* Toward the text colour, so it reads at 4.5:1 on a button in both themes. */
+  color: color-mix(in srgb, var(--danger) 75%, var(--text));
+}
+
+.ui-btn.ui-btn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.ui-failure {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ui-failure h2 {
+  margin: 8px 0;
+  font-size: 18px;
+}
+
+.ui-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* One-line fields (one-line.ts): a textarea one line tall, its text centred as in an input. */
+.ui-one-line {
+  overflow: hidden;
+  resize: none;
+  scrollbar-width: none;
+  white-space: pre;
+}
+
+.ui-one-line::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-input.ui-one-line {
+  height: 40px;
+  padding-block: 0;
+  line-height: 38px;
+}

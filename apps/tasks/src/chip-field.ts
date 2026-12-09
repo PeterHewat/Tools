@@ -9,9 +9,7 @@
  * then hides the list. The chips and the text wrap onto more lines when they do not fit, so every
  * chip stays in sight; one too long for a whole line is cut short with an ellipsis.
  */
-import { iconSvg } from "@tools/ui";
-import { composing } from "./keyboard.js";
-import { oneLineField } from "./one-line.js";
+import { composing, iconSvg, oneLineField } from "@tools/ui";
 
 export interface ChipOption {
   key: string;

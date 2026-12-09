@@ -17,6 +17,7 @@
     "./tokens.css": "./tokens.css",
     "./controls.css": "./controls.css",
     "./tool.css": "./tool.css",
+    "./dialogs.css": "./dialogs.css",
     "./color-picker.css": "./color-picker.css"
   },
   "scripts": {

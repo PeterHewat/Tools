@@ -4,8 +4,7 @@
  * once it is saved; a save that fails leaves the screen as stored and says so. The task editor
  * (`editor.ts`) and dragging (`drag.ts`) report what the person did; this decides what it does.
  */
-import { byId, downloadText, pickFiles } from "@tools/ui";
-import { askText, confirmAction, showProblems } from "./dialogs.js";
+import { askText, byId, confirmAction, downloadText, pickFiles, showProblems } from "@tools/ui";
 import { bindDrag } from "./drag.js";
 import { dropTarget } from "./drop.js";
 import { createEditor, type Editor, type EditorHooks } from "./editor.js";

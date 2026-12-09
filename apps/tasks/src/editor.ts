@@ -10,9 +10,8 @@
  * button takes the drag handle's place. The title field is a textarea kept to one paragraph, so
  * a pasted line break becomes a space. The note and the tags open below the title.
  */
-import { debounce, iconSvg, type IconName } from "@tools/ui";
+import { composing, debounce, iconSvg, type IconName } from "@tools/ui";
 import { createChipField, type ChipOption } from "./chip-field.js";
-import { composing } from "./keyboard.js";
 import { linkOptions, offersAdd, readyIds } from "./model.js";
 import { cleanTag, knownTags, sameTag, suggestTags, TAG_MAX, withTag, withoutTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
@@ -318,7 +317,7 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
     "trash",
     "Delete task",
     "edit-delete",
-    "tasks-danger tasks-editor-delete"
+    "ui-btn--danger tasks-editor-delete"
   );
   remove.addEventListener("click", () => hooks.remove(id));
 

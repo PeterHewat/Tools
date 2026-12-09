@@ -1,6 +1,5 @@
-import { bindToolHelp, byId, downloadText, registerServiceWorker } from "@tools/ui";
+import { bindToolHelp, byId, confirmAction, downloadText, registerServiceWorker } from "@tools/ui";
 import { startApp } from "./app.js";
-import { confirmAction } from "./dialogs.js";
 import { newId } from "./model.js";
 import { readPrefs, readView } from "./prefs.js";
 import { clearProjects, loadProjects, onStoreChange, type StoreFailure } from "./store.js";
@@ -16,7 +15,7 @@ function stop(...parts: HTMLElement[]) {
   byId<HTMLButtonElement>("project-button").disabled = true;
   byId("add-form").hidden = true;
   const box = document.createElement("div");
-  box.className = "tasks-failure";
+  box.className = "ui-failure";
   box.append(...parts);
   main.replaceChildren(box);
 }
@@ -45,7 +44,7 @@ function showFailure(failure: StoreFailure) {
   });
   const clear = document.createElement("button");
   clear.type = "button";
-  clear.className = "ui-btn tasks-danger";
+  clear.className = "ui-btn ui-btn--danger";
   clear.textContent = "Clear storage";
   clear.addEventListener("click", async () => {
     const ok = await confirmAction(
@@ -58,7 +57,7 @@ function showFailure(failure: StoreFailure) {
     location.reload();
   });
   const actions = document.createElement("div");
-  actions.className = "tasks-failure-actions";
+  actions.className = "ui-failure-actions";
   actions.append(download, clear);
   stop(
     p("Your tasks cannot be read", "h2"),

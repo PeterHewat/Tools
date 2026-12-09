@@ -13,6 +13,8 @@ export * from "./color-picker.js";
 export * from "./png.js";
 export * from "./debounce.js";
 export * from "./time-fields.js";
+export * from "./one-line.js";
+export * from "./dialogs.js";
 
 declare global {
   interface ImportMetaEnv {
