@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { HEADING_PREFIX, imageSource, safeHref } from "./links.js";
+import { HEADING_PREFIX, decodeInline, imageSource, safeHref } from "./links.js";
 import { renderMarkdown, type ElementNode, type RNode } from "./render.js";
 
 // ---------- Helpers ----------
@@ -22,11 +22,11 @@ function toHtmlLike(nodes: RNode[]): string {
 }
 
 /** Every model the tests produced, for the attribute walk at the end. */
-const seen: RNode[][] = [];
+const seen: { source: string; nodes: RNode[] }[] = [];
 
 function render(text: string, images = false): RNode[] {
   const { nodes } = renderMarkdown(text, { images });
-  seen.push(nodes);
+  seen.push({ source: text, nodes });
   return nodes;
 }
 
@@ -41,6 +41,10 @@ function* walk(nodes: RNode[]): Generator<ElementNode> {
 }
 
 const elements = (text: string, images = false) => [...walk(render(text, images))];
+
+/** The text an element shows. */
+const textOf = (nodes: RNode[]): string =>
+  nodes.map((n) => (typeof n === "string" ? n : textOf(n.children ?? []))).join("");
 
 /** True when some `a` in the model carries an `href`. */
 const hasLink = (text: string) => elements(text).some((e) => e.tag === "a" && e.attrs?.href);
@@ -244,6 +248,30 @@ describe("links", () => {
     expect(html("[m](mailto:a@b.c)")).toBe(`<p><a href="mailto:a@b.c" ${ext}>m</a></p>`);
   });
 
+  test("a URL, www. address or email in the link text never becomes the destination", () => {
+    expect(html("[see https://x.com now](https://y.com)")).toBe(
+      `<p><a href="https://y.com" ${ext}>see https://x.com now</a></p>`
+    );
+    expect(html("[www.bank.com](https://evil.example)")).toBe(
+      `<p><a href="https://evil.example" ${ext}>www.bank.com</a></p>`
+    );
+    expect(html('[mail a@b.co](https://y.com "t")')).toBe(
+      `<p><a href="https://y.com" ${ext} title="t">mail a@b.co</a></p>`
+    );
+    expect(html("[https://x.com][r]\n\n[r]: https://y.com")).toBe(
+      `<p><a href="https://y.com" ${ext}>https://x.com</a></p>`
+    );
+    expect(html("[see https://x.com](javascript:1)")).toBe(
+      '<p><span class="md-link-blocked" title="javascript:1">see https://x.com</span></p>'
+    );
+  });
+
+  test("a definition's destination comes after its label", () => {
+    expect(html("[a][https://x.com]\n\n[https://x.com]: https://y.com")).toBe(
+      `<p><a href="https://y.com" ${ext}>a</a></p>`
+    );
+  });
+
   test("fragment links keep their # and open in place", () => {
     expect(html("[top](#intro)")).toBe('<p><a href="#intro">top</a></p>');
   });
@@ -372,6 +400,16 @@ describe("images", () => {
     }
   });
 
+  test("a URL, www. address or email in the alt text never becomes the source", () => {
+    for (const alt of ["see https://x.com/a.png", "www.x.com", "a@b.co"]) {
+      const img = elements(`![${alt}](https://y.com/b.png)`, true).find((e) => e.tag === "img");
+      expect(img?.attrs?.src).toBe("https://y.com/b.png");
+      expect(img?.attrs?.alt).toBe(alt);
+      const off = elements(`![${alt}](https://y.com/b.png)`).find((e) => e.tag === "a");
+      expect(off?.attrs?.href).toBe("https://y.com/b.png");
+    }
+  });
+
   test("reference images resolve", () => {
     expect(html("![a][i]\n\n[i]: https://x.com/i.png", true)).toBe(
       '<p><img alt="a" loading="lazy" referrerpolicy="no-referrer" src="https://x.com/i.png"></p>'
@@ -491,6 +529,19 @@ describe("attributes", () => {
   };
   for (let h = 1; h <= 6; h++) fixed[`h${h}`] = { id: (v) => v.startsWith(HEADING_PREFIX) };
 
+  /** True when `dest` is written in `source` as a destination: after `(`, `<` or a definition's `:`. */
+  function writtenAsDestination(dest: string, source: string): boolean {
+    const escaped = dest.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`[(<:]\\s*${escaped}`);
+    return re.test(source) || re.test(decodeInline(source));
+  }
+
+  /** An autolink's href is its text, or its text with the scheme GFM gives it. */
+  const isAutolink = (e: ElementNode, href: string) => {
+    const text = textOf(e.children ?? []);
+    return [text, `http://${text}`, `mailto:${text}`].includes(href);
+  };
+
   /** Throws on the first attribute outside the allowed set; returns how many it checked. */
   function checkAttributes(nodes: RNode[], source: string): number {
     let count = 0;
@@ -507,6 +558,14 @@ describe("attributes", () => {
         expect(e.attrs?.target).toBe(external ? "_blank" : undefined);
         expect(e.attrs?.rel).toBe(external ? "noopener noreferrer" : undefined);
       }
+      // The address is the destination written for this link or image, not a URL in its text.
+      if (href !== undefined && !isAutolink(e, href) && !writtenAsDestination(href, source)) {
+        throw new Error(`href="${href}" is not a written destination in ${JSON.stringify(source)}`);
+      }
+      const src = e.tag === "img" ? e.attrs?.src : undefined;
+      if (src !== undefined && !writtenAsDestination(src, source)) {
+        throw new Error(`src="${src}" is not a written destination in ${JSON.stringify(source)}`);
+      }
       if (e.task) expect(e.tag).toBe("input");
       // Raw HTML is only ever text.
       if (e.attrs?.class === "md-html") {
@@ -519,7 +578,7 @@ describe("attributes", () => {
   test("every attribute is one allowed for its tag, from the allowed source", () => {
     for (const s of extra) for (const on of [false, true]) render(s, on);
     let count = 0;
-    for (const [i, nodes] of seen.entries()) count += checkAttributes(nodes, `model ${i}`);
+    for (const { source, nodes } of seen) count += checkAttributes(nodes, source);
     expect(count).toBeGreaterThan(50);
   });
 

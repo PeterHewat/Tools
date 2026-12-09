@@ -119,7 +119,12 @@ export function renderMarkdown(text: string, options: RenderOptions): Rendered {
 
 const slice = (cx: Context, n: { from: number; to: number }) => cx.text.slice(n.from, n.to);
 
-const childOf = (n: MdNode, type: string) => n.children.find((c) => c.type === type);
+/**
+ * The first child of a type, starting at `from`. A link's destination, title and label come after
+ * its text: GFM writes a `URL` node for an address inside the text too.
+ */
+const childOf = (n: MdNode, type: string, from = n.from) =>
+  n.children.find((c) => c.type === type && c.from >= from);
 
 /** Appends text, joining it to a text node just before it. */
 function pushText(out: RNode[], s: string) {
@@ -166,11 +171,12 @@ function shownDestination(url: string): string {
 function collectDefinitions(cx: Context, n: MdNode) {
   if (n.type === "LinkReference") {
     const label = childOf(n, "LinkLabel");
-    const url = childOf(n, "URL");
+    const url = label && childOf(n, "URL", label.to);
     if (!label || !url) return;
     const key = normalizeLabel(cx.text.slice(label.from + 1, label.to - 1));
     if (key && !cx.refs.has(key)) {
-      cx.refs.set(key, { url: slice(cx, url), title: titleOf(cx, childOf(n, "LinkTitle")) });
+      const title = titleOf(cx, childOf(n, "LinkTitle", url.to));
+      cx.refs.set(key, { url: slice(cx, url), title });
     }
     return;
   }
@@ -486,7 +492,10 @@ function node(cx: Context, n: MdNode, out: RNode[], flow: Flow) {
     case "Autolink":
     case "URL": {
       const url = n.type === "URL" ? n : childOf(n, "URL");
-      if (url) out.push(autolink(slice(cx, url), n.type === "URL", flow));
+      if (!url) break;
+      // An address inside a link's text is that link's text, not a second link.
+      if (flow.inLink) pushText(out, slice(cx, url));
+      else out.push(autolink(slice(cx, url), n.type === "URL"));
       break;
     }
     case "HTMLTag":
@@ -529,13 +538,13 @@ function codeSpan(cx: Context, n: MdNode): string {
 }
 
 /** `<…>` autolinks and GFM's bare ones: one destination, through `safeHref` like any link. */
-function autolink(url: string, bare: boolean, flow: Flow): ElementNode {
+function autolink(url: string, bare: boolean): ElementNode {
   let destination = url;
   if (!/^[A-Za-z][A-Za-z0-9+.-]{1,31}:/.test(url)) {
     if (url.includes("@")) destination = `mailto:${url}`;
     else if (bare && /^www\./i.test(url)) destination = `http://${url}`;
   }
-  return anchor(destination, undefined, [url], flow.inLink);
+  return anchor(destination, undefined, [url], false);
 }
 
 /**
@@ -572,11 +581,15 @@ function link(cx: Context, n: MdNode, out: RNode[], flow: Flow) {
     return;
   }
   let target: Definition | undefined;
-  if (n.children.some((c) => c.type === "LinkMark" && slice(cx, c) === "(")) {
-    const url = childOf(n, "URL");
-    target = { url: url ? slice(cx, url) : "", title: titleOf(cx, childOf(n, "LinkTitle")) };
+  const paren = n.children.find(
+    (c) => c.type === "LinkMark" && c.from >= close.to && slice(cx, c) === "("
+  );
+  if (paren) {
+    const url = childOf(n, "URL", paren.to);
+    const title = titleOf(cx, childOf(n, "LinkTitle", paren.to));
+    target = { url: url ? slice(cx, url) : "", title };
   } else {
-    const label = childOf(n, "LinkLabel");
+    const label = childOf(n, "LinkLabel", close.to);
     const raw =
       label && label.to - label.from > 2
         ? cx.text.slice(label.from + 1, label.to - 1)
