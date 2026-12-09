@@ -1,0 +1,338 @@
+import { expect, test } from "bun:test";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
+import {
+  decodeText,
+  exportAll,
+  fileBase,
+  FILE_VERSION,
+  importSummary,
+  MANIFEST,
+  MAX_FILE,
+  noteMarkdown,
+  parseImport,
+  uniqueNames,
+  type ImportFile,
+  type ImportResult,
+} from "./transfer.js";
+import type { NoteRecord } from "./types.js";
+import { readZip, writeZip, type Deflate, type Inflate, type ZipInput } from "./zip.js";
+
+const utf8 = (s: string) => new TextEncoder().encode(s);
+const deflate: Deflate = async (data) => new Uint8Array(deflateRawSync(data));
+const inflate: Inflate = async (data) => new Uint8Array(inflateRawSync(data));
+
+const note = (over: Partial<NoteRecord>): NoteRecord => ({
+  id: "n1",
+  title: "Shopping",
+  text: "- milk\n",
+  created: Date.UTC(2026, 10, 2, 8),
+  updated: Date.UTC(2026, 11, 1, 17, 12, 40),
+  rev: 3,
+  ...over,
+});
+
+const ok = (r: ImportResult) => {
+  if (!r.ok) throw new Error(r.problems.join("\n"));
+  return r;
+};
+const problems = (r: ImportResult) => (r.ok ? [] : r.problems);
+
+test("fileBase removes what file names cannot hold", () => {
+  expect(fileBase('a/b:c*?"<>|d', "")).toBe("abcd");
+  expect(fileBase("a\\b\u0001c\u007fd", "")).toBe("abcd");
+  expect(fileBase("  ..x.. ", "")).toBe("x");
+  expect(fileBase("one   two\tthree", "")).toBe("one two three");
+});
+
+test("fileBase gives Windows' reserved names a trailing _", () => {
+  expect(fileBase("CON", "")).toBe("CON_");
+  expect(fileBase("com1", "")).toBe("com1_");
+  expect(fileBase("nul.tar", "")).toBe("nul_.tar");
+  expect(fileBase("Console", "")).toBe("Console");
+});
+
+test("fileBase cuts to 100 code points without splitting a pair, then trims again", () => {
+  const cut = fileBase("😀".repeat(150), "");
+  expect(Array.from(cut)).toHaveLength(100);
+  expect(cut).toBe("😀".repeat(100));
+  expect(cut.isWellFormed()).toBe(true);
+  expect(fileBase(`${"a".repeat(98)}. b`, "")).toBe("a".repeat(98));
+  expect(fileBase("x\ud800y", "")).toBe("xy");
+});
+
+test("fileBase falls back to the first line, then Untitled", () => {
+  expect(fileBase("", "# Hi\n\ntext")).toBe("Hi");
+  expect(fileBase("  ", "\n\n- [ ] **Buy** milk")).toBe("Buy milk");
+  expect(fileBase("", "")).toBe("Untitled");
+  expect(fileBase("???", "")).toBe("Untitled");
+});
+
+test("uniqueNames numbers repeats, ignoring case", () => {
+  expect(uniqueNames(["A", "a", "b"], ".md")).toEqual(["A.md", "a (2).md", "b.md"]);
+  expect(uniqueNames(["A (2)", "A", "A"], ".md")).toEqual(["A (2).md", "A.md", "A (3).md"]);
+});
+
+test("noteMarkdown is the text alone, named from the title", () => {
+  expect(noteMarkdown(note({ text: "a\r\nb\rc" }))).toEqual({
+    filename: "Shopping.md",
+    text: "a\nb\nc",
+  });
+});
+
+test("exportAll writes one .md per note and the manifest", async () => {
+  const now = new Date(2026, 11, 8, 9, 30);
+  const notes = [
+    note({}),
+    note({ id: "n2", title: "shopping", text: "eggs" }),
+    note({ id: "n3", title: "", text: "# Plan" }),
+  ];
+  const { filename, bytes } = await exportAll(notes, now, deflate);
+  expect(filename).toBe("notes-2026-12-08.zip");
+  const read = await readZip(bytes, { inflate, maxTotal: 1e6 });
+  if (!read.ok) throw new Error(read.problem);
+  const names = read.entries.map((e) => e.name);
+  expect(names).toEqual([MANIFEST, "Shopping.md", "shopping (2).md", "Plan.md"]);
+  expect(new TextDecoder().decode(read.entries[2].data)).toBe("eggs");
+  const manifest = JSON.parse(new TextDecoder().decode(read.entries[0].data));
+  expect(manifest).toEqual({
+    format: "tools-notes",
+    version: 1,
+    exported: now.toISOString(),
+    notes: [
+      {
+        file: "Shopping.md",
+        title: "Shopping",
+        created: "2026-11-02T08:00:00.000Z",
+        updated: "2026-12-01T17:12:40.000Z",
+      },
+      {
+        file: "shopping (2).md",
+        title: "shopping",
+        created: "2026-11-02T08:00:00.000Z",
+        updated: "2026-12-01T17:12:40.000Z",
+      },
+      {
+        file: "Plan.md",
+        title: "",
+        created: "2026-11-02T08:00:00.000Z",
+        updated: "2026-12-01T17:12:40.000Z",
+      },
+    ],
+  });
+});
+
+test("an export imports back with its titles and dates", async () => {
+  const notes = [
+    note({}),
+    note({ id: "n2", title: "", text: "# Plan\r\n", created: 5000, updated: 7000 }),
+  ];
+  const { filename, bytes } = await exportAll(notes, new Date(), deflate);
+  const r = ok(await parseImport([{ name: filename, bytes, modified: 0 }], inflate));
+  expect(r.notes).toEqual([
+    { title: "Shopping", text: "- milk\n", created: notes[0].created, updated: notes[0].updated },
+    { title: "", text: "# Plan\n", created: 5000, updated: 7000 },
+  ]);
+  expect(r.skipped).toBe(0);
+  expect(r.loose).toBe(0);
+});
+
+const when = new Date(2026, 5, 7, 10, 20, 30);
+const manifestZip = async (manifest: unknown, extra: ZipInput[] = []) =>
+  writeZip(
+    [
+      { name: MANIFEST, data: utf8(JSON.stringify(manifest)), modified: when },
+      { name: "Shopping.md", data: utf8("milk"), modified: when },
+      ...extra,
+    ],
+    null
+  );
+const shoppingManifest = (
+  over: Record<string, unknown> = {},
+  item: Record<string, unknown> = {}
+) => ({
+  format: "tools-notes",
+  version: FILE_VERSION,
+  exported: "2026-12-08T09:30:00.000Z",
+  notes: [
+    {
+      file: "Shopping.md",
+      title: "Shopping",
+      created: "2026-11-02T08:00:00.000Z",
+      updated: "2026-12-01T17:12:40.000Z",
+      ...item,
+    },
+  ],
+  ...over,
+});
+const asFile = (name: string, bytes: Uint8Array, modified = 0): ImportFile => ({
+  name,
+  bytes,
+  modified,
+});
+
+test("a .md the manifest does not list is imported as a loose file", async () => {
+  const zip = await manifestZip(shoppingManifest(), [
+    { name: "extra/Loose.md", data: utf8("loose"), modified: when },
+    { name: "photo.png", data: utf8("png"), modified: when },
+  ]);
+  const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(r.notes.map((n) => n.title)).toEqual(["Shopping", "Loose"]);
+  expect(r.notes[1]).toEqual({ title: "Loose", text: "loose", created: +when, updated: +when });
+  expect(r.loose).toBe(1);
+  expect(r.skipped).toBe(1);
+});
+
+test("a manifest of another version is a named problem", async () => {
+  const zip = await manifestZip(shoppingManifest({ version: 2 }));
+  const p = problems(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(p).toHaveLength(1);
+  expect(p[0]).toContain("b.zip");
+  expect(p[0]).toContain("version 2");
+});
+
+test("a manifest naming a missing file is a named problem", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { file: "Gone.md" }));
+  const p = problems(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(p).toHaveLength(1);
+  expect(p[0]).toContain("Gone.md");
+});
+
+test("a manifest with a date that is not a date is a named problem", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { updated: "yesterday" }));
+  const p = problems(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(p).toHaveLength(1);
+  expect(p[0]).toContain("Shopping.md");
+});
+
+test("a manifest that is not well formed is a named problem", async () => {
+  for (const bad of [
+    shoppingManifest({ notes: "x" }),
+    shoppingManifest({}, { title: 5 }),
+    shoppingManifest({}, { file: undefined }),
+    { ...shoppingManifest(), notes: [...shoppingManifest().notes, ...shoppingManifest().notes] },
+  ]) {
+    const p = problems(await parseImport([asFile("b.zip", await manifestZip(bad))], inflate));
+    expect(p.length).toBeGreaterThan(0);
+    expect(p[0]).toContain("b.zip");
+  }
+});
+
+test("a notes.json of another format is an ordinary file in an ordinary zip", async () => {
+  const zip = await manifestZip({ format: "something-else", notes: [] });
+  const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(r.notes).toEqual([{ title: "Shopping", text: "milk", created: +when, updated: +when }]);
+  expect(r.skipped).toBe(1);
+  expect(r.loose).toBe(0);
+});
+
+test("manifest titles are cut to 200 without splitting a pair", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { title: `${"a".repeat(199)}😀` }));
+  const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(r.notes[0].title).toBe("a".repeat(199));
+});
+
+test("decodeText: strict UTF-8, BOM dropped, line ends to \\n", () => {
+  expect(decodeText(utf8("﻿a\r\nb\rc\nd"))).toBe("a\nb\nc\nd");
+  expect(decodeText(new Uint8Array([0x61, 0xff, 0x62]))).toBeNull();
+  expect(decodeText(new Uint8Array([0xc3]))).toBeNull();
+  expect(decodeText(utf8("é😀"))).toBe("é😀");
+});
+
+test("a loose .txt takes its title from its name and its dates from modified", async () => {
+  const r = ok(await parseImport([asFile("dir/Groceries list.txt", utf8("eggs\r\n"), 1234)], null));
+  expect(r.notes).toEqual([
+    { title: "Groceries list", text: "eggs\n", created: 1234, updated: 1234 },
+  ]);
+});
+
+test("loose files: .md, .markdown and .txt at once, others skipped", async () => {
+  const r = ok(
+    await parseImport(
+      [
+        asFile("A.MD", utf8("a")),
+        asFile("B.markdown", utf8("b")),
+        asFile("C.txt", utf8("c")),
+        asFile("D.png", new Uint8Array([0x89, 0x50])),
+      ],
+      null
+    )
+  );
+  expect(r.notes.map((n) => n.title)).toEqual(["A", "B", "C"]);
+  expect(r.skipped).toBe(1);
+});
+
+test("a long file name is cut to a 200 character title", async () => {
+  const r = ok(await parseImport([asFile(`${"x".repeat(250)}.md`, utf8(""))], null));
+  expect(r.notes[0].title).toBe("x".repeat(200));
+});
+
+test("zip entries at any depth take the base name as the title", async () => {
+  const zip = await writeZip(
+    [
+      { name: "a/b/Note.md", data: utf8("n"), modified: when },
+      { name: "a\\Win.txt", data: utf8("w"), modified: when },
+      { name: "__MACOSX/a/b/._Note.md", data: utf8("junk"), modified: when },
+      { name: "a/.hidden.md", data: utf8("h"), modified: when },
+      { name: "a/b/", data: new Uint8Array(0), modified: when },
+    ],
+    deflate
+  );
+  const r = ok(await parseImport([asFile("plain.zip", zip)], inflate));
+  expect(r.notes).toEqual([
+    { title: "Note", text: "n", created: +when, updated: +when },
+    { title: "Win", text: "w", created: +when, updated: +when },
+  ]);
+  expect(r.skipped).toBe(2);
+  expect(r.loose).toBe(0);
+});
+
+test("a file over 10 MB is a problem", async () => {
+  const p = problems(await parseImport([asFile("Big.md", new Uint8Array(MAX_FILE + 1))], null));
+  expect(p).toHaveLength(1);
+  expect(p[0]).toContain("Big.md");
+  expect(p[0]).toContain("10 MB");
+  expect(
+    ok(await parseImport([asFile("Fits.md", new Uint8Array(MAX_FILE))], null)).notes
+  ).toHaveLength(1);
+});
+
+test("text that is not UTF-8 is a named problem, loose or in a zip", async () => {
+  const bad = new Uint8Array([0x61, 0xe9, 0x62]);
+  const zip = await writeZip([{ name: "in/Latin.md", data: bad, modified: when }], null);
+  const p = problems(await parseImport([asFile("Old.txt", bad), asFile("z.zip", zip)], null));
+  expect(p).toHaveLength(2);
+  expect(p[0]).toContain("Old.txt");
+  expect(p[1]).toContain("z.zip");
+  expect(p[1]).toContain("in/Latin.md");
+});
+
+test("zip problems name the zip, and nothing is added when one file fails", async () => {
+  const zip = await writeZip(
+    [{ name: "a.md", data: utf8("a".repeat(100)), modified: when }],
+    deflate
+  );
+  const r = await parseImport([asFile("Good.md", utf8("g")), asFile("packed.zip", zip)], null);
+  const p = problems(r);
+  expect(p).toHaveLength(1);
+  expect(p[0]).toContain("packed.zip");
+  expect(p[0]).toContain("a.md");
+  expect(problems(await parseImport([asFile("x.zip", utf8("not a zip"))], null))[0]).toContain(
+    "x.zip"
+  );
+});
+
+test("importSummary", () => {
+  expect(importSummary({ notes: 1, skipped: 0, loose: 0 })).toBe("Added 1 note.");
+  expect(importSummary({ notes: 12, skipped: 3, loose: 0 })).toBe(
+    "Added 12 notes. Skipped 3 files that are not Markdown."
+  );
+  expect(importSummary({ notes: 2, skipped: 1, loose: 1 })).toBe(
+    "Added 2 notes. 1 was not in the manifest. Skipped 1 file that is not Markdown."
+  );
+  expect(importSummary({ notes: 5, skipped: 0, loose: 2 })).toBe(
+    "Added 5 notes. 2 were not in the manifest."
+  );
+  expect(importSummary({ notes: 0, skipped: 2, loose: 0 })).toBe(
+    "Added no notes. Skipped 2 files that are not Markdown."
+  );
+});
