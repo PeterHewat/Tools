@@ -36,7 +36,8 @@ XML), decided again only on Open, a paste into an empty side, or Clear, never as
 edited.
 
 Each side's heading row (`.ui-row` above its editor) holds its name, then a note: the file name
-once one is opened and its line count ("notes.txt · 120 lines"), and what went wrong or what JSON
+once one is opened and its line count ("notes.txt · 120 lines", where a final line break does not
+start another line), and what went wrong or what JSON
 mode found. Then its own buttons: **Open** (`pickFiles`), **Copy** (`copyText`), **Download**
 (`downloadText`, named after the opened file or `before.txt` / `after.txt`) and **Clear**. On a
 narrow side the buttons wrap under the name. Opening, dropping and clearing are one undo step in
@@ -69,8 +70,8 @@ through `createDiffView` in `@tools/editor/diff` ([below](#packages)). Both side
   removal shows at most 2,000 lines (`deletedChunkMaxLines`). After is edited there. Before is
   edited in its own card above, which folds to its heading row ("Before notes.txt · 120 lines")
   behind the chevron at its start. The card folds when unified view opens while Before holds text,
-  when a file fills Before, and when a draft with both sides filled is restored; never as the text
-  is typed.
+  when a file or Swap fills Before, and when a draft with both sides filled is restored; never as
+  the text is typed.
 
 The View control in the header is a menu: **Side by side**, **Unified** and **Automatic**.
 Automatic, where a new tab starts, lets the width decide: side by side from 720px, unified below,
@@ -96,7 +97,9 @@ in Firefox.
 
 **Copy diff** and **Download diff** (in the "⋯" menu at the end of After's heading row) give the
 comparison as a git-style unified diff with one name: `--- a/<name>` and `+++ b/<name>`, where the
-name is Before's file name or `text.txt`, then `@@` hunks with three lines of context, and
+name is Before's file name or `text.txt`, written as git writes names (ended by a tab when it holds
+a space, which `patch` would otherwise take as its end, and C-quoted when it holds a quote, a
+backslash or a control character), then `@@` hunks with three lines of context, and
 `\ No newline at end of file` where a side does not end in a line break. `git apply` and `patch`
 both apply it to that one file. Download names it `<name>.diff`. Header and `@@` lines end in LF;
 content lines keep their own endings, so a CRLF file gives CRLF content lines. The patch is built
@@ -155,8 +158,9 @@ value added or removed is one change however much it holds.
 
 Arrays are matched in order. The items equal at the start and end are set aside first; the rest are
 paired by a diff over their fingerprints (the app's own Myers diff, O(ND)), so an item inserted at
-the front is one addition rather than every item changed. If that diff would pass a cost cap (10⁷
-steps), items are paired in order instead and the status line says "Large arrays: changes are
+the front is one addition rather than every item changed. The diffs of one comparison share a cost
+cap of 10⁷ steps, which counts the numbers each diff's trace keeps and so bounds its memory (about
+40 MB); once it is spent, items are paired in order instead and the status line says "Large arrays: changes are
 approximate." Within each run of unpaired items, when Before's run and After's are the same length
 they are paired by position: two objects or two arrays are compared inside, any other pair is
 **changed**. When the runs differ in length, the items are added or removed whole.
@@ -265,7 +269,11 @@ package's default. Past those limits it falls back to a faster, less exact compa
 reads that from `Chunk.precise`, and the status line then says "Large and very different: changes
 are approximate." The merge view re-compares as each edit lands, re-diffing only about 1,000
 characters round the edit, so no pause is put in front of it. The status line waits 300 ms after
-typing pauses, and so does JSON mode's comparison. Sides are capped at 10 MiB each.
+typing pauses, and so does JSON mode's comparison. The last two texts parsed are kept with what
+parsing found, so after an edit only the side that changed is parsed again, by the status line and
+JSON mode alike; a 9 MiB JSON side still takes about a second to compare. Texts already over the
+draft's 2 MB are not serialised to find that out. Sides are capped at 10 MiB each, and a paste
+counts against the cap what it leaves, not what it replaces.
 
 Budget: the built app is 147.9 KiB gzipped, all of it in the entry: `@tools/editor` about 120 KiB,
 `@codemirror/merge` about 18 KiB, the app's own code and `@tools/json-core` the rest. The catalog
@@ -339,12 +347,14 @@ Pure logic, under `bun test`:
   real difference.
 - `patch`: the patch applies to Before and gives After, checked by a small applier in the test,
   including empty sides, no final line break on either side, CRLF lines and a change on the first
-  and last lines; header and `@@` lines end in LF.
+  and last lines; header and `@@` lines end in LF; file names with a space, a quote, a backslash
+  or a control character written as git writes them.
 - `json-compare`: key order ignored; `null` against missing; `1.0` = `1` = `1e0`, `-0` = `0`,
   `9007199254740993` ≠ `9007199254740992`; `"é"` = `"é"`; `NaN` against `null` equal; an item
   inserted at the front of an array is one addition; same-length runs of unpaired items paired by
   position, as changed or compared inside; unequal runs added and removed; arrays past the cost cap
-  paired in order and marked approximate; type changes; a root scalar labelled "(root)"; the last
+  paired in order and marked approximate; the cap shared by every array of a comparison and
+  counting the diff's trace; type changes; a root scalar labelled "(root)"; the last
   of a repeated key; deep nesting without overflow; spans pointing at the right text.
 - `changes-list`: After's order with removals after their nearest kept sibling; "Showing 1,000 of
   N"; Copy changes as tab-separated lines.
@@ -360,7 +370,8 @@ Pure logic, under `bun test`:
 
 Browser (`tests/browser/diff.spec.ts`, Playwright): typing in both sides updates the counter, which
 keeps its width; F7 and Alt-ArrowDown move through changes and are spoken; a fold bar opens from
-the keyboard; Swap; the View menu's three choices, kept across a reload; unified at 390px with
+the keyboard, and bars brought back by the setting are reachable too; a paste replacing a large
+side's selection is allowed where adding it would pass the cap; Swap; the View menu's three choices, kept across a reload; unified at 390px with
 Before's card; a reload restores the draft, and a draft of another version is refused and left
 alone; a CRLF file against an LF one shows the line-ending notice and ␍; three dropped files are
 refused, one dropped on After fills After, and a PNG is not text; JSON mode with reordered keys
@@ -445,7 +456,7 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
 - **Unified view styled by the site.** The package draws no strike-through, so the theme adds it;
   the 2,000-line cap keeps one huge removal from swamping the view.
 - **Before's card folds when Before is filled, not typed into.** Opening unified view, opening a
-  file into Before, or restoring both sides leaves After's merged view the room; typing never moves
+  file into Before, Swap, or restoring both sides leaves After's merged view the room; typing never moves
   the card, and an empty Before is never folded away.
 - **The theme switch through `bindToolHelp`.** It already calls `bindThemeToggle`; wiring it twice
   would bind the button twice.
@@ -491,4 +502,6 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
 - **Word-level changes** for prose, where a reflowed paragraph shows as every line changed.
 - **Ignore case**, and ignoring lines that match a pattern (timestamps in logs).
 - **XML and SVG structural comparison**, ignoring attribute order.
+- **The file name following undo.** Undoing an Open, a drop, Clear or Swap brings the text back but
+  keeps the name and colours the step set, which then name the restored text.
 - **Keeping marks across a layout change** in `@tools/editor/diff`, should a second app need it.
