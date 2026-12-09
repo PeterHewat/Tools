@@ -34,6 +34,13 @@ Options an app may turn on:
   U+200D is left alone, so emoji sequences stay whole. Diff turns it on.
 - `lineWrapping`, and later `setLineWrapping(on)`; `setLanguage(language)` changes the structure
   (and colours set to `"syntax"`) after the editor is made.
+- `gutter: false` leaves out the line numbers, fold gutter and active-line gutter (folding by keys
+  stays); `closeBrackets` names the opening characters closed as typed (`"\`(["`), CodeMirror's
+  set by default.
+- `onScroll` is called when the editor's scroller scrolls, and `topOffset` is the document offset
+  of the line at the top of what is visible.
+- `language` also takes a `CustomLanguage` (`{ extension }`, opaque to apps) that a subpath such
+  as `@tools/editor/markdown` supplies, so the main entry imports no language it does not use.
 
 ## Diff view
 

@@ -15,6 +15,7 @@ export type {
   EditorKey,
   EditorOptions,
   Highlight,
+  CustomLanguage,
   Language,
   LineLexer,
   Mark,

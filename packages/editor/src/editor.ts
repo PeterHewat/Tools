@@ -79,7 +79,12 @@ import { siteTheme, syntaxColours } from "./theme.js";
 export type { BlockComment, LineLexer, Token } from "./colour.js";
 
 /** Structure: folding, bracket matching and indentation follow the language's syntax. */
-export type Language = "json" | "xml" | null;
+export type Language = "json" | "xml" | CustomLanguage | null;
+
+/** A language an app's subpath supplies (`@tools/editor/markdown`); the extension is opaque to apps. */
+export interface CustomLanguage {
+  readonly extension: unknown;
+}
 
 /** How text is coloured: an app's line lexer, the language's own syntax colours, or not at all. */
 export type Colours =
@@ -135,6 +140,12 @@ export interface EditorOptions {
   label?: string;
   placeholder?: string;
   lineWrapping?: boolean;
+  /** Line numbers, the fold gutter and the active-line gutter (default true); folding by keys stays. */
+  gutter?: boolean;
+  /** The opening characters closed as typed, e.g. `"\`(["`; CodeMirror's own set by default. Ignored with `exact`. */
+  closeBrackets?: string;
+  /** The editor's scroller scrolled. */
+  onScroll?: () => void;
   /**
    * The text is data, kept exactly as it is: only "\n" breaks a line (a "\r" stays a character),
    * control and invisible characters are drawn as symbols, and brackets are not closed as typed.
@@ -169,6 +180,8 @@ export interface Editor {
   /** The main selection, `from` ≤ `to`; `head` is where the caret is. */
   readonly selection: { from: number; to: number; head: number };
   readonly focused: boolean;
+  /** The document offset of the line at the top edge of the visible scroller. */
+  readonly topOffset: number;
   /**
    * Replaces the text. "edit" (the default) and "sync" change only what differs, so the caret,
    * scroll and folds stay put where the text did not change: an "edit" is one step of undo (a
@@ -481,25 +494,32 @@ function markerDom(open: boolean): HTMLElement {
   return span;
 }
 
+const codeFoldingOnly: Extension = codeFolding({
+  preparePlaceholder: foldSummary,
+  placeholderDOM(_view, onclick, prepared: unknown) {
+    const span = document.createElement("span");
+    span.className = "cm-foldPlaceholder";
+    span.textContent = typeof prepared === "string" && prepared ? `… ${prepared}` : "…";
+    span.title = "Unfold";
+    span.setAttribute("aria-label", "folded code");
+    span.onclick = onclick;
+    return span;
+  },
+});
+
 const folding: Extension = [
-  codeFolding({
-    preparePlaceholder: foldSummary,
-    placeholderDOM(_view, onclick, prepared: unknown) {
-      const span = document.createElement("span");
-      span.className = "cm-foldPlaceholder";
-      span.textContent = typeof prepared === "string" && prepared ? `… ${prepared}` : "…";
-      span.title = "Unfold";
-      span.setAttribute("aria-label", "folded code");
-      span.onclick = onclick;
-      return span;
-    },
-  }),
+  codeFoldingOnly,
   foldGutter({
     markerDOM: markerDom,
     // The strip beside the numbers selects lines as they do; a fold arrow still folds.
     domEventHandlers: { pointerdown: selectOffMarker, touchstart: selectOffMarker },
   }),
 ];
+
+/** The brackets closed as typed, over the language's own data. */
+export const closeBracketsData = (chars: string) => ({ brackets: [...chars] });
+const closeBracketsLanguageData = (chars: string): Extension =>
+  Prec.highest(EditorState.languageData.of(() => [{ closeBrackets: closeBracketsData(chars) }]));
 
 // ---------- The editor ----------
 
@@ -510,6 +530,7 @@ function languageExtension(language: Language, size: number): Extension {
   if (size > MAX_STRUCTURED) return [];
   if (language === "json") return json();
   if (language === "xml") return xml();
+  if (language && typeof language === "object") return language.extension as Extension;
   return [];
 }
 
@@ -566,6 +587,8 @@ export interface EditorSlots {
   undo: Compartment;
   readOnly: Compartment;
   wrap: Compartment;
+  /** Line numbers and gutters are on (`gutter` option). */
+  numbered: boolean;
   /** The language chosen, kept here because how much of it applies depends on the text's size. */
   languageChoice: Language;
 }
@@ -579,6 +602,7 @@ export function editorSlots(options: EditorOptions = {}): EditorSlots {
     undo: new Compartment(),
     readOnly: new Compartment(),
     wrap: new Compartment(),
+    numbered: options.gutter !== false,
     languageChoice: options.language ?? null,
   };
 }
@@ -602,9 +626,9 @@ export function editorExtensions(
 
   const extensions: Extension[] = [
     Prec.highest(keymap.of((options.keys ?? []).map((k) => ({ key: k.key, run: () => k.run() })))),
-    gutter.of(numbers(null)),
-    folding,
-    highlightActiveLineGutter(),
+    gutter.of(slots.numbered ? numbers(null) : []),
+    slots.numbered ? folding : codeFoldingOnly,
+    slots.numbered ? highlightActiveLineGutter() : [],
     options.exact
       ? [
           EditorState.lineSeparator.of("\n"),
@@ -613,6 +637,9 @@ export function editorExtensions(
       : [
           highlightSpecialChars(options.invisibles ? { addSpecialChars: INVISIBLES } : {}),
           closeBrackets(),
+          options.closeBrackets === undefined
+            ? []
+            : closeBracketsLanguageData(options.closeBrackets),
         ],
     // Inside the compartment, so a "new" text still drops what was carried in.
     undo.of(
@@ -666,6 +693,8 @@ export function editorExtensions(
       }
     }),
   ];
+  const { onScroll } = options;
+  if (onScroll) extensions.push(EditorView.domEventHandlers({ scroll: () => void onScroll() }));
   if (options.placeholder) extensions.push(placeholderText(options.placeholder));
   if (options.label) {
     extensions.push(EditorView.contentAttributes.of({ "aria-label": options.label }));
@@ -720,6 +749,11 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
       const { from, to, head } = view.state.selection.main;
       return { from, to, head };
     },
+    get topOffset() {
+      const top = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
+      return view.lineBlockAtHeight(Math.max(0, top || 0)).from;
+    },
+
     get focused() {
       return view.hasFocus;
     },
@@ -836,6 +870,7 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
     },
 
     setLineLabels(labels) {
+      if (!slots.numbered) return;
       view.dispatch({ effects: gutter.reconfigure(numbers(labels)) });
     },
 
