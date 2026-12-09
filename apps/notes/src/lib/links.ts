@@ -58,6 +58,15 @@ function decode(text: string, escapes: boolean, entities: boolean): string {
   });
 }
 
+/**
+ * Escapes and entities in one pass, for link titles, destinations and text. Never chain
+ * `decodeEscapes` and `decodeEntities`: the second would decode what the first produced
+ * (`\\&amp;` or `&amp;#106;`).
+ */
+export function decodeInline(text: string): string {
+  return decode(text, true, true);
+}
+
 /** Numeric entities and exactly the named ones the spec lists; any other stays as typed. */
 export function decodeEntities(text: string): string {
   return decode(text, false, true);
@@ -70,7 +79,7 @@ export function decodeEscapes(text: string): string {
 
 /** The destination as CommonMark reads it: unescaped, entities decoded, brackets and edges gone. */
 function normalize(destination: string): string {
-  let s = decode(destination, true, true).trim();
+  let s = decodeInline(destination).trim();
   if (s.startsWith("<") && s.endsWith(">")) s = s.slice(1, -1).trim();
   return s;
 }
@@ -83,6 +92,10 @@ function parse(s: string): URL | null {
   if (!s || CONTROL.test(s)) return null;
   const colon = s.indexOf(":");
   if (colon < 0 || /\s/.test(s.slice(0, colon))) return null;
+  // `https:x` parses as absolute here but a browser resolves it against the page, and
+  // `https:\\x` is `https://x` to a browser. Hold http(s) to `//` and no backslash, so the
+  // string means the same to both.
+  if (/^https?:/i.test(s) && (!/^https?:\/\//i.test(s) || s.includes("\\"))) return null;
   try {
     return new URL(s);
   } catch {

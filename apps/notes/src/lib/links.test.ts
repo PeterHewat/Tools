@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { decodeEntities, decodeEscapes, headingSlug, imageSource, safeHref } from "./links.js";
+import {
+  decodeEntities,
+  decodeEscapes,
+  decodeInline,
+  headingSlug,
+  imageSource,
+  safeHref,
+} from "./links.js";
 
 describe("safeHref", () => {
   test("refuses anything that is not http, https, mailto or a fragment", () => {
@@ -22,6 +29,10 @@ describe("safeHref", () => {
       "//evil.example",
       "",
       "https://",
+      "https:x",
+      "http:/x",
+      "https:\\\\x",
+      "&amp;#106;avascript:x",
     ]) {
       expect(safeHref(bad)).toBeNull();
     }
@@ -63,6 +74,8 @@ describe("imageSource", () => {
 
   test("everything else is none", () => {
     expect(imageSource("javascript:alert(1)", true)).toEqual({ kind: "none" });
+    expect(imageSource("https:x.png", true)).toEqual({ kind: "none" });
+    expect(imageSource("http:/x.png", true)).toEqual({ kind: "none" });
     expect(imageSource("pic.png", true)).toEqual({ kind: "none" });
     expect(imageSource("java\tscript:x", true)).toEqual({ kind: "none" });
   });
@@ -76,6 +89,15 @@ describe("decodeEntities", () => {
     expect(decodeEntities("&#xD800; &#1114112;")).toBe("� �");
     expect(decodeEntities("&amp")).toBe("&amp");
     expect(decodeEntities("&AMP;")).toBe("&AMP;");
+  });
+});
+
+describe("decodeInline", () => {
+  test("decodes in one pass", () => {
+    expect(decodeEntities("&amp;#106;")).toBe("&#106;");
+    expect(decodeInline("\\&amp;")).toBe("&amp;");
+    expect(decodeInline("&amp;#106;")).toBe("&#106;");
+    expect(decodeInline("a\\*&copy;")).toBe("a*©");
   });
 });
 
