@@ -138,13 +138,18 @@ export function chunkPlace(
 /** The bars that fold unchanged lines reached by Tab and opened by Enter or Space. */
 const focusableBars: Extension = [
   ViewPlugin.define((view) => {
+    // Live, so marking after an update walks only the bars there are, usually none or a few.
+    // Bars are drawn by updates of many kinds (the first one after the view is built among
+    // them), so every update asks; the key merges the asks of one frame into one.
+    const bars = view.dom.getElementsByClassName("cm-collapsedLines");
     const mark = () => {
-      for (const bar of view.dom.querySelectorAll<HTMLElement>(".cm-collapsedLines")) {
-        if (!bar.hasAttribute("tabindex")) bar.tabIndex = 0;
+      for (const bar of bars) {
+        if (!bar.hasAttribute("tabindex")) (bar as HTMLElement).tabIndex = 0;
       }
     };
+    const measure = { key: bars, read: () => null, write: mark };
     mark();
-    return { update: () => view.requestMeasure({ read: () => null, write: mark }) };
+    return { update: () => view.requestMeasure(measure) };
   }),
   Prec.highest(
     EditorView.domEventHandlers({
