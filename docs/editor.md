@@ -39,6 +39,9 @@ Options an app may turn on:
   set by default.
 - `onScroll` is called when the editor's scroller scrolls, and `topOffset` is the document offset
   of the line at the top of what is visible.
+- `label` names the text for assistive technology and gives it `tabindex="0"`: the text is
+  already a tab stop, and the attribute tells checkers such as axe so, which otherwise take a long
+  text's scroller for a region the keyboard cannot reach.
 - `language` also takes a `CustomLanguage` (`{ extension }`, opaque to apps) that a subpath such
   as `@tools/editor/markdown` supplies, so the main entry imports no language it does not use.
 
@@ -109,6 +112,8 @@ bring the HTML language in.
 ## Later
 
 - Showing ordinary spaces and tabs (a "show whitespace" setting).
+- `setLabel(label)`, to change the text's accessible name after the editor is made (Notes sets
+  `aria-label` on `.cm-content` itself as the title changes).
 
 ## Boundaries
 

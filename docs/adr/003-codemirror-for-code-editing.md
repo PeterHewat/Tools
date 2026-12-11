@@ -30,7 +30,8 @@ Code editing uses **CodeMirror 6**, bundled into each app's static files at pinn
   helpers) are allowed in. Each new one is added on purpose, in `@tools/editor`.
 - A package only some apps need sits behind a subpath of `@tools/editor`, so the others never
   bundle it: `@codemirror/merge` is reached only as `@tools/editor/diff`, for Diff, and
-  `@lezer/markdown` with `@codemirror/lang-markdown` (its list and quote commands only) only as
+  `@lezer/markdown` with `@codemirror/lang-markdown` (its list and quote commands and the CommonMark language data they
+  look for, not its HTML, CSS or JavaScript languages) only as
   `@tools/editor/markdown`, for Notes.
 - What a document means stays in the app: the JSON app's own parser decides what is valid and
   where the error is; the editor only shows it.

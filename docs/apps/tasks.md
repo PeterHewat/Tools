@@ -236,7 +236,7 @@ its links on.
 ## Storage
 
 Projects and tasks are kept in IndexedDB (database `tools-tasks`, one record per project), the split
-SVG uses and Notes plans. A change shows on screen only once it is saved. If a tick, an added task,
+SVG and Notes use. A change shows on screen only once it is saved. If a tick, an added task,
 a link or a delete cannot be saved, the screen stays as stored and says so.
 
 The tab's draft (sessionStorage, `readDraft`) keeps the open project or All projects, so a reload
