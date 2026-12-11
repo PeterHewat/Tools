@@ -7,6 +7,7 @@
 import { openStore } from "@tools/ui";
 import {
   type Decoded,
+  type Force,
   type SaveOutcome,
   applySave,
   decodeRecords,
@@ -38,11 +39,11 @@ export async function loadNotes(): Promise<Decoded> {
   return decodeRecords(await writing((store) => request(store.getAll())));
 }
 
-/** Saves one note if its stored rev is `baseRev` (or `force`), in one transaction. */
+/** Saves one note if its stored rev is `baseRev` (or as `force` allows), in one transaction. */
 export async function saveNote(
   mine: Omit<NoteRecord, "rev">,
   baseRev: number,
-  force = false
+  force: Force = false
 ): Promise<SaveOutcome> {
   const outcome = await writing(async (store) => {
     const result = applySave(await request(store.get(mine.id)), mine, baseRev, force);
@@ -53,15 +54,39 @@ export async function saveNote(
   return outcome;
 }
 
-export async function deleteNote(id: string): Promise<void> {
-  await writing((store) => void store.delete(id));
+/**
+ * Deletes one note, reading it in the same transaction: resolves with the record exactly as it
+ * was removed (for Undo), or null when none was stored or it could not be read.
+ */
+export async function deleteNote(id: string): Promise<NoteRecord | null> {
+  const stored = await writing(async (store) => {
+    const record: unknown = await request(store.get(id));
+    store.delete(id);
+    return record;
+  });
   announce();
+  if (stored === undefined) return null;
+  const decoded = decodeRecords([stored]);
+  return decoded.ok ? decoded.notes[0] : null;
 }
 
-/** Puts a note back exactly as given (Undo, Keep it). */
-export async function restoreNote(note: NoteRecord): Promise<void> {
-  await writing((store) => void store.put(encodeRecord(note)));
-  announce();
+/**
+ * Undo: puts a deleted note back exactly as given, unless a note with its ID is stored again
+ * (Keep it in another tab), which is left as it is. Resolves with the note stored afterwards.
+ */
+export async function restoreNote(note: NoteRecord): Promise<NoteRecord> {
+  const back = await writing(async (store) => {
+    const stored: unknown = await request(store.get(note.id));
+    if (stored === undefined) {
+      store.put(encodeRecord(note));
+      return note;
+    }
+    const decoded = decodeRecords([stored]);
+    if (!decoded.ok) throw new Error(decoded.problems.join(" "));
+    return decoded.notes[0];
+  });
+  if (back === note) announce();
+  return back;
 }
 
 /** Adds several notes at once, all or none (an import). */

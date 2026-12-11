@@ -8,7 +8,7 @@ import { type NotesDraft, writeNotesDraft } from "./lib/draft.js";
 import { newId } from "./lib/format.js";
 import { saveFailureReason } from "./lib/page.js";
 import type { Prefs } from "./lib/prefs.js";
-import type { SaveOutcome } from "./lib/records.js";
+import type { Force, SaveOutcome } from "./lib/records.js";
 import { restoreOpen } from "./lib/restore.js";
 import { displayTitle } from "./lib/search.js";
 import { copyTitle, syncOpen } from "./lib/sync.js";
@@ -63,6 +63,11 @@ export interface NoteSession {
   keepDraft(): void;
   /** Saves the open note's edits now. Resolves false when they could not be saved. */
   saveNow(): Promise<boolean>;
+  /**
+   * Runs `run` in turn with saves and reloads, for any write to the store that also changes the
+   * notes held here, so a reload read before it cannot undo it.
+   */
+  inQueue<T>(run: () => Promise<T>): Promise<T>;
   /** The title or text was edited. */
   changed(): void;
   openNote(id: string): Promise<unknown>;
@@ -152,8 +157,8 @@ export function createSession(o: SessionOptions): NoteSession {
     return queued(() => saveOnce());
   }
 
-  /** One save. `force` writes over whatever is stored (Keep mine, Keep it). */
-  async function saveOnce(force = false): Promise<boolean> {
+  /** One save. `force`: over whatever is stored (Keep mine), or only if nothing is (Keep it). */
+  async function saveOnce(force: Force = false): Promise<boolean> {
     const s = session;
     if (!s || !s.dirty) return true;
     // The draft holds the edits until the store has them.
@@ -231,15 +236,16 @@ export function createSession(o: SessionOptions): NoteSession {
       if (session?.blocked) bars.focus();
       return false;
     }
-    if (s.fresh && isEmpty() && s.rev > 0) {
-      try {
-        await deleteNote(s.id);
-        state.notes = state.notes.filter((n) => n.id !== s.id);
-        if (state.prefs.lastNote === s.id) o.setPrefs({ lastNote: null });
-      } catch {
-        // Left in the list as "Untitled"; it can be deleted from there.
-      }
-    }
+    if (s.fresh && isEmpty() && s.rev > 0)
+      await queued(async () => {
+        try {
+          await deleteNote(s.id);
+          state.notes = state.notes.filter((n) => n.id !== s.id);
+          if (state.prefs.lastNote === s.id) o.setPrefs({ lastNote: null });
+        } catch {
+          // Left in the list as "Untitled"; it can be deleted from there.
+        }
+      });
     return true;
   }
 
@@ -320,21 +326,24 @@ export function createSession(o: SessionOptions): NoteSession {
 
   // ---- Other tabs ----
 
-  /** A save was refused, or a reload found the note gone: the bar that resolves it. */
-  function block(s: Session, kind: "conflict" | "deleted") {
-    if (s.blocked === kind) return;
-    if (s.blocked) bars.clear(s.blocked);
+  /**
+   * A save was refused, or a reload found the note gone: the bar that resolves it. `message`
+   * replaces the conflict bar's wording (when another tab's version could not be read).
+   */
+  function block(s: Session, kind: "conflict" | "deleted", message?: string) {
+    if (s.blocked === kind && message === undefined) return;
+    if (s.blocked && s.blocked !== kind) bars.clear(s.blocked);
     s.blocked = kind;
     showSave({ kind: "refused" });
     if (kind === "conflict")
-      bars.set("conflict", "Changed in another tab", [
+      bars.set("conflict", message ?? "Changed in another tab", [
         { label: "Keep mine", run: () => void keepMine(s) },
         { label: "Use theirs", run: () => void useTheirs(s) },
         { label: "Save mine as a copy", run: () => void saveCopy(s) },
       ]);
     else
       bars.set("deleted", "Deleted in another tab", [
-        { label: "Keep it", run: () => void keepMine(s) },
+        { label: "Keep it", run: () => void keepIt(s) },
         { label: "Close", run: () => void closeDeleted(s) },
       ]);
   }
@@ -344,14 +353,29 @@ export function createSession(o: SessionOptions): NoteSession {
     s.blocked = null;
   }
 
-  /** Keep mine and Keep it: this tab's version written over whatever is stored, or stored again. */
+  /** Keep mine: this tab's version written over the other tab's. */
   const keepMine = (s: Session) =>
     queued(async () => {
-      if (session !== s || !s.blocked) return;
+      if (session !== s || s.blocked !== "conflict") return;
       unblock(s);
       s.dirty = true;
       await saveOnce(true);
     });
+
+  /**
+   * Keep it: the note stored again, but only while nothing is stored under its ID. If it came
+   * back meanwhile, the save is refused as a conflict and that bar shows instead.
+   */
+  const keepIt = (s: Session) =>
+    queued(async () => {
+      if (session !== s || s.blocked !== "deleted") return;
+      unblock(s);
+      s.dirty = true;
+      await saveOnce("missing");
+    });
+
+  /** The conflict bar when the other tab's version could not be read: nothing is forced. */
+  const UNREADABLE = "Changed in another tab. The stored notes could not be read; try again.";
 
   /** Shows the stored version of the open note, dropping this tab's edits. */
   function showStored(s: Session, note: NoteRecord) {
@@ -363,24 +387,37 @@ export function createSession(o: SessionOptions): NoteSession {
     keepDraft();
   }
 
-  /** The note as stored now, read again; undefined when it is gone or cannot be read. */
-  async function readStored(id: string): Promise<NoteRecord | undefined> {
-    const loaded = await loadNotes();
-    if (!loaded.ok) return undefined;
+  /**
+   * The note as stored now, read again: `note` undefined when it is gone; `ok` false when the
+   * store could not be read, which is never taken for a deletion.
+   */
+  async function readStored(id: string): Promise<{ ok: false } | { ok: true; note?: NoteRecord }> {
+    let loaded;
+    try {
+      loaded = await loadNotes();
+    } catch {
+      return { ok: false };
+    }
+    if (!loaded.ok) return { ok: false };
     state.notes = loaded.notes;
-    return find(id);
+    return { ok: true, note: find(id) };
+  }
+
+  /** After Use theirs or a copy: theirs shown, or the bar that fits what the reload found. */
+  function takeTheirs(s: Session, read: Awaited<ReturnType<typeof readStored>>) {
+    if (session !== s) return;
+    if (!read.ok) block(s, "conflict", UNREADABLE);
+    else if (!read.note) block(s, "deleted");
+    else {
+      unblock(s);
+      showStored(s, read.note);
+    }
   }
 
   const useTheirs = (s: Session) =>
     queued(async () => {
       if (session !== s || s.blocked !== "conflict") return;
-      const theirs = await readStored(s.id).catch(() => undefined);
-      if (session !== s) return;
-      if (!theirs) block(s, "deleted");
-      else {
-        unblock(s);
-        showStored(s, theirs);
-      }
+      takeTheirs(s, await readStored(s.id));
       o.renderList();
     });
 
@@ -404,14 +441,7 @@ export function createSession(o: SessionOptions): NoteSession {
         pane.say(`Not saved — ${saveFailureReason(error)}`);
         return;
       }
-      const theirs = await readStored(s.id).catch(() => undefined);
-      if (session === s) {
-        if (!theirs) block(s, "deleted");
-        else {
-          unblock(s);
-          showStored(s, theirs);
-        }
-      }
+      takeTheirs(s, await readStored(s.id));
       o.renderList();
     });
 
@@ -447,7 +477,12 @@ export function createSession(o: SessionOptions): NoteSession {
           showSave(restingState(s));
           if (s.dirty) saveSoon();
         } else if (action.kind === "deleted") block(s, "deleted");
-        else if (action.kind === "conflict" && !s.blocked) await saveOnce();
+        else if (action.kind === "conflict") {
+          // Back at another rev while "Deleted in another tab" was up: that bar no longer fits.
+          if (s.blocked === "deleted") unblock(s);
+          // The save is refused and shows the conflict bar.
+          if (!s.blocked) await saveOnce();
+        }
       }
       o.renderList();
     });
@@ -455,36 +490,54 @@ export function createSession(o: SessionOptions): NoteSession {
 
   // ---- Delete and Undo ----
 
+  /**
+   * Delete: the edits saved, then the record removed and read in one transaction, so Undo puts
+   * back exactly what was stored. With another tab's change waiting, it does what leaving does
+   * (focus the bar); with the note already deleted elsewhere, it is Close.
+   */
   function deleteOpen() {
     if (!storage) return;
     return inTurn(async () => {
       const s = session;
       if (!s) return;
-      // The edits saved first, so Undo brings back what was on screen exactly as stored.
-      const saved = !s.blocked && (await saveNow());
-      const order = o.shown();
-      const at = order.findIndex((n) => n.id === s.id);
-      const stored = find(s.id);
-      // Not saved (refused, or another tab's bar up): Undo brings back the screen's version.
-      const gone: NoteRecord | null = saved
-        ? (stored ?? null)
-        : { ...current()!, rev: Math.max(s.rev, stored?.rev ?? 0) + 1 };
-      try {
-        await deleteNote(s.id);
-      } catch (error) {
-        showSave({ kind: "failed", reason: saveFailureReason(error) });
+      if (s.blocked === "conflict") {
+        bars.focus();
         return;
       }
-      state.notes = state.notes.filter((n) => n.id !== s.id);
+      if (s.blocked === "deleted") {
+        unblock(s);
+        s.dirty = false;
+        show(null);
+        return;
+      }
+      saveSoon.cancel();
+      const done = await queued(async () => {
+        // Not saved (refused, or another tab's change found): nothing is deleted.
+        if (!(await saveOnce())) return null;
+        const order = o.shown();
+        const at = order.findIndex((n) => n.id === s.id);
+        let gone: NoteRecord | null;
+        try {
+          gone = await deleteNote(s.id);
+        } catch (error) {
+          showSave({ kind: "failed", reason: saveFailureReason(error) });
+          return null;
+        }
+        state.notes = state.notes.filter((n) => n.id !== s.id);
+        // The note below it in the list, or above when it was the last.
+        const near = order[at + 1] ?? order[at - 1];
+        return { gone, next: near && find(near.id) };
+      });
+      if (!done) {
+        if (session?.blocked) bars.focus();
+        return;
+      }
       if (state.prefs.lastNote === s.id) o.setPrefs({ lastNote: null });
-      unblock(s);
       s.dirty = false;
-      // The note below it in the list, or above when it was the last.
-      const near = order[at + 1] ?? order[at - 1];
-      const next = near && find(near.id);
-      if (next) show(sessionOf(next), next.title, next.text);
+      if (done.next) show(sessionOf(done.next), done.next.title, done.next.text);
       else show(null);
-      if (gone) undoBar(gone);
+      // A new note never stored leaves nothing to put back.
+      if (done.gone) undoBar(done.gone);
       else bars.clear("info");
     });
   }
@@ -496,32 +549,29 @@ export function createSession(o: SessionOptions): NoteSession {
     ]);
   }
 
-  /** Puts a deleted note back exactly, ID and dates included, and opens it. */
+  /**
+   * Puts a deleted note back exactly, ID and dates included, and opens it. A note stored again
+   * under its ID meanwhile (Keep it in another tab) is opened as it is, not written over.
+   */
   function undo(note: NoteRecord) {
     return inTurn(async () => {
-      // Already back (Keep it in another tab): opened as it is now, not written over.
-      const back = find(note.id);
-      if (back) {
-        bars.clear("info");
-        if (await leave()) show(sessionOf(back), back.title, back.text);
-        return;
-      }
-      try {
-        await restoreNote(note);
-      } catch (error) {
-        undoBar(
-          note,
-          `Could not put “${displayTitle(note).text}” back — ${saveFailureReason(error)}`
-        );
-        return;
-      }
-      upsert(note);
+      const back = await queued(async () => {
+        try {
+          const stored = await restoreNote(note);
+          upsert(stored);
+          return stored;
+        } catch (error) {
+          undoBar(
+            note,
+            `Could not put “${displayTitle(note).text}” back — ${saveFailureReason(error)}`
+          );
+          return null;
+        }
+      });
+      if (!back) return;
       bars.clear("info");
-      if (!(await leave())) {
-        o.renderList();
-        return;
-      }
-      show(sessionOf(note), note.title, note.text);
+      if (await leave()) show(sessionOf(back), back.title, back.text);
+      else o.renderList();
     });
   }
 
@@ -561,6 +611,7 @@ export function createSession(o: SessionOptions): NoteSession {
     },
     keepDraft,
     saveNow,
+    inQueue: queued,
     changed,
     openNote,
     newNote,

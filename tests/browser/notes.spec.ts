@@ -177,6 +177,13 @@ test("two tabs on one note: following, then the conflict bar and each choice", a
   }
 
   await clash("A1", "B1");
+  // Delete while the bar waits deletes nothing; the bar takes focus.
+  await other.locator("#note-menu-button").click();
+  await other.locator("#delete-item").click();
+  await expect(bar.getByRole("button", { name: "Keep mine" })).toBeFocused();
+  await expect(bar).toContainText("Changed in another tab");
+  await expect(rowTitles(other)).toHaveText(["Plan"]);
+  expect((await storedNotes(page)).map((n) => n.text)).toEqual(["base!A1"]);
   await bar.getByRole("button", { name: "Keep mine" }).click();
   await expect(bar).toBeHidden();
   await expect(other.locator("#save-state")).toHaveText("Saved");
@@ -233,4 +240,45 @@ test("text typed just before a reload is there after it", async ({ page }) => {
   await expect(page.locator("#save-state")).toHaveText("Saved");
   await expect(page.locator("#bar")).toBeHidden();
   expect((await storedNotes(page))[0].text).toBe("first second");
+});
+
+test("a deleted note kept by a third tab turns the bar into a conflict, never overwritten", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Gone", "base");
+
+  const editing = await context.newPage();
+  await editing.setViewportSize({ width: 1280, height: 800 });
+  await editing.clock.install();
+  await editing.goto("/Tools/notes/");
+  await expect(noteText(editing, "Gone")).toHaveText("base");
+  await editing.clock.pauseAt(Date.now() + 60_000);
+  const keeping = await context.newPage();
+  await keeping.setViewportSize({ width: 1280, height: 800 });
+  await keeping.goto("/Tools/notes/");
+  await expect(noteText(keeping, "Gone")).toHaveText("base");
+
+  await page.locator("#note-menu-button").click();
+  await page.locator("#delete-item").click();
+  const bar = editing.locator("#bar");
+  await expect(bar).toContainText("Deleted in another tab");
+  await expect(keeping.locator("#bar")).toContainText("Deleted in another tab");
+  // Edits in one tab while the note is gone; another keeps it, so it is back at a newer rev.
+  await noteText(editing, "Gone").click();
+  await editing.keyboard.press("ControlOrMeta+End");
+  await editing.keyboard.type(" mine");
+  await keeping.locator("#bar").getByRole("button", { name: "Keep it" }).click();
+  await expect(keeping.locator("#save-state")).toHaveText("Saved");
+
+  await expect(bar).toContainText("Changed in another tab");
+  await expect(bar.getByRole("button", { name: "Keep it" })).toHaveCount(0);
+  await expect(editing.locator("#save-state")).toHaveText("Not saved");
+  const [kept] = await storedNotes(page);
+  expect(kept.text).toBe("base");
+  expect(kept.rev).toBeGreaterThan(1);
+  await keeping.close();
+  await editing.close();
 });

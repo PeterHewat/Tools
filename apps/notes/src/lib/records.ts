@@ -47,6 +47,9 @@ export function decodeRecords(records: readonly unknown[]): Decoded {
   return problems.length ? { ok: false, problems, records: [...records] } : { ok: true, notes };
 }
 
+/** A save's override: none, over anything (Keep mine), or only where nothing is stored (Keep it). */
+export type Force = boolean | "missing";
+
 export type SaveOutcome =
   | { kind: "saved"; note: NoteRecord }
   | { kind: "conflict"; theirs: NoteRecord }
@@ -56,13 +59,14 @@ export type SaveOutcome =
  * The decision inside a save, over the record as read (`undefined` when none is stored).
  * `baseRev` is the revision this tab last loaded (0 for a note never saved). A stale save is a
  * conflict, or a deletion when the record is gone, unless `force`. Throws when the record cannot
- * be read by this version.
+ * be read by this version. `force` "missing" stores a deleted note again but writes over nothing
+ * (Keep it): a note back at another rev is still a conflict.
  */
 export function applySave(
   stored: unknown,
   mine: Omit<NoteRecord, "rev">,
   baseRev: number,
-  force = false
+  force: Force = false
 ): SaveOutcome {
   if (stored === undefined) {
     if (baseRev === 0) return { kind: "saved", note: { ...mine, rev: 1 } };
@@ -71,6 +75,6 @@ export function applySave(
   const decoded = decodeRecords([stored]);
   if (!decoded.ok) throw new Error(decoded.problems.join(" "));
   const theirs = decoded.notes[0];
-  if (theirs.rev !== baseRev && !force) return { kind: "conflict", theirs };
+  if (theirs.rev !== baseRev && force !== true) return { kind: "conflict", theirs };
   return { kind: "saved", note: { ...mine, rev: theirs.rev + 1 } };
 }

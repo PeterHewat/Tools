@@ -68,4 +68,21 @@ describe("applySave", () => {
   test("unreadable throws", () => {
     expect(() => applySave({ v: 9 }, mine, 1)).toThrow();
   });
+  test('"missing" stores again only a note that is gone (Keep it)', () => {
+    expect(applySave(undefined, mine, 2, "missing")).toEqual({
+      kind: "saved",
+      note: { ...mine, rev: 3 },
+    });
+    // Back at another rev: a conflict, never written over.
+    const theirs = note("a", 5);
+    expect(applySave(encodeRecord(theirs), mine, 2, "missing")).toEqual({
+      kind: "conflict",
+      theirs,
+    });
+    // Back exactly as it was: an ordinary save.
+    expect(applySave(encodeRecord(note("a", 2)), mine, 2, "missing")).toEqual({
+      kind: "saved",
+      note: { ...mine, rev: 3 },
+    });
+  });
 });

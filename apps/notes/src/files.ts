@@ -62,17 +62,21 @@ export function createFiles(o: FileOptions) {
       return;
     }
     const added: NoteRecord[] = result.notes.map((n) => ({ ...n, id: newId(), rev: 1 }));
-    if (added.length > 0) {
+    // In turn with reloads, so one that read the store before the add cannot drop them.
+    const problem = await session.inQueue(async () => {
+      if (added.length === 0) return null;
       try {
         await addNotes(added);
       } catch (error) {
-        await showProblems("Nothing imported", "The notes could not be stored:", [
-          saveFailureReason(error),
-        ]);
-        return;
+        return saveFailureReason(error);
       }
+      state.notes = [...state.notes, ...added];
+      return null;
+    });
+    if (problem !== null) {
+      await showProblems("Nothing imported", "The notes could not be stored:", [problem]);
+      return;
     }
-    state.notes = [...state.notes, ...added];
     // In the Undo's place: the delete before an import is no longer undone.
     bars.set(
       "info",
