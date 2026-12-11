@@ -3,30 +3,380 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Linked, not imported from the script: the browser waits for it before the first paint. -->
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <header class="ui-header" data-tools-header>
+    <!-- "‹ Tools Notes" and its badge are written in at build time, from the catalog. -->
+    <header class="ui-header notes-header" data-tools-header>
+      <button
+        type="button"
+        class="ui-btn ui-icon-btn"
+        id="list-button"
+        title="Show or hide the list"
+        aria-label="List"
+        aria-controls="list-pane"
+        aria-pressed="true"
+      >
+        <svg data-ui-icon="sidebar" aria-hidden="true"></svg>
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-icon-btn"
+        id="new-button"
+        title="New note (Ctrl+Alt+N)"
+        aria-label="New note"
+        aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
+      >
+        <svg data-ui-icon="plus" aria-hidden="true"></svg>
+      </button>
+      <div class="ui-seg notes-views" role="group" aria-label="View">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="view-edit"
+          data-view="edit"
+          title="Edit"
+          aria-label="Edit"
+          aria-pressed="false"
+        >
+          <svg data-ui-icon="edit" aria-hidden="true"></svg>
+        </button>
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="view-split"
+          data-view="split"
+          title="Split"
+          aria-label="Split"
+          aria-pressed="false"
+        >
+          <svg data-ui-icon="columns" aria-hidden="true"></svg>
+        </button>
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="view-preview"
+          data-view="preview"
+          title="Preview"
+          aria-label="Preview"
+          aria-pressed="false"
+        >
+          <svg data-ui-icon="eye" aria-hidden="true"></svg>
+        </button>
+      </div>
+      <!-- The phone's view control, in place of the three above (styles.css shows it). -->
+      <button
+        type="button"
+        class="ui-btn ui-icon-btn notes-preview-toggle"
+        id="preview-toggle"
+        title="Preview"
+        aria-label="Preview"
+        aria-pressed="false"
+      >
+        <svg data-ui-icon="eye" aria-hidden="true"></svg>
+      </button>
+
       <div class="ui-header-end">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn notes-settings-button"
+          id="settings-button"
+          title="Settings"
+          aria-label="Settings"
+        >
+          <svg data-ui-icon="settings" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu notes-settings" id="settings-menu" aria-label="Settings">
+          <div class="ui-menu-label" id="sort-label">Sort</div>
+          <div role="menu" aria-labelledby="sort-label">
+            <button
+              type="button"
+              class="ui-menu-item"
+              role="menuitemradio"
+              data-sort="changed"
+              aria-checked="false"
+            >
+              <span class="notes-check" aria-hidden="true"></span>Changed
+            </button>
+            <button
+              type="button"
+              class="ui-menu-item"
+              role="menuitemradio"
+              data-sort="created"
+              aria-checked="false"
+            >
+              <span class="notes-check" aria-hidden="true"></span>Created
+            </button>
+            <button
+              type="button"
+              class="ui-menu-item"
+              role="menuitemradio"
+              data-sort="title"
+              aria-checked="false"
+            >
+              <span class="notes-check" aria-hidden="true"></span>Title
+            </button>
+          </div>
+          <div class="ui-menu-label">Preview</div>
+          <div class="ui-menu-row">
+            <span id="images-label">Show images from the web</span>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              id="images-switch"
+              aria-checked="false"
+              aria-labelledby="images-label"
+            ></button>
+          </div>
+          <div class="ui-menu-label">Storage</div>
+          <div class="notes-storage" id="storage-line"></div>
+        </div>
+
+        <!-- What no longer fits the bar on a narrow screen folds in here (styles.css shows it). -->
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn notes-more-button"
+          id="more-button"
+          title="More"
+          aria-label="More"
+        >
+          <svg data-ui-icon="more" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu notes-more" id="more-menu" aria-label="More"></div>
+
         <button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button>
         <button
           type="button"
           class="ui-btn ui-icon-btn"
           id="help-toggle"
+          title="Help"
           aria-label="Help"
           aria-controls="help"
         >
-          <svg data-ui-icon="help"></svg>
+          <svg data-ui-icon="help" aria-hidden="true"></svg>
         </button>
       </div>
     </header>
-    <main class="ui-main" id="app"></main>
+
+    <main class="notes" id="app" data-view="split">
+      <aside class="notes-list-pane" id="list-pane" aria-label="Notes">
+        <div class="notes-list-head">
+          <textarea
+            class="ui-input notes-search"
+            id="search"
+            placeholder="Search"
+            aria-label="Search notes"
+            aria-keyshortcuts="Control+K Meta+K"
+            maxlength="200"
+          ></textarea>
+          <button
+            type="button"
+            class="ui-btn ui-icon-btn"
+            id="notes-menu-button"
+            title="Import and export"
+            aria-label="Notes"
+          >
+            <svg data-ui-icon="more" aria-hidden="true"></svg>
+          </button>
+          <div class="ui-menu" id="notes-menu" aria-label="Notes">
+            <button type="button" class="ui-menu-item" id="import-item">
+              <svg data-ui-icon="import" aria-hidden="true"></svg>Import…
+            </button>
+            <button type="button" class="ui-menu-item" id="export-item">
+              <svg data-ui-icon="export" aria-hidden="true"></svg>Export all
+            </button>
+          </div>
+        </div>
+        <ul class="notes-list" id="note-list" aria-label="Notes"></ul>
+        <div class="notes-empty" id="list-empty" hidden>
+          <p id="list-empty-text">No notes yet.</p>
+          <div class="notes-empty-actions">
+            <button type="button" class="ui-btn ui-btn--primary" id="empty-new">New note</button>
+            <button type="button" class="ui-btn" id="empty-import">Import</button>
+          </div>
+        </div>
+        <p class="notes-list-footer" id="list-footer"></p>
+      </aside>
+
+      <section class="notes-pane" id="note-pane" aria-label="Note">
+        <p class="notes-none" id="note-none" hidden>No note is open.</p>
+        <div class="notes-head" id="note-head">
+          <textarea
+            class="notes-title"
+            id="note-title"
+            placeholder="Title"
+            aria-label="Title"
+            maxlength="200"
+          ></textarea>
+          <button
+            type="button"
+            class="ui-btn ui-icon-btn"
+            id="note-menu-button"
+            title="This note"
+            aria-label="Note actions"
+          >
+            <svg data-ui-icon="more" aria-hidden="true"></svg>
+          </button>
+          <div class="ui-menu" id="note-menu" aria-label="This note">
+            <button type="button" class="ui-menu-item" id="download-item">
+              <svg data-ui-icon="export" aria-hidden="true"></svg>Download .md
+            </button>
+            <button type="button" class="ui-menu-item" id="copy-item">
+              <svg data-ui-icon="copy" aria-hidden="true"></svg>Copy Markdown
+            </button>
+            <button type="button" class="ui-menu-item" id="copy-formatted-item">
+              <svg data-ui-icon="copy" aria-hidden="true"></svg>Copy formatted
+            </button>
+            <button type="button" class="ui-menu-item" id="delete-item">
+              <svg data-ui-icon="trash" aria-hidden="true"></svg>Delete
+            </button>
+          </div>
+        </div>
+        <div class="notes-body" id="note-body">
+          <div class="notes-editor" id="editor"></div>
+          <div class="notes-preview-host" id="preview"></div>
+        </div>
+        <div class="notes-status" id="status">
+          <span id="status-count"></span>
+          <span id="status-large" hidden>Large note</span>
+          <button type="button" class="ui-btn ui-btn--small" id="refresh-button" hidden>
+            Refresh
+          </button>
+          <span class="notes-status-end">
+            <span id="draft-state" hidden>Not kept in this tab</span>
+            <span id="save-state" aria-live="polite"></span>
+            <span class="notes-save-error" id="save-error" role="alert">
+              <span id="save-error-text"></span>
+              <button type="button" class="ui-btn ui-btn--small" id="retry-button" hidden>
+                Retry
+              </button>
+              <button type="button" class="ui-btn ui-btn--small" id="save-download" hidden>
+                Download .md
+              </button>
+            </span>
+          </span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Messages that stay until acted on: no storage, and (part B) undo, import, two tabs. -->
+    <div class="notes-bar" id="bar" role="status" hidden></div>
+
     <aside class="ui-dock" id="help" aria-label="Help" hidden>
       <div class="ui-dock-head"><h2 class="ui-dock-title">Help</h2></div>
       <div class="ui-dock-body ui-help">
         <div data-tools-about></div>
-        <h3>Using this tool</h3>
-        <p>Describe this tool's controls here.</p>
+        <ul>
+          <li>
+            Notes are kept in this browser's storage (IndexedDB), on this device only. Nothing you
+            write leaves it. That is not a backup: clearing site data, or the browser clearing it to
+            make room, removes them.
+          </li>
+          <li>
+            Private windows that do give storage lose it when they close, and the page cannot tell.
+            Export before closing one.
+          </li>
+          <li>
+            Each note is saved when typing pauses, when you switch notes or leave the page. The
+            status line says <b>Saved</b>; if storage refuses, it says why, with Retry and
+            <b>Download .md</b>.
+          </li>
+          <li><b>Light / dark</b>: the sun or moon beside Help switches every tool's theme.</li>
+        </ul>
+
+        <h3>Export and import</h3>
+        <ul>
+          <li>
+            <b>Export all</b> (the menu beside Search) downloads a zip: one <code>.md</code> file
+            per note, named from its title, and <code>notes.json</code> with the titles and dates.
+            The files are the notes' text exactly, so they open anywhere without this app.
+          </li>
+          <li>
+            <b>Import</b> takes <code>.md</code>, <code>.markdown</code> and <code>.txt</code>
+            files, several at once, and zips; drop them on the list too. An export brings back its
+            titles and dates. Imported notes are added, never merged.
+          </li>
+          <li><b>Download .md</b> in a note's ⋯ menu saves that note's text alone.</li>
+        </ul>
+
+        <h3>Markdown</h3>
+        <ul>
+          <li>
+            CommonMark with GitHub's tables, task lists (<code>- [ ]</code>), strikethrough
+            (<code>~~</code>) and links typed as plain addresses. Footnotes, maths and wiki links
+            show as typed.
+          </li>
+          <li>
+            The preview leaves out what could act on its own: raw HTML is shown as text, never run,
+            so no script in a note does anything. Only <code>http:</code>, <code>https:</code>,
+            <code>mailto:</code> and <code>#heading</code> links are links; anything else shows as
+            text, its address in a tooltip.
+          </li>
+          <li>Ticking a task box in the preview ticks it in the text, as one step of undo.</li>
+          <li>
+            Images from the web are off until <b>Show images from the web</b> is on in Settings:
+            loading one tells its server the note was opened. Off, each shows as a box with its
+            description and site. Images written into the note itself always show.
+          </li>
+        </ul>
+
+        <h3>Two tabs</h3>
+        <ul>
+          <li>
+            A note open in two tabs follows the other tab's changes while you have none of your own.
+            If both have edits, the tab saving second is asked whether to keep its version, take the
+            other, or save its own as a copy.
+          </li>
+        </ul>
+
+        <h3>Keys</h3>
+        <p>On a Mac, <kbd>⌘</kbd> in place of <kbd>Ctrl</kbd>.</p>
+        <table class="ui-keys">
+          <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>K</kbd></td>
+            <td>Search</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td>
+            <td>New note</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>E</kbd></td>
+            <td>Switch between Edit and Preview</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>S</kbd></td>
+            <td>Save now</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>I</kbd></td>
+            <td>
+              Bold / italic: wrap the selection in <code>**</code> or <code>*</code>, or unwrap
+            </td>
+          </tr>
+          <tr>
+            <td><kbd>Enter</kbd> in a list</td>
+            <td>Continue the list; on an empty item, end it</td>
+          </tr>
+          <tr>
+            <td><kbd>Backspace</kbd> after a marker</td>
+            <td>Remove the list or quote marker</td>
+          </tr>
+          <tr>
+            <td><kbd>Esc</kbd></td>
+            <td>Clear search marks in the note; in an empty search, back to the note</td>
+          </tr>
+          <tr>
+            <td><kbd>↑</kbd> / <kbd>↓</kbd> in the list</td>
+            <td>Move between notes</td>
+          </tr>
+          <tr>
+            <td><kbd>Esc</kbd>, then <kbd>Tab</kbd></td>
+            <td>Leave the editor (<kbd>Tab</kbd> alone indents)</td>
+          </tr>
+        </table>
       </div>
     </aside>
     <script type="module" src="/src/main.ts"></script>
