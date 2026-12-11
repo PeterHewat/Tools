@@ -183,7 +183,7 @@ export const APPS: readonly ToolsApp[] = [
     icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 15.5h7M9 19h4",
     tags: ["notes", "markdown", "writing", "preview", "offline"],
     art: true,
-    compactHeader: 720,
+    compactHeader: 599,
     jsBudget: { entryGzip: 200, totalGzip: 200 },
     status: "beta",
     listed: true,

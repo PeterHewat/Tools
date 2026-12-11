@@ -34,8 +34,11 @@ the editor's scroll. A new note opens in Edit whatever the view, since there is 
 
 ### Widths
 
-Each level is where the one before stops fitting. The figures below are the design; every one is
-measured on the built app and written to the catalog or the CSS.
+The header was measured on the built app, with the beta badge in place. With "‹ Tools Notes" in
+full it needs 500px beside the list and 467px with the drawer, so it never forces the 760 and 600
+breakpoints: those are the room the note needs, beside a 280px list and under the drawer. The phone
+bar needs 296px on a note and 216px on the list. `lib/layout.ts` names the widths, and a test keeps
+styles.css in step with it.
 
 - From 760px the list sits beside the note, unless List hid it (remembered in the prefs).
 - Between 600 and 760px the list is a drawer over the note, opened by List. Choosing a note,
@@ -43,8 +46,9 @@ measured on the built app and written to the catalog or the CSS.
 - Split is offered while the note area is at least 760px wide, tested with a container query on
   the note area, not the window. Below that the control is **Edit | Preview**, and a chosen Split
   shows as Edit until there is room again.
-- "‹ Tools Notes" reduces to "‹" at the catalog's `compactHeader`, measured, and never below the
-  phone breakpoint, since the phone bar starts with "‹" alone.
+- "‹ Tools Notes" reduces to "‹" at the catalog's `compactHeader`, never below the phone
+  breakpoint, since the phone bar starts with "‹" alone. The words fit every wider layout, so it is
+  599: they go with the phone layout.
 - The phone layout, below 600px, shows one screen at a time. The list is the first screen; opening
   a note pushes a history entry, so the browser's Back returns to the list, as does List. The view
   control becomes one **Preview** toggle button (`aria-pressed`), and the Settings cog folds into a
