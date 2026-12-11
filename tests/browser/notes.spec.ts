@@ -323,6 +323,56 @@ test("between the phone and the wide layout the list is a drawer over the note",
   await expect(listPane).toBeVisible();
 });
 
+test("the open drawer keeps focus off the note, and the header's controls close it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Shopping", "milk");
+  await page.setViewportSize({ width: 700, height: 800 });
+  const listPane = page.locator("#list-pane");
+  const listButton = page.locator("#list-button");
+  const outsideList = () =>
+    page.evaluate(() => document.activeElement?.closest("#note-pane, #bar") !== null);
+
+  // Tab past the last row skips the note and the bar under the shade.
+  await listButton.click();
+  await expect(page.locator(".notes-row")).toBeFocused();
+  expect(await page.evaluate(() => document.getElementById("note-pane")!.inert)).toBe(true);
+  await page.keyboard.press("Tab");
+  expect(await outsideList()).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(listPane).toBeHidden();
+  expect(await page.evaluate(() => document.getElementById("note-pane")!.inert)).toBe(false);
+
+  // The theme switch closes it and still switches.
+  const theme = await page.locator("html").getAttribute("data-theme");
+  await listButton.click();
+  await expect(listPane).toBeVisible();
+  await page.locator("#theme-toggle").click();
+  await expect(listPane).toBeHidden();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", theme ?? "none");
+
+  // So do Settings and Help, which open as asked.
+  await listButton.click();
+  await page.locator("#settings-button").click();
+  await expect(listPane).toBeHidden();
+  await expect(page.locator("#settings-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await listButton.click();
+  await page.locator("#help-toggle").click();
+  await expect(listPane).toBeHidden();
+  await expect(page.locator("#help")).toBeVisible();
+  await page.locator("#help-toggle").click();
+  await expect(page.locator("#help")).toBeHidden();
+
+  // Shift+Tab out of the search into the header closes it too.
+  await listButton.click();
+  await page.locator("#search").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(listPane).toBeHidden();
+});
+
 test("Split is offered by the note area's width, and shows as Edit without room", async ({
   page,
 }) => {
@@ -448,4 +498,48 @@ test("on a phone: one screen at a time, Back from a note, and the bar on one row
   await page.goBack();
   await expect(page.locator("#list-pane")).toBeVisible();
   expect(await fit()).toEqual({ header: true, page: true });
+});
+
+test("on a phone, New note refused by the open note's bar leaves the list as it was", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Gone", "base");
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 320, height: 640 });
+  await phone.goto("/Tools/notes/");
+  await phone.locator(".notes-row", { hasText: "Gone" }).click();
+  await expect(noteText(phone, "Gone")).toHaveText("base");
+
+  // Deleted in the other tab while open here, then edited here: the bar waits for a choice.
+  await page.locator("#note-menu-button").click();
+  await page.locator("#delete-item").click();
+  const bar = phone.locator("#bar");
+  await expect(bar).toContainText("Deleted in another tab");
+  await noteText(phone, "Gone").click();
+  await phone.keyboard.press("ControlOrMeta+End");
+  await phone.keyboard.type(" mine");
+  await phone.locator("#preview-toggle").click();
+  await expect(phone.locator("#preview-toggle")).toHaveAttribute("aria-pressed", "true");
+  await phone.goBack();
+  await expect(phone.locator("#list-pane")).toBeVisible();
+  const entries = await phone.evaluate(() => history.length);
+
+  await phone.locator("#new-button").click();
+  await expect(bar.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await expect(phone.locator("#list-pane")).toBeVisible();
+  await expect(phone.locator("#note-pane")).toBeHidden();
+  await expect(phone.locator("body")).toHaveAttribute("data-screen", "list");
+  await expect(phone.locator("#preview-toggle")).toHaveAttribute("aria-pressed", "true");
+  expect(await phone.evaluate(() => history.length)).toBe(entries);
+
+  // Kept, New note goes ahead, in Edit.
+  await bar.getByRole("button", { name: "Keep it" }).click();
+  await expect(bar).toBeHidden();
+  await phone.locator("#new-button").click();
+  await expect(phone.locator("#note-title")).toBeFocused();
+  await expect(phone.locator("#preview-toggle")).toHaveAttribute("aria-pressed", "false");
+  await phone.close();
 });

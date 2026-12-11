@@ -208,10 +208,16 @@ export function startApp({ notes, storage }: StartOptions): void {
     showListPressed();
   }
 
-  /** The drawer opens with focus on the open note's row; closing hands focus back to List. */
+  const bar = byId("bar");
+  /**
+   * The drawer opens with focus on the open note's row; closing hands focus back to List. While
+   * it is open the note and the bar under the shade are inert, so focus cannot wander behind it.
+   */
   function setDrawer(open: boolean, focusList = false) {
     drawerOpen = open;
     main.classList.toggle("notes-drawer-open", open);
+    notePane.inert = open;
+    bar.inert = open;
     showListPressed();
     if (open) list.focusRow();
     else if (focusList) listButton.focus();
@@ -220,6 +226,14 @@ export function startApp({ notes, storage }: StartOptions): void {
   main.addEventListener("click", (e) => {
     if (drawerOpen && e.target === main) setDrawer(false, true);
   });
+  // So does reaching the header's other controls (theme, Settings, Help), by tap or by Tab; List
+  // itself toggles it. A tap that leaves focus where it was (Safari's buttons) still counts.
+  const header = document.querySelector<HTMLElement>("[data-tools-header]")!;
+  const leaveDrawer = (e: Event) => {
+    if (drawerOpen && !listButton.contains(e.target as Node)) setDrawer(false);
+  };
+  header.addEventListener("focusin", leaveDrawer);
+  header.addEventListener("click", leaveDrawer);
 
   function setScreen(next: Screen) {
     screen = next;
@@ -275,6 +289,8 @@ export function startApp({ notes, storage }: StartOptions): void {
     if (drawerOpen) setDrawer(false);
     const phone = layout() === "phone";
     const from = screen;
+    const fromView = phoneView;
+    const was = session.openId;
     // On the screen before the title field takes focus; a new note opens in Edit.
     if (phone) {
       phoneView = "edit";
@@ -282,8 +298,12 @@ export function startApp({ notes, storage }: StartOptions): void {
     }
     await session.newNote();
     if (!phone || from === "note") return;
-    if (session.openId === null) setScreen("list");
-    else history.pushState({ notesNote: session.openId }, "");
+    // Refused: the open note's bar waits for a choice and has taken focus. Back as it was.
+    if (session.openId === null || session.openId === was) {
+      phoneView = fromView;
+      showView();
+      setScreen(from);
+    } else history.pushState({ notesNote: session.openId }, "");
   }
 
   listButton.addEventListener("click", () => {
