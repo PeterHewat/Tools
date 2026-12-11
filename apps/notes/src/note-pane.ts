@@ -53,6 +53,13 @@ export interface NotePane {
   readonly title: HTMLTextAreaElement;
   /** Shows a note: the title, the text with the history started again, and its counts. */
   open(title: string, text: string): void;
+  /**
+   * Shows another tab's version of the open note, caret and scroll kept where the text did not
+   * change, without taking it for an edit.
+   */
+  sync(title: string, text: string): void;
+  /** A brief word in the status line ("Copied"); cleared after a few seconds. */
+  say(message: string): void;
   /** Hides the note's parts when no note is open. */
   setOpen(open: boolean): void;
   setView(view: View): void;
@@ -86,6 +93,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   const retry = byId<HTMLButtonElement>("retry-button");
   const saveDownload = byId<HTMLButtonElement>("save-download");
   const draftState = byId("draft-state");
+  const note = byId("status-note");
   const title = bindOneLine(byId<HTMLTextAreaElement>("note-title"));
 
   let view: View = "split";
@@ -94,6 +102,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   let marked = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
 
   const previewShown = () => view !== "edit";
 
@@ -223,8 +232,31 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       editor.setMarks([]);
       marked = false;
       updateLabel();
+      // Too long to render as it opens: the last note's preview must not stay in its place.
+      if (previewDelay(text.length) === null)
+        preview.placeholder("A note this long is previewed when you press Refresh.");
       preview.element.scrollTop = 0;
       settle();
+    },
+    sync(t, text) {
+      if (title.value !== t) {
+        title.value = t;
+        updateLabel();
+      }
+      if (editor.text !== text) {
+        opening = true;
+        try {
+          editor.setText(text, "sync");
+        } finally {
+          opening = false;
+        }
+        settleSoon();
+      }
+    },
+    say(message) {
+      clearTimeout(noteTimer);
+      note.textContent = message;
+      noteTimer = setTimeout(() => (note.textContent = ""), 4000);
     },
     setOpen(open) {
       none.hidden = open;

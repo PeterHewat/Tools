@@ -244,6 +244,7 @@
           <button type="button" class="ui-btn ui-btn--small" id="refresh-button" hidden>
             Refresh
           </button>
+          <span class="notes-status-note" id="status-note" aria-live="polite"></span>
           <span class="notes-status-end">
             <span id="draft-state" hidden>Not kept in this tab</span>
             <span id="save-state" aria-live="polite"></span>
@@ -261,7 +262,7 @@
       </section>
     </main>
 
-    <!-- Messages that stay until acted on: no storage, and (part B) undo, import, two tabs. -->
+    <!-- Messages that stay until acted on or replaced: two tabs, undo, import, no storage. -->
     <div class="notes-bar" id="bar" role="status" hidden></div>
 
     <aside class="ui-dock" id="help" aria-label="Help" hidden>

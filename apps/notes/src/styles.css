@@ -69,6 +69,12 @@ body {
   background: var(--panel);
 }
 
+/* Files held over the list, to be imported when dropped. */
+.notes-list-pane.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
 .notes-list-hidden .notes-list-pane {
   display: none;
 }
@@ -197,6 +203,10 @@ body {
   background: var(--bg);
 }
 
+.notes-preview-placeholder {
+  color: var(--muted);
+}
+
 .notes-none {
   margin: auto;
   color: var(--muted);
@@ -295,6 +305,10 @@ body {
   align-items: center;
   gap: 4px 12px;
   margin-left: auto;
+}
+
+.notes-status-note:empty {
+  display: none;
 }
 
 .notes-save-error {

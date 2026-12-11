@@ -6,6 +6,7 @@
 import { bindMenu, bindOneLine, byId, debounce, iconSvg } from "@tools/ui";
 import { exportLine, rowLine } from "./lib/page.js";
 import { displayTitle, listTime, type Range } from "./lib/search.js";
+import { type BarKind, topBar } from "./lib/sync.js";
 import type { NoteRecord } from "./lib/types.js";
 
 /** How long typing in the search field pauses before the list narrows. */
@@ -134,37 +135,92 @@ export function createList(options: ListOptions): NoteList {
     all[Math.max(0, Math.min(to, all.length - 1))]?.focus();
   });
 
-  function row(note: NoteRecord, state: ListState, now: Date): HTMLLIElement {
+  /**
+   * Rows are kept by note ID and filled again only when their note, the search or the day changed,
+   * so a save does not redraw the list, and a row pressed while a save lands still gets its click.
+   */
+  interface Row {
+    li: HTMLLIElement;
+    button: HTMLButtonElement;
+    title: HTMLElement;
+    time: HTMLElement;
+    snippet: HTMLElement;
+    /** What it was last filled from. */
+    note: NoteRecord | null;
+    words: string;
+    day: string;
+  }
+  const kept = new Map<string, Row>();
+
+  function makeRow(id: string): Row {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "notes-row";
-    button.dataset.id = note.id;
-    if (note.id === state.openId) button.setAttribute("aria-current", "true");
-    const title = document.createElement("span");
-    title.className = "notes-row-title";
-    fillTitle(title, note);
-    const time = document.createElement("span");
-    time.className = "notes-row-time";
-    time.textContent = listTime(note.updated, now);
-    const line = rowLine(note, state.words);
-    const snippet = document.createElement("span");
-    snippet.className = "notes-row-snippet";
-    snippet.append(...marked(line.text, line.marks));
+    button.dataset.id = id;
+    const span = (name: string) => {
+      const el = document.createElement("span");
+      el.className = name;
+      return el;
+    };
+    const title = span("notes-row-title");
+    const time = span("notes-row-time");
+    const snippet = span("notes-row-snippet");
     button.append(title, time, snippet);
     const li = document.createElement("li");
     li.append(button);
-    return li;
+    return { li, button, title, time, snippet, note: null, words: "", day: "" };
+  }
+
+  function fill(r: Row, note: NoteRecord, words: readonly string[], now: Date) {
+    fillTitle(r.title, note);
+    r.time.textContent = listTime(note.updated, now);
+    const line = rowLine(note, words);
+    r.snippet.replaceChildren(...marked(line.text, line.marks));
   }
 
   return {
     render(state) {
-      // A redraw keeps the row that had focus focused.
-      const focused = list.contains(document.activeElement)
-        ? (document.activeElement as HTMLElement).dataset.id
-        : undefined;
+      const focused = document.activeElement;
       const now = new Date();
-      list.replaceChildren(...state.notes.map((n) => row(n, state, now)));
-      if (focused) list.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+      const day = now.toDateString();
+      const words = state.words.join("\u0000");
+      const order: HTMLLIElement[] = [];
+      const shown = new Set<string>();
+      for (const note of state.notes) {
+        let r = kept.get(note.id);
+        if (!r) {
+          r = makeRow(note.id);
+          kept.set(note.id, r);
+        }
+        if (r.note !== note || r.words !== words || r.day !== day) {
+          fill(r, note, state.words, now);
+          r.note = note;
+          r.words = words;
+          r.day = day;
+        }
+        if (note.id === state.openId) r.button.setAttribute("aria-current", "true");
+        else r.button.removeAttribute("aria-current");
+        shown.add(note.id);
+        order.push(r.li);
+      }
+      for (const [id, r] of kept)
+        if (!shown.has(id)) {
+          r.li.remove();
+          kept.delete(id);
+        }
+      // Only rows out of place move.
+      let at = list.firstElementChild;
+      for (const li of order) {
+        if (li === at) at = at.nextElementSibling;
+        else list.insertBefore(li, at);
+      }
+      // A moved row loses focus; it gets it back.
+      if (
+        focused instanceof HTMLElement &&
+        list.contains(focused) &&
+        document.activeElement !== focused
+      )
+        focused.focus();
 
       const searching = state.words.length > 0;
       empty.hidden = state.notes.length > 0;
@@ -201,38 +257,63 @@ export interface BarAction {
   icon?: Parameters<typeof iconSvg>[0];
 }
 
-export interface Bar {
-  /** Shows a message with its buttons, in place of what the bar said before. */
-  show(message: string, actions?: readonly BarAction[]): void;
-  hide(): void;
+export interface Bars {
+  /** Puts a message with its buttons in its slot, in place of what that slot said before. */
+  set(kind: BarKind, message: string, actions?: readonly BarAction[]): void;
+  clear(kind: BarKind): void;
+  has(kind: BarKind): boolean;
+  /** Moves focus to the bar's first button, so a choice it waits for is not missed. */
+  focus(): void;
 }
 
 /**
- * The bar at the bottom of the page: a message that stays until acted on or replaced (no
- * storage; and the undo, import and other-tab messages).
+ * The bar at the bottom of the page: one message at a time, each staying until acted on or
+ * replaced. Several can wait; the most pressing shows (`topBar`): another tab's change, the
+ * open note deleted elsewhere, the last Undo or import summary, then the no-storage message.
  */
-export function createBar(): Bar {
+export function createBars(): Bars {
   const bar = byId("bar");
-  return {
-    show(message, actions = []) {
-      const text = document.createElement("span");
-      text.className = "notes-bar-text";
-      text.textContent = message;
-      const buttons = actions.map((a) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "ui-btn ui-btn--small";
-        if (a.icon) b.append(iconSvg(a.icon));
-        b.append(a.label);
-        b.addEventListener("click", () => a.run());
-        return b;
-      });
-      bar.replaceChildren(text, ...buttons);
-      bar.hidden = false;
-    },
-    hide() {
+  const waiting: Partial<Record<BarKind, { message: string; actions: readonly BarAction[] }>> = {};
+  let showing: { message: string; actions: readonly BarAction[] } | undefined;
+
+  function draw() {
+    const kind = topBar(waiting);
+    const next = kind ? waiting[kind] : undefined;
+    if (next === showing) return;
+    showing = next;
+    if (!next) {
       bar.hidden = true;
       bar.replaceChildren();
+      return;
+    }
+    const text = document.createElement("span");
+    text.className = "notes-bar-text";
+    text.textContent = next.message;
+    const buttons = next.actions.map((a) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ui-btn ui-btn--small";
+      if (a.icon) b.append(iconSvg(a.icon));
+      b.append(a.label);
+      b.addEventListener("click", () => a.run());
+      return b;
+    });
+    bar.replaceChildren(text, ...buttons);
+    bar.hidden = false;
+  }
+
+  return {
+    set(kind, message, actions = []) {
+      waiting[kind] = { message, actions };
+      draw();
+    },
+    clear(kind) {
+      delete waiting[kind];
+      draw();
+    },
+    has: (kind) => waiting[kind] !== undefined,
+    focus() {
+      bar.querySelector<HTMLButtonElement>("button")?.focus();
     },
   };
 }

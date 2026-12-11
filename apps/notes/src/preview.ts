@@ -48,7 +48,10 @@ export interface Preview {
   readonly element: HTMLElement;
   /** Rebuilds from the text, and remembers it. */
   render(text: string, options: { images: boolean }): void;
-  readonly renderedText: string;
+  /** The text last rendered; null while a placeholder or nothing shows. */
+  readonly renderedText: string | null;
+  /** Shows a message in place of a rendered note (a note too long to render as it is typed). */
+  placeholder(message: string): void;
   /** Scrolls so the last block starting at or before `offset` is at the top. */
   followOffset(offset: number): void;
   /** The preview as HTML for Copy formatted, serialised from the DOM built here. */
@@ -68,7 +71,7 @@ export function createPreview(options: {
   element.className = "notes-preview md";
   element.setAttribute("role", "region");
   element.setAttribute("aria-label", "Preview");
-  let renderedText = "";
+  let renderedText: string | null = null;
 
   element.addEventListener("change", (event) => {
     const box = event.target;
@@ -108,6 +111,13 @@ export function createPreview(options: {
     render(text, opts) {
       renderedText = text;
       element.replaceChildren(buildNodes(renderMarkdown(text, opts).nodes, document));
+    },
+    placeholder(message) {
+      renderedText = null;
+      const p = document.createElement("p");
+      p.className = "notes-preview-placeholder";
+      p.textContent = message;
+      element.replaceChildren(p);
     },
     followOffset(offset) {
       let target: HTMLElement | null = null;

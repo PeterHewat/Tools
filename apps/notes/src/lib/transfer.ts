@@ -45,7 +45,9 @@ function cutName(name: string): string {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The local date, YYYY-MM-DD. */
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** `YYYY-MM-DD` on the local calendar. */
+export const isoDate = (d: Date): string =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const trimDots = (s: string) => s.replace(/^[. ]+|[. ]+$/g, "");

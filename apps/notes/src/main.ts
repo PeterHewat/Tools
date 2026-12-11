@@ -11,7 +11,14 @@ registerServiceWorker();
 
 /** Everything that acts on the notes is off once the failure screen shows. */
 function stopControls() {
-  for (const id of ["list-button", "new-button", "view-edit", "view-split", "view-preview"])
+  for (const id of [
+    "list-button",
+    "new-button",
+    "view-edit",
+    "view-split",
+    "view-preview",
+    "settings-button",
+  ])
     byId<HTMLButtonElement>(id).disabled = true;
 }
 

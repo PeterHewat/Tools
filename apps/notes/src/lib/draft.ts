@@ -5,7 +5,7 @@ import type { View } from "./types.js";
 export const DRAFT_VERSION = 1;
 
 export interface NotesDraft {
-  /** The open note, or null for a new one not yet saved. */
+  /** The open note (a new one too, before its first save), or null when none is open. */
   id: string | null;
   /** The rev this tab last loaded; 0 for a new note. */
   rev: number;
