@@ -93,14 +93,20 @@ describe("render", () => {
     preview.render("one\n\ntwo\n\nthree\n", { images: false });
     const blocks = [...preview.element.children] as HTMLElement[];
     expect(blocks.map((b) => b.getAttribute("data-from"))).toEqual(["0", "5", "10"]);
+    // 16px of padding above the first block.
     preview.element.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
     blocks.forEach(
       (b, i) =>
         (b.getBoundingClientRect = () =>
-          ({ top: 100 + i * 50 - preview.element.scrollTop }) as DOMRect)
+          ({ top: 116 + i * 50 - preview.element.scrollTop }) as DOMRect)
     );
     preview.followOffset(7);
-    expect(preview.element.scrollTop).toBe(50);
+    expect(preview.element.scrollTop).toBe(66);
+    preview.followOffset(12);
+    expect(preview.element.scrollTop).toBe(116);
+    // In the first block the preview is at its very top, padding and all.
+    preview.followOffset(3);
+    expect(preview.element.scrollTop).toBe(0);
     preview.followOffset(0);
     expect(preview.element.scrollTop).toBe(0);
   });

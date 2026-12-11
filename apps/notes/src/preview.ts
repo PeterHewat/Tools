@@ -126,7 +126,8 @@ export function createPreview(options: {
         if (from !== null && Number(from) <= offset) target = child as HTMLElement;
         else if (from !== null) break;
       }
-      if (!target) {
+      // Before the second block the preview is at its top, its padding shown as in Preview.
+      if (!target || target === element.firstElementChild) {
         element.scrollTop = 0;
         return;
       }

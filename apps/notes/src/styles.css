@@ -129,6 +129,11 @@ body {
   background: var(--accent-dim);
 }
 
+/* Muted grey is too faint on the open note's highlight: its parts take the text colour. */
+.notes-row[aria-current="true"] :is(.notes-row-time, .notes-row-snippet, .notes-row-fallback) {
+  color: var(--text);
+}
+
 .notes-row-title,
 .notes-row-snippet {
   min-width: 0;

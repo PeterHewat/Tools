@@ -697,7 +697,11 @@ export function editorExtensions(
   if (onScroll) extensions.push(EditorView.domEventHandlers({ scroll: () => void onScroll() }));
   if (options.placeholder) extensions.push(placeholderText(options.placeholder));
   if (options.label) {
-    extensions.push(EditorView.contentAttributes.of({ "aria-label": options.label }));
+    // The text is already a tab stop (contenteditable); tabindex says so to checkers such as axe,
+    // which otherwise take a long text's scroller for a region the keyboard cannot reach.
+    extensions.push(
+      EditorView.contentAttributes.of({ "aria-label": options.label, tabindex: "0" })
+    );
   }
 
   return extensions;

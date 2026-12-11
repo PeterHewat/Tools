@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -22,7 +23,10 @@ test("a new note is saved, listed and opens again after a reload", async ({ page
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/Tools/notes/");
   await expect(page.locator("#list-empty")).toContainText("No notes yet.");
+  await expect(page.locator("#list-empty").getByRole("button", { name: "New note" })).toBeVisible();
+  await expect(page.locator("#list-empty").getByRole("button", { name: "Import" })).toBeVisible();
   await expect(page.locator("#list-footer")).toHaveText("Never exported");
+  await expect(page.locator("#note-none")).toBeVisible();
 
   await page.locator("#new-button").click();
   await expect(page.locator("#view-edit")).toHaveAttribute("aria-pressed", "true");
@@ -57,6 +61,18 @@ async function addNote(page: Page, title: string, text: string) {
   await page.keyboard.press("Enter");
   await page.keyboard.type(text);
   await expect(page.locator("#save-state")).toHaveText("Saved");
+}
+
+/** Imports one Markdown file through the Notes menu; the note it adds opens. */
+async function importNote(page: Page, title: string, text: string) {
+  await page.locator("#notes-menu-button").click();
+  const choosing = page.waitForEvent("filechooser");
+  await page.locator("#import-item").click();
+  await (
+    await choosing
+  ).setFiles({ name: `${title}.md`, mimeType: "text/markdown", buffer: Buffer.from(text) });
+  await expect(page.locator("#bar")).toHaveText("Added 1 note.");
+  await expect(page.locator("#note-title")).toHaveValue(title);
 }
 
 /** Every note as IndexedDB holds it, sorted by title. */
@@ -542,4 +558,401 @@ test("on a phone, New note refused by the open note's bar leaves the list as it 
   await expect(phone.locator("#note-title")).toBeFocused();
   await expect(phone.locator("#preview-toggle")).toHaveAttribute("aria-pressed", "false");
   await phone.close();
+});
+
+test("renaming is saved like the text and kept after a reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Shopping", "milk");
+  await page.locator("#note-title").fill("Groceries");
+  await expect(rowTitles(page)).toHaveText(["Groceries"]);
+  await expect(page.locator("#save-state")).toHaveText("Saved");
+  expect((await storedNotes(page)).map((n) => [n.title, n.text])).toEqual([["Groceries", "milk"]]);
+  await page.reload();
+  await expect(page.locator("#note-title")).toHaveValue("Groceries");
+  await expect(noteText(page, "Groceries")).toHaveText("milk");
+});
+
+test("search ignores case and accents, and marks the rows and the opened note", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Plans", "Meet at the Café on Tuesday");
+  await addNote(page, "Errands", "post");
+  await page.locator("#search").fill("CAFE tues");
+  await expect(rowTitles(page)).toHaveText(["Plans"]);
+  await expect(page.locator(".notes-row mark")).toHaveText(["Café", "Tues"]);
+
+  await page.locator(".notes-row", { hasText: "Plans" }).click();
+  await expect(page.locator("#note-title")).toHaveValue("Plans");
+  const marks = page.locator("#editor .cm-find");
+  await expect(marks).toHaveText(["Café", "Tues"]);
+  await expect(page.locator("#editor .cm-find-current")).toHaveText("Café");
+  // Escape in the editor clears them.
+  await noteText(page, "Plans").focus();
+  await page.keyboard.press("Escape");
+  await expect(marks).toHaveCount(0);
+
+  // A word in no note: no rows, and the list says so.
+  await page.locator("#search").fill("zebra");
+  await expect(page.locator(".notes-row")).toHaveCount(0);
+  await expect(page.locator("#list-empty")).toContainText("No note matches the search.");
+  await page.locator("#search").fill("");
+  await expect(rowTitles(page)).toHaveText(["Errands", "Plans"]);
+});
+
+test("Edit, Split and Preview, and Mod-E between Edit and Preview", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await importNote(page, "Views", "# Heading\n\nSome *text*.");
+  const editor = page.locator("#editor");
+  const preview = page.locator("#preview");
+  const view = (name: string) => page.locator(`#view-${name}`);
+
+  await view("split").click();
+  await expect(editor).toBeVisible();
+  await expect(preview).toBeVisible();
+  await expect(preview.getByRole("heading", { level: 1, name: "Heading" })).toBeVisible();
+
+  await view("preview").click();
+  await expect(view("preview")).toHaveAttribute("aria-pressed", "true");
+  await expect(editor).toBeHidden();
+  await expect(page.getByRole("region", { name: "Preview" }).locator("em")).toHaveText("text");
+
+  await view("edit").click();
+  await expect(preview).toBeHidden();
+  await expect(editor).toBeVisible();
+
+  await noteText(page, "Views").focus();
+  await page.keyboard.press("ControlOrMeta+e");
+  await expect(view("preview")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Preview" })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+e");
+  await expect(view("edit")).toHaveAttribute("aria-pressed", "true");
+  await expect(noteText(page, "Views")).toBeFocused();
+});
+
+test("in Split the preview follows the editor's scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  const text = Array.from(
+    { length: 80 },
+    (_, i) => `## Section ${i + 1}\n\nThe text of section ${i + 1}.\n`
+  ).join("\n");
+  await importNote(page, "Long", text);
+  await page.locator("#view-split").click();
+  await expect(page.locator("#preview h2").first()).toHaveText("Section 1");
+
+  /** The section at the top of the editor and at the top of the preview. */
+  const tops = () =>
+    page.evaluate(() => {
+      const number = (el: Element | null | undefined) =>
+        Number(/(\d+)/.exec(el?.textContent ?? "")?.[1] ?? NaN);
+      const scroller = document.querySelector("#editor .cm-scroller")!;
+      const content = document.querySelector("#editor .cm-content")!.getBoundingClientRect();
+      const top = scroller.getBoundingClientRect().top;
+      let line: Element | null | undefined = document
+        .elementFromPoint(content.left + 20, top + 2)
+        ?.closest(".cm-line");
+      // A blank line belongs to the section above it.
+      while (line && !/\d/.test(line.textContent ?? "")) line = line.previousElementSibling;
+      const preview = document.querySelector("#preview .notes-preview")!;
+      const at = preview.getBoundingClientRect().top;
+      const block = [...preview.children].find((el) => el.getBoundingClientRect().bottom > at + 1);
+      return { editor: number(line), preview: number(block), scrolled: preview.scrollTop };
+    });
+
+  /**
+   * Scrolls the editor to `fraction` of its height, as the scrollbar does, then by less than a
+   * line so the middle of a line is at the top: neither side can then round to the line above.
+   */
+  const scrollTo = (fraction: number) =>
+    page.evaluate(async (fraction) => {
+      const scroller = document.querySelector("#editor .cm-scroller")!;
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      scroller.scrollTop = scroller.scrollHeight * fraction;
+      await frame();
+      await frame();
+      const top = scroller.getBoundingClientRect().top;
+      const left = document.querySelector("#editor .cm-content")!.getBoundingClientRect().left;
+      const line = document.elementFromPoint(left + 20, top + 2)!.closest(".cm-line")!;
+      const box = line.getBoundingClientRect();
+      scroller.scrollTop += box.top + box.height / 2 - top;
+    }, fraction);
+  /** Both show the same section, the preview scrolled. */
+  const together = () =>
+    expect
+      .poll(async () => {
+        const t = await tops();
+        return t.scrolled > 0 && t.editor === t.preview ? t.editor : null;
+      })
+      .not.toBeNull();
+
+  await scrollTo(0.5);
+  await together();
+  const half = (await tops()).editor;
+  expect(half).toBeGreaterThan(20);
+  await scrollTo(0.25);
+  await together();
+  expect((await tops()).editor).toBeLessThan(half);
+
+  await page.evaluate(() => {
+    document.querySelector("#editor .cm-scroller")!.scrollTop = 0;
+  });
+  await expect.poll(async () => (await tops()).scrolled).toBe(0);
+});
+
+test("the preview shows scripts, event attributes and unsafe links as text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.goto("/Tools/notes/");
+  await importNote(
+    page,
+    "Unsafe",
+    [
+      "<script>alert(1)</script>",
+      "",
+      'Inline <img src=x onerror="alert(2)"> tag.',
+      "",
+      "[click](javascript:alert(3))",
+      "",
+      "<javascript:x>",
+      "",
+      "[fine](https://example.com/)",
+    ].join("\n")
+  );
+  await page.locator("#view-preview").click();
+  const preview = page.locator("#preview");
+  await expect(preview).toContainText("<script>alert(1)</script>");
+  await expect(preview).toContainText('<img src=x onerror="alert(2)">');
+  await expect(preview).toContainText("click");
+  await expect(preview).toContainText("javascript:x");
+  await expect(preview.locator("script, img, iframe, [onerror]")).toHaveCount(0);
+  await expect(preview.locator('a[href^="javascript"], a[href^="JAVASCRIPT"]')).toHaveCount(0);
+  await expect(preview.locator(".md-link-blocked", { hasText: "click" })).toHaveAttribute(
+    "title",
+    "javascript:alert(3)"
+  );
+  const fine = preview.getByRole("link", { name: "fine" });
+  await expect(fine).toHaveAttribute("href", "https://example.com/");
+  await expect(fine).toHaveAttribute("rel", "noopener noreferrer");
+  expect(dialogs).toEqual([]);
+});
+
+test("ticking a task in the preview writes [x] into the text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await importNote(page, "Tasks", "- [ ] milk\n- [ ] eggs");
+  await page.locator("#view-split").click();
+  const milk = page.getByRole("checkbox", { name: "milk" });
+  await milk.check();
+  await expect(noteText(page, "Tasks")).toHaveText("- [x] milk- [ ] eggs");
+  await expect(milk).toBeChecked();
+  await expect(page.locator("#save-state")).toHaveText("Saved");
+  expect((await storedNotes(page))[0].text).toBe("- [x] milk\n- [ ] eggs");
+  await milk.uncheck();
+  await expect(noteText(page, "Tasks")).toHaveText("- [ ] milk- [ ] eggs");
+});
+
+const PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+test.describe(() => {
+  // Requests the site's service worker makes would get past page.route in WebKit.
+  test.use({ serviceWorkers: "block" });
+  test("images from the web wait for Show images; images in the note always show", async ({
+    page,
+  }) => {
+    // Nothing leaves the test: the remote image is answered here.
+    await page.route("https://images.example.com/**", (route) =>
+      route.fulfill({ contentType: "image/png", body: Buffer.from(PNG, "base64") })
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/Tools/notes/");
+    await importNote(
+      page,
+      "Pictures",
+      `![dot](data:image/png;base64,${PNG})\n\n![cat](https://images.example.com/cat.png)`
+    );
+    await page.locator("#view-preview").click();
+    const preview = page.locator("#preview");
+    await expect(preview.getByRole("img", { name: "dot" })).toHaveAttribute(
+      "src",
+      `data:image/png;base64,${PNG}`
+    );
+    const off = preview.locator(".md-image-off");
+    await expect(off).toContainText("cat");
+    await expect(off).toContainText("images.example.com");
+    await expect(preview.locator('img[src^="https:"]')).toHaveCount(0);
+
+    await page.locator("#settings-button").click();
+    const images = page.getByRole("switch", { name: "Show images from the web" });
+    await images.click();
+    await expect(images).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    const cat = preview.getByRole("img", { name: "cat" });
+    await expect(cat).toHaveAttribute("src", "https://images.example.com/cat.png");
+    await expect(cat).toHaveAttribute("referrerpolicy", "no-referrer");
+    await expect(off).toHaveCount(0);
+    // Kept in the prefs for the next visit.
+    await page.reload();
+    await expect(page.locator("#preview").getByRole("img", { name: "cat" })).toBeVisible();
+  });
+});
+
+test("Mod-Alt-N opens a new note from anywhere, the title focused", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "First", "text");
+  await page.keyboard.press("ControlOrMeta+Alt+n");
+  await expect(page.locator("#note-title")).toBeFocused();
+  await expect(page.locator("#note-title")).toHaveValue("");
+  await expect(page.locator("#view-edit")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("Second");
+  await expect(rowTitles(page)).toHaveText(["Second", "First"]);
+  // From the search too.
+  await page.locator("#search").focus();
+  await page.keyboard.press("ControlOrMeta+Alt+n");
+  await expect(page.locator("#note-title")).toBeFocused();
+  // A new note left empty is dropped when another opens.
+  await page.locator(".notes-row", { hasText: "First" }).click();
+  await expect(rowTitles(page)).toHaveText(["Second", "First"]);
+});
+
+test("Copy Markdown and Copy formatted put the note on the clipboard", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Only Chromium lets a test grant clipboard access.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await importNote(page, "Copy", "# Title\n\n**bold** text");
+
+  await page.locator("#note-menu-button").click();
+  await page.locator("#copy-item").click();
+  await expect(page.locator("#status-note")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "# Title\n\n**bold** text"
+  );
+
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await page.locator("#note-menu-button").click();
+  await page.locator("#copy-formatted-item").click();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        if (!item?.types.includes("text/html")) return null;
+        return {
+          html: await (await item.getType("text/html")).text(),
+          text: await (await item.getType("text/plain")).text(),
+        };
+      })
+    )
+    .toEqual({
+      html: expect.stringContaining("<strong>bold</strong>"),
+      text: "# Title\n\n**bold** text",
+    });
+});
+
+test("Notes has no automated WCAG A/AA violations in either theme", async ({ page }) => {
+  const scan = async (what: string) => {
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(
+        result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })),
+        `${what} in ${theme}`
+      ).toEqual([]);
+    }
+  };
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await expect(page.locator("#list-empty")).toBeVisible();
+  await scan("the empty list");
+
+  await addNote(page, "Shopping", "milk");
+  await importNote(
+    page,
+    "Everything",
+    [
+      "---",
+      "tags: demo",
+      "---",
+      "# Heading",
+      "",
+      "Some *em*, **strong**, ~~struck~~, `code` and a [link](https://example.com/).",
+      "",
+      "- [ ] a task",
+      "- [x] done",
+      "",
+      "> A quote",
+      "",
+      "| A | B |",
+      "|:--|--:|",
+      "| 1 | 2 |",
+      "",
+      "```js",
+      "const a = 1;",
+      "```",
+      "",
+      "<b>raw</b> and [blocked](javascript:x) and ![remote](https://images.example.com/a.png)",
+    ].join("\n")
+  );
+  await page.locator("#search").fill("milk");
+  await expect(page.locator(".notes-row mark")).toHaveText(["milk"]);
+  await scan("the list with a search");
+  await page.locator("#search").fill("");
+  await expect(page.locator(".notes-row")).toHaveCount(2);
+
+  await page.locator("#view-edit").click();
+  await scan("a note in Edit");
+  await page.locator("#view-split").click();
+  await expect(page.locator("#preview")).toBeVisible();
+  await scan("a note in Split");
+  await page.locator("#view-preview").click();
+  await expect(page.locator("#editor")).toBeHidden();
+  await scan("a note in Preview");
+
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#settings-menu")).toBeVisible();
+  await expect(page.locator("#storage-line")).not.toBeEmpty();
+  await scan("the Settings menu");
+  await page.keyboard.press("Escape");
+  await page.locator("#help-toggle").click();
+  await expect(page.locator("#help")).toBeVisible();
+  await scan("the Help dock");
+  await page.locator("#help-toggle").click();
+  await expect(page.locator("#help")).toBeHidden();
+
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.locator("#list-button").click();
+  await expect(page.locator("#list-pane")).toBeVisible();
+  await scan("the list drawer");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#list-pane")).toBeHidden();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(page.locator("#note-pane")).toBeHidden();
+  await scan("the phone's list");
+  await page.locator(".notes-row", { hasText: "Everything" }).click();
+  await expect(page.locator("#note-pane")).toBeVisible();
+  await scan("the phone's note");
+  await page.locator("#preview-toggle").click();
+  await expect(page.locator("#preview")).toBeVisible();
+  await scan("the phone's note in Preview");
+  await page.locator("#more-button").click();
+  await expect(page.locator("#more-menu")).toBeVisible();
+  await scan("the phone's ⋯ menu");
 });
