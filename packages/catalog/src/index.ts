@@ -184,7 +184,7 @@ export const APPS: readonly ToolsApp[] = [
     tags: ["notes", "markdown", "writing", "preview", "offline"],
     art: true,
     compactHeader: 599,
-    jsBudget: { entryGzip: 200, totalGzip: 200 },
+    jsBudget: { entryGzip: 169, totalGzip: 169 },
     status: "beta",
     listed: true,
   },
