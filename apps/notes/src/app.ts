@@ -277,9 +277,15 @@ export function startApp({ notes, storage }: StartOptions): void {
   }
 
   async function openFromList(id: string) {
+    // From the drawer, the bar may need to take focus if the open note cannot be left.
+    if (drawerOpen) bar.inert = false;
     await session.openNote(id);
-    // Not opened: the bar about the open note's edits has taken focus.
-    if (session.openId !== id) return;
+    // Not opened: the bar about the open note's edits has taken focus, or the status line says
+    // the save failed. The drawer closes so neither is hidden behind it.
+    if (session.openId !== id) {
+      if (drawerOpen) setDrawer(false, !bar.contains(document.activeElement));
+      return;
+    }
     if (drawerOpen) setDrawer(false, true);
     toNote(state.prefs.phoneView);
   }

@@ -956,3 +956,34 @@ test("Notes has no automated WCAG A/AA violations in either theme", async ({ pag
   await expect(page.locator("#more-menu")).toBeVisible();
   await scan("the phone's ⋯ menu");
 });
+
+test("a note chosen in the drawer but refused by the open note's bar closes the drawer", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Other", "text");
+  await addNote(page, "Gone", "base");
+  const narrow = await context.newPage();
+  await narrow.setViewportSize({ width: 700, height: 800 });
+  await narrow.goto("/Tools/notes/");
+  await expect(noteText(narrow, "Gone")).toHaveText("base");
+
+  // Deleted in the other tab, then edited here: the bar waits for a choice.
+  await page.locator("#note-menu-button").click();
+  await page.locator("#delete-item").click();
+  const bar = narrow.locator("#bar");
+  await expect(bar).toContainText("Deleted in another tab");
+  await noteText(narrow, "Gone").click();
+  await narrow.keyboard.press("ControlOrMeta+End");
+  await narrow.keyboard.type(" mine");
+
+  await narrow.locator("#list-button").click();
+  await expect(narrow.locator("#list-pane")).toBeVisible();
+  await narrow.locator(".notes-row", { hasText: "Other" }).click();
+  await expect(narrow.locator("#list-pane")).toBeHidden();
+  await expect(bar.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await expect(narrow.locator("#note-title")).toHaveValue("Gone");
+  await narrow.close();
+});
