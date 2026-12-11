@@ -16,7 +16,7 @@ export interface ListOptions {
   onOpen(id: string): void;
   /** The search changed, once typing paused. */
   onSearch(query: string): void;
-  /** Escape in an empty search field: back to the note. */
+  /** Escape in an empty search field: back to the note, or the drawer closes. */
   onLeaveSearch(): void;
   onNew(): void;
   onImport(): void;
@@ -41,6 +41,8 @@ export interface NoteList {
   /** The open note's row title follows the title field as it is typed. */
   showTitle(id: string, note: { title: string; text: string }): void;
   focusSearch(): void;
+  /** Focus on the open note's row, or the first, or the search field when there are none. */
+  focusRow(): void;
   setQuery(query: string): void;
 }
 
@@ -243,6 +245,13 @@ export function createList(options: ListOptions): NoteList {
     focusSearch() {
       search.focus();
       search.select();
+    },
+    focusRow() {
+      const row =
+        list.querySelector<HTMLElement>('.notes-row[aria-current="true"]') ??
+        list.querySelector<HTMLElement>(".notes-row");
+      if (row) row.focus();
+      else search.focus();
     },
     setQuery(query) {
       search.value = query;

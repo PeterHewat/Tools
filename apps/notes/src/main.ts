@@ -17,7 +17,9 @@ function stopControls() {
     "view-edit",
     "view-split",
     "view-preview",
+    "preview-toggle",
     "settings-button",
+    "more-button",
   ])
     byId<HTMLButtonElement>(id).disabled = true;
 }

@@ -19,13 +19,15 @@ body {
   flex-wrap: nowrap;
 }
 
-/* The phone's Preview toggle and the "⋯" menu: shown only where the bar folds (Task 14). */
+/* The phone's Preview toggle and the "⋯" menu: shown only on a phone (see Widths). */
 .notes-preview-toggle,
 .notes-more-button {
   display: none;
 }
 
-.notes-settings {
+/* Settings, and "⋯" holding them on a phone. */
+.notes-settings,
+.notes-more {
   width: 280px;
 }
 
@@ -73,10 +75,6 @@ body {
 .notes-list-pane.dragging {
   outline: 2px dashed var(--accent);
   outline-offset: -4px;
-}
-
-.notes-list-hidden .notes-list-pane {
-  display: none;
 }
 
 .notes-list-head {
@@ -201,6 +199,8 @@ body {
   min-width: 0;
   min-height: 0;
   background: var(--bg);
+  /* Split is offered by the note area's width, not the window's (see Widths). */
+  container: note / inline-size;
 }
 
 .notes-preview-placeholder {
@@ -319,6 +319,89 @@ body {
 
 .notes-save-error.notes-failed {
   color: var(--danger);
+}
+
+/* ---------- Widths ----------
+   The numbers are PHONE, DRAWER and SPLIT in lib/layout.ts (a test keeps them together). */
+
+/* The list beside the note, unless List hid it. */
+@media (width >= 760px) {
+  .notes-list-hidden .notes-list-pane {
+    display: none;
+  }
+}
+
+/* Split with no room for both: the editor alone, as Edit (app.ts shows the buttons so). */
+@container note (width < 760px) {
+  .notes[data-view="split"] .notes-preview-host {
+    display: none;
+  }
+}
+
+/* The list as a drawer over the note, opened by List; the shade over the note closes it. */
+@media (600px <= width < 760px) {
+  .notes {
+    position: relative;
+  }
+
+  .notes-list-pane {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    box-shadow: 0 0 24px rgb(0 0 0 / 35%);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.18s ease,
+      visibility 0s linear 0.18s;
+  }
+
+  .notes-drawer-open .notes-list-pane {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.18s ease;
+  }
+
+  .notes-drawer-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgb(0 0 0 / 30%);
+  }
+}
+
+/* A phone: one screen at a time, the list first (body[data-screen], set by app.ts). The bar reads
+   ‹, List, New note, Preview, "⋯", the theme switch and Help; Settings are in "⋯". */
+@media (width < 600px) {
+  .notes-views,
+  .notes-settings-button {
+    display: none;
+  }
+
+  .notes-preview-toggle,
+  .notes-more-button {
+    display: inline-flex;
+  }
+
+  .notes-list-pane {
+    flex: 1;
+    width: auto;
+    border-right: 0;
+  }
+
+  body:not([data-screen="note"]) :is(#list-button, .notes-preview-toggle),
+  body[data-screen="note"] .notes-list-pane,
+  body:not([data-screen="note"]) .notes-pane {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-list-pane,
+  .notes-drawer-open .notes-list-pane {
+    transition: none;
+  }
 }
 
 /* ---------- The bar ---------- */

@@ -282,3 +282,170 @@ test("a deleted note kept by a third tab turns the bar into a conflict, never ov
   await keeping.close();
   await editing.close();
 });
+
+test("between the phone and the wide layout the list is a drawer over the note", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Shopping", "milk");
+  await addNote(page, "Errands", "post");
+  await page.setViewportSize({ width: 700, height: 800 });
+  const listPane = page.locator("#list-pane");
+  const listButton = page.locator("#list-button");
+  await expect(listPane).toBeHidden();
+  await expect(listButton).toHaveAttribute("aria-pressed", "false");
+
+  // List opens it, with focus on the open note's row; Escape closes it, focus back on List.
+  await listButton.click();
+  await expect(listPane).toBeVisible();
+  await expect(listButton).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".notes-row", { hasText: "Errands" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(listPane).toBeHidden();
+  await expect(listButton).toBeFocused();
+
+  // A tap on the note beside it closes it too, and opens nothing.
+  await listButton.click();
+  await page.mouse.click(650, 400);
+  await expect(listPane).toBeHidden();
+  await expect(listButton).toBeFocused();
+  await expect(page.locator("#note-title")).toHaveValue("Errands");
+
+  // Choosing a note opens it and closes the drawer.
+  await listButton.click();
+  await page.locator(".notes-row", { hasText: "Shopping" }).click();
+  await expect(page.locator("#note-title")).toHaveValue("Shopping");
+  await expect(listPane).toBeHidden();
+  await expect(listButton).toBeFocused();
+  // The list hidden here is not remembered: the wide layout still shows it.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(listPane).toBeVisible();
+});
+
+test("Split is offered by the note area's width, and shows as Edit without room", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Wide", "# Heading");
+  await page.locator("#view-split").click();
+  const split = page.locator("#view-split");
+  const preview = page.locator("#preview");
+  await expect(preview).toBeVisible();
+  await expect(page.locator("#editor")).toBeVisible();
+
+  // 900px less the 280px list leaves the note 620px: Split shows as Edit.
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(split).toBeHidden();
+  await expect(page.locator("#view-edit")).toHaveAttribute("aria-pressed", "true");
+  await expect(preview).toBeHidden();
+  await expect(page.locator("#editor")).toBeVisible();
+
+  // Hiding the list gives the note the whole 900px: Split again, as chosen.
+  await page.locator("#list-button").click();
+  await expect(split).toBeVisible();
+  await expect(split).toHaveAttribute("aria-pressed", "true");
+  await expect(preview).toBeVisible();
+  await page.locator("#list-button").click();
+  await expect(split).toBeHidden();
+  // Still Split once there is room: the choice was kept.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(split).toHaveAttribute("aria-pressed", "true");
+  await expect(preview).toBeVisible();
+});
+
+test("on a phone: one screen at a time, Back from a note, and the bar on one row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Shopping", "- milk");
+  await page.setViewportSize({ width: 320, height: 640 });
+  const fit = () =>
+    page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>("[data-tools-header]")!;
+      return {
+        header: header.scrollWidth <= header.clientWidth && header.offsetHeight < 60,
+        page: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      };
+    });
+
+  // The list first: no List or Preview, "⋯" in place of Settings.
+  const listButton = page.locator("#list-button");
+  const toggle = page.locator("#preview-toggle");
+  await expect(page.locator("#list-pane")).toBeVisible();
+  await expect(page.locator("#note-pane")).toBeHidden();
+  await expect(listButton).toBeHidden();
+  await expect(toggle).toBeHidden();
+  await expect(page.locator(".notes-views")).toBeHidden();
+  await expect(page.locator("#settings-button")).toBeHidden();
+  await expect(page.locator("#theme-toggle")).toBeVisible();
+  await expect(page.locator("#help-toggle")).toBeVisible();
+  expect(await fit()).toEqual({ header: true, page: true });
+
+  // "⋯" holds Settings.
+  await page.locator("#more-button").click();
+  const more = page.locator("#more-menu");
+  await expect(more.getByRole("menuitemradio", { name: "Title" })).toBeVisible();
+  await expect(more.getByRole("switch", { name: "Show images from the web" })).toBeVisible();
+  await expect(more.locator("#storage-line")).not.toBeEmpty();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeHidden();
+
+  // Opening a note takes the screen, in Edit, as a history entry Back returns from.
+  await page.locator(".notes-row", { hasText: "Shopping" }).click();
+  await expect(page.locator("#note-pane")).toBeVisible();
+  await expect(page.locator("#list-pane")).toBeHidden();
+  await expect(listButton).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#editor")).toBeVisible();
+  expect(await fit()).toEqual({ header: true, page: true });
+  // The bar's order: ‹, List, New note, Preview, ⋯, theme, Help.
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-tools-header] :is(a, button)")]
+      .filter((el) => el.getBoundingClientRect().width > 0 && !el.closest(".ui-menu"))
+      .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+      .map((el) => el.id || el.className.split(" ")[0])
+  );
+  expect(order).toEqual([
+    "ui-home",
+    "list-button",
+    "new-button",
+    "preview-toggle",
+    "more-button",
+    "theme-toggle",
+    "help-toggle",
+  ]);
+  await page.goBack();
+  await expect(page.locator("#list-pane")).toBeVisible();
+  await expect(page.locator("#note-pane")).toBeHidden();
+
+  // Preview is remembered for the next note opened on the phone; List returns to the list too.
+  await page.locator(".notes-row", { hasText: "Shopping" }).click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#preview")).toBeVisible();
+  await expect(page.locator("#editor")).toBeHidden();
+  await listButton.click();
+  await expect(page.locator("#list-pane")).toBeVisible();
+  await expect(page.locator(".notes-row", { hasText: "Shopping" })).toBeFocused();
+  await page.locator(".notes-row", { hasText: "Shopping" }).click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#preview")).toBeVisible();
+  await page.reload();
+  // After a reload on the note's entry, the note is still the screen.
+  await expect(page.locator("#note-pane")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(page.locator("#list-pane")).toBeVisible();
+
+  // A new note opens in Edit, whatever the phone's view.
+  await page.locator("#new-button").click();
+  await expect(page.locator("#note-title")).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#editor")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#list-pane")).toBeVisible();
+  expect(await fit()).toEqual({ header: true, page: true });
+});

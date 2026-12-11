@@ -53,6 +53,8 @@ export interface SessionOptions {
   setPrefs(change: Partial<Prefs>): void;
   setView(view: View, remember?: boolean): void;
   renderList(): void;
+  /** A note was put in the pane, or the pane closed. */
+  onShow(): void;
   /** The notes in the order the list shows them. */
   shown(): readonly NoteRecord[];
 }
@@ -272,6 +274,7 @@ export function createSession(o: SessionOptions): NoteSession {
     }
     keepDraft();
     o.renderList();
+    o.onShow();
   }
 
   const sessionOf = (note: NoteRecord): Session => ({

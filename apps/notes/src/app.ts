@@ -1,8 +1,9 @@
 /**
  * The running app: the notes as stored, the prefs, the search and the view; the header, Settings
- * and the keys; and the wiring between the list (`list.ts`), the note (`note-pane.ts`), the open
- * note's saving (`session.ts`) and files in and out (`files.ts`). Without storage it keeps one
- * note in the tab's draft and nothing else.
+ * and the keys; the layouts by width (the list beside the note, as a drawer, or the phone's one
+ * screen at a time with its history entries); and the wiring between the list (`list.ts`), the
+ * note (`note-pane.ts`), the open note's saving (`session.ts`) and files in and out
+ * (`files.ts`). Without storage it keeps one note in the tab's draft and nothing else.
  */
 import {
   bindMenu,
@@ -17,10 +18,20 @@ import {
 import { createFiles } from "./files.js";
 import { DRAFT_VERSION, readNotesDraft } from "./lib/draft.js";
 import { isNewNoteKey } from "./lib/keys.js";
+import {
+  DRAWER,
+  isNoteEntry,
+  type Layout,
+  PHONE,
+  type Screen,
+  screenFor,
+  shownView,
+  SPLIT,
+} from "./lib/layout.js";
 import { storageLines, textBytes } from "./lib/page.js";
 import { loadPrefs, type Prefs, savePrefs } from "./lib/prefs.js";
 import { matches, queryWords, sortNotes, type Sort } from "./lib/search.js";
-import type { NoteRecord, View } from "./lib/types.js";
+import type { NoteRecord, PhoneView, View } from "./lib/types.js";
 import { createBars, createList } from "./list.js";
 import { createNotePane } from "./note-pane.js";
 import { type AppState, createSession } from "./session.js";
@@ -56,15 +67,18 @@ export function startApp({ notes, storage }: StartOptions): void {
   const bars = createBars();
 
   const list = createList({
-    onOpen: (id) => void session.openNote(id),
+    onOpen: (id) => void openFromList(id),
     onSearch: (q) => {
       state.query = q;
       state.words = queryWords(q);
       renderList();
       session.keepDraft();
     },
-    onLeaveSearch: () => pane.focusNote(),
-    onNew: () => void session.newNote(),
+    onLeaveSearch: () => {
+      if (drawerOpen) setDrawer(false, true);
+      else if (noteShown()) pane.focusNote();
+    },
+    onNew: () => void newNote(),
     onImport: () => void files.importFiles(),
     onExportAll: () => void files.exportAllNotes(),
   });
@@ -114,33 +128,175 @@ export function startApp({ notes, storage }: StartOptions): void {
     });
   }
 
-  const session = createSession({ state, pane, bars, setPrefs, setView, renderList, shown });
+  const session = createSession({
+    state,
+    pane,
+    bars,
+    setPrefs,
+    setView,
+    renderList,
+    onShow: followOpen,
+    shown,
+  });
   const files = createFiles({ state, session, pane, bars, setPrefs, renderList });
+
+  // ---- Widths ----
+
+  // The same widths as styles.css's media queries (lib/layout.ts).
+  const phoneQuery = matchMedia(`(width < ${PHONE}px)`);
+  const drawerQuery = matchMedia(`(width < ${DRAWER}px)`);
+  const layout = (): Layout =>
+    phoneQuery.matches ? "phone" : drawerQuery.matches ? "drawer" : "wide";
+  let drawerOpen = false;
+  let screen: Screen = "list";
+  /** The view the open note shows on a phone. */
+  let phoneView: PhoneView = state.prefs.phoneView;
+  /** False on the phone's list screen, where the note is out of sight. */
+  const noteShown = () => layout() !== "phone" || screen === "note";
+  const notePane = byId("note-pane");
+  let splitRoom = notePane.getBoundingClientRect().width >= SPLIT;
 
   // ---- Views and the list ----
 
   const viewButtons = VIEWS.map((v) => byId<HTMLButtonElement>(`view-${v}`));
+  const splitButton = byId<HTMLButtonElement>("view-split");
+  const previewToggle = byId<HTMLButtonElement>("preview-toggle");
+
+  /** The note in the view its width allows, and the buttons saying which. */
+  function showView() {
+    const shownNow = shownView({ layout: layout(), view: state.view, phoneView, splitRoom });
+    pane.setView(shownNow);
+    for (const b of viewButtons) setPressed(b, b.dataset.view === shownNow);
+    splitButton.hidden = !splitRoom;
+    setPressed(previewToggle, phoneView === "preview");
+  }
 
   function setView(next: View, remember = true) {
     state.view = next;
-    pane.setView(next);
-    for (const b of viewButtons) setPressed(b, b.dataset.view === next);
     if (remember && state.prefs.view !== next) setPrefs({ view: next });
+    showView();
     session.keepDraft();
   }
   for (const b of viewButtons) b.addEventListener("click", () => setView(b.dataset.view as View));
 
+  /** The phone's Edit or Preview, kept for the next note opened there. */
+  function setPhoneView(next: PhoneView) {
+    phoneView = next;
+    if (state.prefs.phoneView !== next) setPrefs({ phoneView: next });
+    showView();
+  }
+  previewToggle.addEventListener("click", () =>
+    setPhoneView(phoneView === "preview" ? "edit" : "preview")
+  );
+
+  // The note area's width decides whether Split has room (the container query in styles.css).
+  new ResizeObserver(([entry]) => {
+    const room = entry.contentRect.width >= SPLIT;
+    if (room === splitRoom) return;
+    splitRoom = room;
+    showView();
+  }).observe(notePane);
+
+  /** List is pressed while the list shows: beside the note, as the open drawer. */
+  function showListPressed() {
+    const l = layout();
+    setPressed(listButton, l === "wide" ? state.prefs.list : l === "drawer" && drawerOpen);
+  }
+
   function showList(on: boolean) {
     main.classList.toggle("notes-list-hidden", !on);
-    setPressed(listButton, on);
+    showListPressed();
   }
+
+  /** The drawer opens with focus on the open note's row; closing hands focus back to List. */
+  function setDrawer(open: boolean, focusList = false) {
+    drawerOpen = open;
+    main.classList.toggle("notes-drawer-open", open);
+    showListPressed();
+    if (open) list.focusRow();
+    else if (focusList) listButton.focus();
+  }
+  // A tap on the shade over the note (main's own ::after) closes the drawer.
+  main.addEventListener("click", (e) => {
+    if (drawerOpen && e.target === main) setDrawer(false, true);
+  });
+
+  function setScreen(next: Screen) {
+    screen = next;
+    document.body.dataset.screen = next;
+    showListPressed();
+  }
+
+  /**
+   * On a phone the note just opened takes the screen, in the view given, as a history entry the
+   * browser's Back returns from.
+   */
+  function toNote(view: PhoneView) {
+    if (layout() !== "phone") return;
+    phoneView = view;
+    showView();
+    const entry = { notesNote: session.openId };
+    if (screen === "note") history.replaceState(entry, "");
+    else history.pushState(entry, "");
+    setScreen("note");
+  }
+
+  /** Back to the phone's list, leaving the note's history entry; focus on the note's row. */
+  function toList() {
+    const was = screen;
+    setScreen("list");
+    if (layout() === "phone") list.focusRow();
+    if (was === "note" && isNoteEntry(history.state)) history.back();
+  }
+  window.addEventListener("popstate", () => {
+    const was = screen;
+    setScreen(screenFor(history.state, session.openId));
+    if (was === "note" && screen === "list" && layout() === "phone") list.focusRow();
+  });
+
+  /** The session put another note in the pane, or none: the phone's entry follows. */
+  function followOpen() {
+    if (screen !== "note") return;
+    if (session.openId === null) toList();
+    else if (isNoteEntry(history.state) && history.state.notesNote !== session.openId)
+      history.replaceState({ notesNote: session.openId }, "");
+  }
+
+  async function openFromList(id: string) {
+    await session.openNote(id);
+    // Not opened: the bar about the open note's edits has taken focus.
+    if (session.openId !== id) return;
+    if (drawerOpen) setDrawer(false, true);
+    toNote(state.prefs.phoneView);
+  }
+
+  async function newNote() {
+    if (!storage) return;
+    if (drawerOpen) setDrawer(false);
+    const phone = layout() === "phone";
+    const from = screen;
+    // On the screen before the title field takes focus; a new note opens in Edit.
+    if (phone) {
+      phoneView = "edit";
+      setScreen("note");
+    }
+    await session.newNote();
+    if (!phone || from === "note") return;
+    if (session.openId === null) setScreen("list");
+    else history.pushState({ notesNote: session.openId }, "");
+  }
+
   listButton.addEventListener("click", () => {
-    setPrefs({ list: !state.prefs.list });
-    showList(state.prefs.list);
+    const l = layout();
+    if (l === "wide") {
+      setPrefs({ list: !state.prefs.list });
+      showList(state.prefs.list);
+    } else if (l === "drawer") setDrawer(!drawerOpen);
+    else toList();
   });
 
   newButton.title = mac ? "New note (⌘⌥N)" : "New note (Ctrl+Alt+N)";
-  newButton.addEventListener("click", () => void session.newNote());
+  newButton.addEventListener("click", () => void newNote());
 
   // Files dropped on the list are imported.
   if (storage) onFileDrop(byId("list-pane"), (dropped) => void files.importFiles(dropped));
@@ -187,18 +343,45 @@ export function startApp({ notes, storage }: StartOptions): void {
       ...lines.map((line) => Object.assign(document.createElement("p"), { textContent: line }))
     );
   }
-  bindMenu(byId("settings-button"), byId("settings-menu"), {
+  const settingsMenu = byId("settings-menu");
+  const moreMenu = byId("more-menu");
+  const settings = bindMenu(byId("settings-button"), settingsMenu, {
     align: "end",
     onOpen: () => void showStorage(),
   });
+  const more = bindMenu(byId("more-button"), moreMenu, {
+    align: "end",
+    onOpen: () => void showStorage(),
+  });
+  /** On a phone the Settings cog folds into "⋯": its items move there, and back. */
+  function placeSettings() {
+    settings.close();
+    more.close();
+    const [from, to] = layout() === "phone" ? [settingsMenu, moreMenu] : [moreMenu, settingsMenu];
+    to.append(...from.childNodes);
+  }
+
+  function changeLayout() {
+    if (drawerOpen) setDrawer(false);
+    placeSettings();
+    showView();
+    showListPressed();
+  }
+  phoneQuery.addEventListener("change", changeLayout);
+  drawerQuery.addEventListener("change", changeLayout);
 
   // ---- Keys, other tabs and leaving the page ----
 
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || composing(e)) return;
+    if (e.key === "Escape" && drawerOpen) {
+      e.preventDefault();
+      setDrawer(false, true);
+      return;
+    }
     if (isNewNoteKey(e, mac)) {
       e.preventDefault();
-      void session.newNote();
+      void newNote();
       return;
     }
     const mod = mac ? e.metaKey : e.ctrlKey;
@@ -210,14 +393,18 @@ export function startApp({ notes, storage }: StartOptions): void {
       void session.saveNow();
     } else if (key === "k") {
       e.preventDefault();
-      if (!state.prefs.list) {
+      const l = layout();
+      if (l === "phone") toList();
+      else if (l === "drawer") setDrawer(true);
+      else if (!state.prefs.list) {
         setPrefs({ list: true });
         showList(true);
       }
       list.focusSearch();
-    } else if (key === "e" && session.openId) {
+    } else if (key === "e" && session.openId && noteShown()) {
       e.preventDefault();
-      setView(state.view === "preview" ? "edit" : "preview");
+      if (layout() === "phone") setPhoneView(phoneView === "preview" ? "edit" : "preview");
+      else setView(state.view === "preview" ? "edit" : "preview");
       pane.focusNote();
     }
   });
@@ -238,6 +425,7 @@ export function startApp({ notes, storage }: StartOptions): void {
 
   showList(state.prefs.list);
   showSort();
+  placeSettings();
   list.setQuery(query);
   setView(state.view, false);
   newButton.disabled = !storage;
@@ -248,4 +436,7 @@ export function startApp({ notes, storage }: StartOptions): void {
       { label: "Download .md", icon: "export", run: () => files.downloadNote() },
     ]);
   session.start(draft);
+  // A reload on a note's history entry comes back to that note; otherwise the list is first.
+  setScreen(screenFor(history.state, session.openId));
+  if (screen === "list" && isNoteEntry(history.state)) history.replaceState(null, "");
 }
