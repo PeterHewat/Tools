@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { readDraft } from "@tools/ui";
 import { stored } from "./test-idb.js";
+import { DRAFT_VERSION, readNotesDraft } from "./lib/draft.js";
 import { readPrefs } from "./lib/prefs.js";
 import { encodeRecord } from "./lib/records.js";
 import type { NoteRecord } from "./lib/types.js";
@@ -153,5 +155,23 @@ describe("another tab's change", () => {
     await press("Use theirs");
     expect(bars.has("conflict")).toBe(false);
     expect(pane.editor.text).toBe("theirs");
+  });
+});
+
+describe("the tab's draft", () => {
+  test("keeps whether the open note is new here, and when it was made", async () => {
+    const { session } = await setUp([note("a")], "a");
+    await session.newNote();
+    session.keepDraft();
+    const kept = readNotesDraft(readDraft("notes", DRAFT_VERSION).value);
+    expect(kept?.id).toBe(session.openId);
+    expect(kept?.fresh).toBe(true);
+    expect(typeof kept?.created).toBe("number");
+    await session.openNote("a");
+    expect(readNotesDraft(readDraft("notes", DRAFT_VERSION).value)).toMatchObject({
+      id: "a",
+      fresh: false,
+      created: 1,
+    });
   });
 });

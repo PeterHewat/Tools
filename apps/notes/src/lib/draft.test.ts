@@ -10,7 +10,16 @@ describe("notes draft", () => {
     expect(read()).toBeNull();
   });
   test("round trip with edits", () => {
-    const d = { id: "a", rev: 2, view: "preview" as const, search: "q", title: "T", text: "x" };
+    const d = {
+      id: "a",
+      rev: 2,
+      view: "preview" as const,
+      search: "q",
+      fresh: true,
+      created: 1234,
+      title: "T",
+      text: "x",
+    };
     expect(writeNotesDraft(d)).toEqual({ kept: true });
     expect(read()).toEqual(d);
   });
@@ -18,20 +27,40 @@ describe("notes draft", () => {
     writeNotesDraft({ id: null, rev: 0, view: "edit", search: "" });
     expect(read()).toEqual({ id: null, rev: 0, view: "edit", search: "" });
   });
-  test("too large keeps only id, rev, view, search", () => {
+  test("too large keeps all but the edits", () => {
     const d = {
       id: "a",
       rev: 2,
       view: "split" as const,
       search: "q",
+      fresh: false,
+      created: 7,
       title: "T",
       text: "x".repeat(MAX_DRAFT + 10),
     };
     expect(writeNotesDraft(d)).toEqual({ kept: false });
-    expect(read()).toEqual({ id: "a", rev: 2, view: "split", search: "q" });
+    expect(read()).toEqual({
+      id: "a",
+      rev: 2,
+      view: "split",
+      search: "q",
+      fresh: false,
+      created: 7,
+    });
   });
   test("reads field by field", () => {
-    expect(readNotesDraft({ id: 5, rev: -1, view: "x", search: 3, title: 1, text: "t" })).toEqual({
+    expect(
+      readNotesDraft({
+        id: 5,
+        rev: -1,
+        view: "x",
+        search: 3,
+        fresh: "yes",
+        created: Number.NaN,
+        title: 1,
+        text: "t",
+      })
+    ).toEqual({
       id: null,
       rev: 0,
       view: "split",

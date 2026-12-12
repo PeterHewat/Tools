@@ -164,6 +164,56 @@ describe("restoreOpen with unsaved edits", () => {
     expect(r).toMatchObject({ id: "a", rev: 3, dirty: true, fresh: false, created: 5000 });
   });
 
+  test("a new note emptied, its record dropped as the tab went: an empty new note again", () => {
+    // Typed (stored at rev 1), cleared, reloaded before the save: the empty record was deleted.
+    const r = restoreOpen({
+      ...base,
+      draft: draft({ id: "n", rev: 1, fresh: true, created: 42, title: "", text: "" }),
+    });
+    expect(r).toEqual({
+      id: "n",
+      rev: 0,
+      created: 42,
+      title: "",
+      text: "",
+      dirty: false,
+      fresh: true,
+    });
+  });
+
+  test("a new note stored, edited, reloaded: still new, its creation time kept", () => {
+    const notes = [note("n", { rev: 2, title: "", text: "a" })];
+    const r = restoreOpen({
+      ...base,
+      notes,
+      draft: draft({ id: "n", rev: 2, fresh: true, created: 100, title: "", text: "ab" }),
+    });
+    expect(r).toMatchObject({ id: "n", rev: 2, dirty: true, fresh: true, created: 100 });
+  });
+
+  test("a new note with text, deleted elsewhere: its save finds it deleted", () => {
+    const r = restoreOpen({
+      ...base,
+      draft: draft({ id: "n", rev: 2, fresh: true, created: 42, title: "", text: "x" }),
+    });
+    expect(r).toEqual({
+      id: "n",
+      rev: 2,
+      created: 42,
+      title: "",
+      text: "x",
+      dirty: true,
+      fresh: true,
+    });
+  });
+
+  test("a draft without the new-note flag reads it from the rev", () => {
+    const r = restoreOpen({ ...base, draft: draft({ id: "a", rev: 3, title: "A", text: "x" }) });
+    expect(r?.fresh).toBe(false);
+    const n = restoreOpen({ ...base, draft: draft({ id: "n", rev: 0, title: "", text: "x" }) });
+    expect(n?.fresh).toBe(true);
+  });
+
   test("edits without an ID get a new one", () => {
     const r = restoreOpen({ ...base, draft: draft({ title: "T", text: "x" }) });
     expect(r).toMatchObject({ id: "new-id", rev: 0, dirty: true, fresh: true });

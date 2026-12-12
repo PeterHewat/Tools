@@ -11,6 +11,13 @@ export interface NotesDraft {
   rev: number;
   view: View;
   search: string;
+  /**
+   * Made with New note in this tab, so dropped when left empty. A draft without it reads it from
+   * the rev: a new note is at 0 until its first save.
+   */
+  fresh?: boolean;
+  /** When the open note was made, kept for one whose record is gone by the reload. */
+  created?: number;
   /** Unsaved edits, when there are any. */
   title?: string;
   text?: string;
@@ -28,15 +35,18 @@ export function readNotesDraft(value: Record<string, unknown> | null): NotesDraf
     view: value.view === "edit" || value.view === "preview" ? value.view : "split",
     search: typeof value.search === "string" ? value.search : "",
   };
+  if (typeof value.fresh === "boolean") draft.fresh = value.fresh;
+  if (typeof value.created === "number" && Number.isFinite(value.created))
+    draft.created = value.created;
   if (typeof value.title === "string") draft.title = value.title;
   if (typeof value.text === "string") draft.text = value.text;
   return draft;
 }
 
-/** Keeps the draft. One over the limit keeps only the note, rev, view and search: `kept` false. */
+/** Keeps the draft. One over the limit keeps all but the edits: `kept` false. */
 export function writeNotesDraft(d: NotesDraft): { kept: boolean } {
   if (writeDraft("notes", DRAFT_VERSION, { ...d })) return { kept: true };
-  const { id, rev, view, search } = d;
-  writeDraft("notes", DRAFT_VERSION, { id, rev, view, search });
+  const { title: _title, text: _text, ...rest } = d;
+  writeDraft("notes", DRAFT_VERSION, rest);
   return { kept: false };
 }

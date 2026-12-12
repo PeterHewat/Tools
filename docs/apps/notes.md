@@ -97,11 +97,12 @@ when Mod-S is pressed. Saves run one at a time. The status line says **Saving…
 when the store refuses, an alert says "Not saved — Storage is full" (or "Storage is not
 available") with **Retry** and **Download .md**, and every later change retries after its pause.
 A note that cannot be left (its save failed, or a bar waits for a choice) stays open; a bar
-waiting for a choice takes focus. Until a save succeeds, the unsaved title and text are also kept in the tab's draft
-(`writeDraft`), so a reload or crash restores them and saves again against the revision they had.
-A reloaded draft equal to what is stored opens clean, so a save that landed before a crash is not
-taken for a conflict with itself. A draft over the 2 MB limit keeps only the note's ID, base `rev`,
-the view and the search, and the status line adds "Not kept in this tab".
+waiting for a choice takes focus. Until a save succeeds, the unsaved title and text are also kept
+in the tab's draft (`writeDraft`), so a reload or crash restores them and saves again against the
+revision they had. A reloaded draft equal to what is stored opens clean, so a save that landed
+before a crash is not taken for a conflict with itself. A new note emptied just before a reload
+reopens as an empty new note, not as one deleted in another tab. A draft over the 2 MB limit keeps
+all but the unsaved title and text, and the status line adds "Not kept in this tab".
 
 ### Search
 
@@ -262,8 +263,9 @@ or unknown: `sort` (`"changed"`, `"created"`, `"title"`; default `"changed"`), `
 `"preview"`; default `"edit"`, the view an existing note opens in on the phone), `list` (shown or
 not, default `true`), `images` (default `false`), `lastNote` (the note a new tab opens) and
 `lastExport` (`YYYY-MM-DD`, a real date). The tab's draft (`readDraft("notes", 1)`, read field by
-field) keeps the open note's ID, its base `rev`, the view, the search, and any unsaved title and
-text. A tab opens the note its draft names, with its edits, else `lastNote`, else the first in the
+field) keeps the open note's ID, its base `rev`, whether it was made with New note in this tab
+(`fresh`; a draft without it takes a note at `rev` 0 as new) and when (`created`), the view, the
+search, and any unsaved title and text. A tab opens the note its draft names, with its edits, else `lastNote`, else the first in the
 sort.
 
 **Saved format.** The store fails closed on a record whose `v` is not `STORED_VERSION`, or that
@@ -561,8 +563,8 @@ copies; axe in both themes.
   task it ticks, rather than "checkbox" down the list.
 - **Imports keep their dates, and the first added note opens.** A restored backup should sort as
   it was; the summary bar says what arrived and opening the first shows where.
-- **A draft over 2 MB keeps only the note, `rev`, view and search.** The tab still reopens the
-  right note as it was, and the status line says the text is not kept rather than failing quietly.
+- **A draft over 2 MB keeps all but the unsaved text.** The tab still reopens the right note as
+  it was, and the status line says the text is not kept rather than failing quietly.
 - **The list beside the note from 760px, a drawer from 600px, Split by a container query.**
   Whether Split fits depends on the note area, not the window, and every figure is measured on
   the build rather than guessed.

@@ -126,6 +126,10 @@ export function createSession(o: SessionOptions): NoteSession {
       view: state.view,
       search: state.query,
     };
+    if (s) {
+      d.fresh = s.fresh;
+      d.created = s.created;
+    }
     if (s && (s.dirty || !storage)) {
       d.title = pane.title.value;
       d.text = pane.editor.text;
