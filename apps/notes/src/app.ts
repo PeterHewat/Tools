@@ -28,7 +28,7 @@ import {
   shownView,
   SPLIT,
 } from "./lib/layout.js";
-import { storageLines, textBytes } from "./lib/page.js";
+import { noStorageMessage, storageLines, textBytes } from "./lib/page.js";
 import { loadPrefs, type Prefs, savePrefs } from "./lib/prefs.js";
 import { matches, queryWords, sortNotes, type Sort } from "./lib/search.js";
 import type { NoteRecord, PhoneView, View } from "./lib/types.js";
@@ -43,9 +43,11 @@ export interface StartOptions {
   notes: NoteRecord[];
   /** False when the browser has no IndexedDB: one note, kept in the tab's draft only. */
   storage: boolean;
+  /** Why the store could not be opened, when `storage` is false. */
+  storageError?: unknown;
 }
 
-export function startApp({ notes, storage }: StartOptions): void {
+export function startApp({ notes, storage, storageError }: StartOptions): void {
   const prefs = loadPrefs();
   const stored = readDraft("notes", DRAFT_VERSION);
   const draft = stored.error ? null : readNotesDraft(stored.value);
@@ -458,7 +460,7 @@ export function startApp({ notes, storage }: StartOptions): void {
   // Without a store there is nothing to delete from; the note stays until the tab closes.
   byId<HTMLButtonElement>("delete-item").hidden = !storage;
   if (!storage)
-    bars.set("storage", "This browser is not keeping notes. Download to keep this one.", [
+    bars.set("storage", noStorageMessage(storageError), [
       { label: "Download .md", icon: "export", run: () => files.downloadNote() },
     ]);
   session.start(draft);

@@ -16,6 +16,17 @@ export function saveFailureReason(error: unknown): string {
   return name === "QuotaExceededError" ? "Storage is full" : "Storage is not available";
 }
 
+/**
+ * The bar when the note store cannot be opened (no IndexedDB, blocked site data, some private
+ * windows), naming why when the browser said.
+ */
+export function noStorageMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const reason = raw.trim();
+  const said = reason === "" ? "" : /[.!?]$/.test(reason) ? `${reason} ` : `${reason}. `;
+  return `This browser is not keeping notes. ${said}Download to keep this one.`;
+}
+
 /** The list's footer. */
 export const exportLine = (lastExport: string | null): string =>
   lastExport ? `Last export ${lastExport}` : "Never exported";

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   countLine,
   exportLine,
+  noStorageMessage,
   rowLine,
   saveFailureReason,
   storageLines,
@@ -84,5 +85,25 @@ describe("rowLine", () => {
     const line = "a".repeat(159) + "😀" + "b";
     const cut = rowLine({ title: "t", text: line }, []).text;
     expect(cut).toBe("a".repeat(159) + "…");
+  });
+});
+
+describe("noStorageMessage", () => {
+  test("names why the store could not be opened", () => {
+    expect(noStorageMessage(new Error("This browser has no IndexedDB storage."))).toBe(
+      "This browser is not keeping notes. This browser has no IndexedDB storage. Download to keep this one."
+    );
+    expect(noStorageMessage(new DOMException("The user denied permission", "UnknownError"))).toBe(
+      "This browser is not keeping notes. The user denied permission. Download to keep this one."
+    );
+  });
+  test("without a reason, the plain message", () => {
+    for (const e of [new Error(""), null, undefined, "  "])
+      expect(noStorageMessage(e)).toBe(
+        "This browser is not keeping notes. Download to keep this one."
+      );
+    expect(noStorageMessage("Blocked")).toBe(
+      "This browser is not keeping notes. Blocked. Download to keep this one."
+    );
   });
 });

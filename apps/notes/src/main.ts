@@ -28,9 +28,9 @@ async function boot() {
   let loaded;
   try {
     loaded = await loadNotes();
-  } catch {
-    // No IndexedDB here (blocked site data, some private windows).
-    startApp({ notes: [], storage: false });
+  } catch (error) {
+    // No IndexedDB here (blocked site data, some private windows): the bar says why.
+    startApp({ notes: [], storage: false, storageError: error });
     return;
   }
   if (!loaded.ok) {

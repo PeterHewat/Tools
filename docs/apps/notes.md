@@ -284,9 +284,11 @@ previous one; a newer version is refused.
   stored** (the records as JSON, exactly as read, `notes-stored-YYYY-MM-DD.json`) and **Clear
   storage**, behind a confirm: "Delete every note stored in this browser? Download them first if
   you may want them." The header's controls are disabled.
-- **No IndexedDB at all** (blocked site data, some private windows): the app opens one note kept
-  in the tab's draft, with a bar that stays: "This browser is not keeping notes. Download to keep
-  this one.", with **Download .md**. New note, Import and Export all are off, and Delete is hidden.
+- **No IndexedDB at all** (blocked site data, some private windows), or a store that will not
+  open: the app opens one note kept in the tab's draft, with a bar that stays and names the
+  browser's reason, as Tasks does: "This browser is not keeping notes. This browser has no
+  IndexedDB storage. Download to keep this one.", with **Download .md**. New note, Import and
+  Export all are off, and Delete is hidden.
 - **A save refused** (quota, the store closed): the status line above. The text never leaves the
   screen because of it.
 
