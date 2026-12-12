@@ -33,6 +33,8 @@ interface Session {
   dirty: boolean;
   /** A bar waits for a choice: saves stop and the note stays open until it is made. */
   blocked: "conflict" | "deleted" | null;
+  /** What that bar says. */
+  said?: string;
 }
 
 /** What the session shares with the rest of the app. */
@@ -334,18 +336,21 @@ export function createSession(o: SessionOptions): NoteSession {
    * replaces the conflict bar's wording (when another tab's version could not be read).
    */
   function block(s: Session, kind: "conflict" | "deleted", message?: string) {
-    if (s.blocked === kind && message === undefined) return;
+    const said =
+      kind === "conflict" ? (message ?? "Changed in another tab") : "Deleted in another tab";
+    if (s.blocked === kind && s.said === said) return;
     if (s.blocked && s.blocked !== kind) bars.clear(s.blocked);
     s.blocked = kind;
+    s.said = said;
     showSave({ kind: "refused" });
     if (kind === "conflict")
-      bars.set("conflict", message ?? "Changed in another tab", [
+      bars.set("conflict", said, [
         { label: "Keep mine", run: () => void keepMine(s) },
         { label: "Use theirs", run: () => void useTheirs(s) },
         { label: "Save mine as a copy", run: () => void saveCopy(s) },
       ]);
     else
-      bars.set("deleted", "Deleted in another tab", [
+      bars.set("deleted", said, [
         { label: "Keep it", run: () => void keepIt(s) },
         { label: "Close", run: () => void closeDeleted(s) },
       ]);
@@ -515,6 +520,8 @@ export function createSession(o: SessionOptions): NoteSession {
       }
       saveSoon.cancel();
       const done = await queued(async () => {
+        // Another tab's change found by a reload queued before this ran: its bar decides.
+        if (s.blocked) return null;
         // Not saved (refused, or another tab's change found): nothing is deleted.
         if (!(await saveOnce())) return null;
         const order = o.shown();
@@ -537,6 +544,7 @@ export function createSession(o: SessionOptions): NoteSession {
       }
       if (state.prefs.lastNote === s.id) o.setPrefs({ lastNote: null });
       s.dirty = false;
+      unblock(s);
       if (done.next) show(sessionOf(done.next), done.next.title, done.next.text);
       else show(null);
       // A new note never stored leaves nothing to put back.

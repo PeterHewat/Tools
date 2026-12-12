@@ -1,15 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { fakeIndexedDB } from "@tools/ui/fake-idb";
+import { stored } from "./test-idb.js";
 import { encodeRecord } from "./lib/records.js";
 import type { NoteRecord } from "./lib/types.js";
 import { addNotes, clearNotes, deleteNote, loadNotes } from "./store.js";
-
-const g = globalThis as Record<string, unknown>;
-const fake = fakeIndexedDB();
-// The store opens lazily and keeps its connection: one fake for the file, emptied per test.
-g.indexedDB = fake;
-g.BroadcastChannel = undefined;
-const stored = () => fake.records("tools-notes", "notes");
 
 const note = (id: string, text = "x"): NoteRecord => ({
   id,
