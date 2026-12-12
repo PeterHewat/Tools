@@ -161,7 +161,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
   // ---- Views and the list ----
 
   const viewButtons = VIEWS.map((v) => byId<HTMLButtonElement>(`view-${v}`));
-  const splitButton = byId<HTMLButtonElement>("view-split");
+  const splitButton = viewButtons[VIEWS.indexOf("split")];
   const previewToggle = byId<HTMLButtonElement>("preview-toggle");
 
   /** The note in the view its width allows, and the buttons saying which. */

@@ -9,10 +9,15 @@ registerServiceWorker();
 
 const main = byId("app");
 
-/** Nothing but the header controls and this message: the project list cannot be used. */
-function stop(...parts: HTMLElement[]) {
+/** The project menu and the add form are off: the project list cannot be used. */
+function stopControls() {
   byId<HTMLButtonElement>("project-button").disabled = true;
   byId("add-form").hidden = true;
+}
+
+/** Nothing but the header controls and this message: the project list cannot be used. */
+function stop(...parts: HTMLElement[]) {
+  stopControls();
   const box = document.createElement("div");
   box.className = "ui-failure";
   box.append(...parts);
@@ -37,10 +42,7 @@ function showFailure(failure: StoreFailure) {
     clearMessage:
       "Delete every project and task stored in this browser? Download them first if you may want them.",
     clear: clearProjects,
-    onStop: () => {
-      byId<HTMLButtonElement>("project-button").disabled = true;
-      byId("add-form").hidden = true;
-    },
+    onStop: stopControls,
   });
 }
 
