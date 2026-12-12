@@ -11,6 +11,7 @@
     "./theme": "./src/theme.ts",
     "./home-link": "./src/home-link.ts",
     "./icons": "./src/icons.ts",
+    "./fake-idb": "./src/fake-idb.ts",
     "./base.css": "./base.css",
     "./header.css": "./header.css",
     "./panels.css": "./panels.css",
