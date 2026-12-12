@@ -56,18 +56,20 @@ export async function saveNote(
 
 /**
  * Deletes one note, reading it in the same transaction: resolves with the record exactly as it
- * was removed (for Undo), or null when none was stored or it could not be read.
+ * was removed (for Undo), or null when none was stored. A record this version cannot read
+ * (written by a newer one in another tab) is not deleted: it rejects, and nothing changes.
  */
 export async function deleteNote(id: string): Promise<NoteRecord | null> {
-  const stored = await writing(async (store) => {
+  const gone = await writing(async (store) => {
     const record: unknown = await request(store.get(id));
+    if (record === undefined) return null;
+    const decoded = decodeRecords([record]);
+    if (!decoded.ok) throw new Error(decoded.problems.join(" "));
     store.delete(id);
-    return record;
+    return decoded.notes[0];
   });
   announce();
-  if (stored === undefined) return null;
-  const decoded = decodeRecords([stored]);
-  return decoded.ok ? decoded.notes[0] : null;
+  return gone;
 }
 
 /**

@@ -585,7 +585,8 @@ export function createSession(o: SessionOptions): NoteSession {
     if (session?.dirty) keepDraft();
     void saveNow();
     // A page kept in the back-forward cache comes back with the note still open.
-    if (!persisted && session?.fresh && session.rev > 0 && isEmpty()) void deleteNote(session.id);
+    if (!persisted && session?.fresh && session.rev > 0 && isEmpty())
+      void deleteNote(session.id).catch(() => {});
   }
 
   function start(draft: NotesDraft | null) {
