@@ -632,3 +632,7 @@ rich-text editing, attachments and an image library, links between notes, a devi
 - Links between notes (`[[Title]]`), if the collection grows into needing them.
 - Import an export that was unpacked and zipped again, with `notes.json` inside one top-level
   folder rather than at the root.
+- Pathologically deep Markdown parsed without blocking typing. A list nested 3,000 deep (9 MB of
+  indentation) takes about 6 s to parse and render on the main thread (2,000 deep: about 2 s;
+  1,000: 0.3 s), and the preview freezes the page meanwhile. The idea: cap the nesting the preview
+  renders, or parse in a worker off the main thread.
