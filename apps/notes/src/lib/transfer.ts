@@ -87,6 +87,17 @@ export function noteMarkdown(note: NoteRecord): { filename: string; text: string
   return { filename: `${fileBase(note.title, note.text)}.md`, text: lineEnds(note.text) };
 }
 
+/**
+ * The notes to export when the open note's edits could not be saved: `open` (as typed) in place of
+ * its stored record, or added when it was never stored, so what was typed last is in the export.
+ */
+export function withUnsaved(notes: readonly NoteRecord[], open: NoteRecord | null): NoteRecord[] {
+  if (!open) return [...notes];
+  return notes.some((n) => n.id === open.id)
+    ? notes.map((n) => (n.id === open.id ? open : n))
+    : [...notes, open];
+}
+
 /** Export all: every note as a `.md` in a zip, with the manifest. */
 export async function exportAll(
   notes: readonly NoteRecord[],

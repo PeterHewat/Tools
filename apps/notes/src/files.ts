@@ -13,6 +13,7 @@ import {
   isoDate,
   noteMarkdown,
   parseImport,
+  withUnsaved,
 } from "./lib/transfer.js";
 import type { NoteRecord } from "./lib/types.js";
 import { streamDeflate, streamInflate } from "./lib/zip.js";
@@ -88,12 +89,14 @@ export function createFiles(o: FileOptions) {
 
   async function exportAllNotes() {
     if (!state.storage || state.notes.length === 0) return;
-    // What was typed last is in the export.
-    await session.saveNow();
+    // What was typed last is in the export: saved first, or as typed when the store refuses it.
+    const notes = (await session.saveNow())
+      ? state.notes
+      : withUnsaved(state.notes, session.current());
     const now = new Date();
     let file: { filename: string; bytes: Uint8Array };
     try {
-      file = await exportAll(sortNotes(state.notes, state.prefs.sort), now, streamDeflate);
+      file = await exportAll(sortNotes(notes, state.prefs.sort), now, streamDeflate);
     } catch (error) {
       await showProblems("Nothing exported", "The zip could not be written:", [
         error instanceof Error ? error.message : String(error),

@@ -316,7 +316,8 @@ Private windows that do give IndexedDB lose it on closing, and the page cannot t
   The `.md` files are exactly each note's text, so the backup opens anywhere without Notes. An
   entry is deflated with `CompressionStream("deflate-raw")` when that makes it smaller, and stored
   otherwise or where the browser has none, with UTF-8 names (flag bit 11) and the note's changed
-  time as its DOS time. It sets `lastExport`.
+  time as its DOS time. It sets `lastExport`. When the store refuses the open note's save (storage
+  full), the export holds that note as typed, so a backup made to rescue it has the latest text.
 
 - **File names** come from the title (or its first line, or "Untitled"): whitespace to one space,
   characters `/ \ : * ? " < > |`, control characters and lone surrogates removed, leading and

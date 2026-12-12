@@ -11,6 +11,7 @@ import {
   noteMarkdown,
   parseImport,
   uniqueNames,
+  withUnsaved,
   type ImportFile,
   type ImportResult,
 } from "./transfer.js";
@@ -130,6 +131,17 @@ test("exportAll writes one .md per note and the manifest", async () => {
       },
     ],
   });
+});
+
+test("withUnsaved puts the open note's edits in place of its stored record", () => {
+  const a = note({ id: "a", text: "stored" });
+  const b = note({ id: "b" });
+  const open = { ...a, text: "typed since", updated: a.updated + 5 };
+  expect(withUnsaved([a, b], open)).toEqual([open, b]);
+  // Never stored (its first save refused): added.
+  const fresh = note({ id: "c", rev: 0, text: "new" });
+  expect(withUnsaved([a, b], fresh)).toEqual([a, b, fresh]);
+  expect(withUnsaved([a, b], null)).toEqual([a, b]);
 });
 
 test("an export imports back with its titles and dates", async () => {
