@@ -63,10 +63,31 @@ export function findAll(folded: Folded, words: readonly string[]): Range[] {
   return merged;
 }
 
+interface FoldedNote {
+  title: string;
+  text: string;
+}
+
+/** Each note's folded title and text, with what they were folded from. */
+const foldedNotes = new WeakMap<object, { from: FoldedNote; folded: FoldedNote }>();
+
+/**
+ * A note's title and text folded for matching, once per note: the list filters every note on each
+ * render while a search is active. Stored notes are replaced on save, never changed in place; an
+ * object that does change is folded again.
+ */
+export function foldedNote(note: { title: string; text: string }): FoldedNote {
+  const cached = foldedNotes.get(note);
+  if (cached && cached.from.title === note.title && cached.from.text === note.text)
+    return cached.folded;
+  const folded = { title: fold(note.title).text, text: fold(note.text).text };
+  foldedNotes.set(note, { from: { title: note.title, text: note.text }, folded });
+  return folded;
+}
+
 /** True when every word is in the title or the text. */
 export function matches(note: { title: string; text: string }, words: readonly string[]): boolean {
-  const title = fold(note.title).text;
-  const text = fold(note.text).text;
+  const { title, text } = foldedNote(note);
   return words.every((w) => title.includes(w) || text.includes(w));
 }
 

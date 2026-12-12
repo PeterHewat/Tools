@@ -3,6 +3,7 @@ import {
   displayTitle,
   findAll,
   fold,
+  foldedNote,
   listTime,
   matches,
   queryWords,
@@ -63,6 +64,23 @@ describe("queryWords / matches", () => {
     const note = { title: "Groceries", text: "buy Milk" };
     expect(matches(note, ["grocer", "milk"])).toBe(true);
     expect(matches(note, ["grocer", "bread"])).toBe(false);
+  });
+  test("a note is folded once, however many searches run over it", () => {
+    const note = { title: "Été", text: "Ça va" };
+    const first = foldedNote(note);
+    expect(first).toEqual({ title: "ete", text: "ca va" });
+    expect(foldedNote(note)).toBe(first);
+    expect(matches(note, ["ete", "va"])).toBe(true);
+    expect(foldedNote(note)).toBe(first);
+    // A saved note is a new record, folded afresh.
+    expect(foldedNote({ ...note, text: "Bien" })).toEqual({ title: "ete", text: "bien" });
+  });
+  test("an object changed in place is folded again, never matched stale", () => {
+    const note = { title: "One", text: "alpha" };
+    expect(matches(note, ["alpha"])).toBe(true);
+    note.text = "beta";
+    expect(matches(note, ["alpha"])).toBe(false);
+    expect(matches(note, ["beta"])).toBe(true);
   });
 });
 
