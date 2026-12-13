@@ -1,6 +1,6 @@
 import { parse, REPAIRS, type Edit, type ParseResult } from "./ast.js";
 import { createExports } from "./exports.js";
-import { positionAt, type TextPosition } from "./lines.js";
+import { positionAt, type TextPosition } from "@tools/json-core/lines";
 
 export interface Analysis {
   doc: Extract<ParseResult, { ok: true }> | null;

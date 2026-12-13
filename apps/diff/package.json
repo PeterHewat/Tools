@@ -1,0 +1,19 @@
+{
+  "name": "@tools/diff",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@tools/bytes": "workspace:*",
+    "@tools/catalog": "workspace:*",
+    "@tools/editor": "workspace:*",
+    "@tools/json-core": "workspace:*",
+    "@tools/ui": "workspace:*"
+  },
+  "description": "Compare two texts or JSON documents"
+}

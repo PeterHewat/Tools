@@ -1,10 +1,9 @@
 /**
- * Where a value sits in a document, as a path of keys and indices, and the two ways of
- * writing one down: JavaScript (`data.shapes[3].id`) and JSON Pointer (`/data/shapes/3/id`).
+ * Where a value sits in a document: the value at an offset, and the path to it. Writing a path
+ * down (`jsPath`, `jsonPointer`) is `@tools/json-core`'s, shared with Diff.
  */
+import type { PathSegment } from "@tools/json-core/path";
 import type { JsonNode } from "./ast.js";
-
-export type PathSegment = string | number;
 
 export interface Located {
   node: JsonNode;
@@ -36,24 +35,4 @@ export function nodeAt(root: JsonNode, offset: number): Located {
     }
   }
   return { node, path, chain };
-}
-
-const IDENT = /^[A-Za-z_$][\w$]*$/;
-
-/** `data.shapes[3].id`, with bracket quotes for keys that are not identifiers. Empty at the root. */
-export function jsPath(path: readonly PathSegment[]): string {
-  return path
-    .map((seg, k) =>
-      typeof seg === "number"
-        ? `[${seg}]`
-        : IDENT.test(seg)
-          ? (k ? "." : "") + seg
-          : `[${JSON.stringify(seg)}]`
-    )
-    .join("");
-}
-
-/** RFC 6901: `/data/shapes/3/id`, with `~` and `/` escaped. Empty at the root. */
-export function jsonPointer(path: readonly PathSegment[]): string {
-  return path.map((seg) => "/" + String(seg).replace(/~/g, "~0").replace(/\//g, "~1")).join("");
 }

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Linked, not imported from the script: the browser waits for it before the first paint. -->
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <!-- "‹ Tools Diff" and its badge are written in at build time, from the catalog. The header
+         collapses in levels (styles.css, lib/header.ts): View and Swap fold into "⋯", then on a
+         phone Text / JSON and Settings do too. -->
+    <header class="ui-header diff-header" data-tools-header>
+      <div class="ui-seg diff-modes" role="group" aria-label="Compare as">
+        <button type="button" class="ui-btn" data-mode="text" aria-pressed="true">Text</button>
+        <button type="button" class="ui-btn" data-mode="json" aria-pressed="false">JSON</button>
+      </div>
+      <button
+        type="button"
+        class="ui-btn diff-view-btn"
+        id="view-btn"
+        title="View: side by side or unified"
+      >
+        View<svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+      </button>
+      <div class="ui-menu" id="view-menu" aria-label="View">
+        <div role="radiogroup" aria-label="View">
+          <button type="button" class="ui-menu-item" role="radio" data-view-choice="split">
+            <span class="diff-check" aria-hidden="true"></span>Side by side
+          </button>
+          <button type="button" class="ui-menu-item" role="radio" data-view-choice="unified">
+            <span class="diff-check" aria-hidden="true"></span>Unified
+          </button>
+          <button type="button" class="ui-menu-item" role="radio" data-view-choice="auto">
+            <span class="diff-check" aria-hidden="true"></span>Automatic
+          </button>
+        </div>
+      </div>
+      <button type="button" class="ui-btn diff-swap" id="swap" title="Swap Before and After">
+        Swap
+      </button>
+      <div class="ui-seg diff-nav" role="group" aria-label="Changes">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="prev"
+          title="Previous change (Shift+F7, Alt+↑)"
+          aria-label="Previous change"
+          aria-keyshortcuts="Shift+F7 Alt+ArrowUp"
+        >
+          <svg data-ui-icon="chevron-up" aria-hidden="true"></svg>
+        </button>
+        <span class="diff-counter" id="counter">No changes</span>
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="next"
+          title="Next change (F7, Alt+↓)"
+          aria-label="Next change"
+          aria-keyshortcuts="F7 Alt+ArrowDown"
+        >
+          <svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+        </button>
+      </div>
+      <!-- Spoken when moving to a change, and only then: the counter above changes as you type. -->
+      <span class="diff-sr" id="announce" aria-live="polite"></span>
+
+      <div class="ui-header-end">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn diff-settings-btn"
+          id="settings-btn"
+          title="Settings"
+          aria-label="Settings"
+        >
+          <svg data-ui-icon="settings" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu diff-settings" id="settings-menu" aria-label="Settings">
+          <div class="ui-menu-label">Text</div>
+          <div class="ui-menu-row">
+            <span>Fold unchanged</span>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              data-setting="fold"
+              aria-checked="true"
+              aria-label="Fold unchanged"
+            ></button>
+          </div>
+          <div class="ui-menu-row">
+            <span>Wrap long lines</span>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              data-setting="wrap"
+              aria-checked="true"
+              aria-label="Wrap long lines"
+            ></button>
+          </div>
+          <div class="ui-menu-label">JSON paths</div>
+          <div role="radiogroup" aria-label="JSON paths">
+            <button type="button" class="ui-menu-item" role="radio" data-path-style="js">
+              <span class="diff-check" aria-hidden="true"></span>JavaScript
+              <span class="diff-example">a.b[0]</span>
+            </button>
+            <button type="button" class="ui-menu-item" role="radio" data-path-style="pointer">
+              <span class="diff-check" aria-hidden="true"></span>JSON Pointer
+              <span class="diff-example">/a/b/0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- What no longer fits the bar, by level: View and Swap, then on a phone the modes and
+             the settings. Each section is shown at the width its controls leave the bar. -->
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn diff-more-btn"
+          id="more-btn"
+          title="More"
+          aria-label="More"
+        >
+          <svg data-ui-icon="more" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu diff-more" id="more-menu" aria-label="More">
+          <div class="diff-more-phone">
+            <div class="ui-menu-label">Compare as</div>
+            <div role="radiogroup" aria-label="Compare as">
+              <button type="button" class="ui-menu-item" role="radio" data-mode-choice="text">
+                <span class="diff-check" aria-hidden="true"></span>Text
+              </button>
+              <button type="button" class="ui-menu-item" role="radio" data-mode-choice="json">
+                <span class="diff-check" aria-hidden="true"></span>JSON
+              </button>
+            </div>
+          </div>
+          <div class="diff-more-view">
+            <div class="ui-menu-label">View</div>
+            <div role="radiogroup" aria-label="View">
+              <button type="button" class="ui-menu-item" role="radio" data-view-choice="split">
+                <span class="diff-check" aria-hidden="true"></span>Side by side
+              </button>
+              <button type="button" class="ui-menu-item" role="radio" data-view-choice="unified">
+                <span class="diff-check" aria-hidden="true"></span>Unified
+              </button>
+              <button type="button" class="ui-menu-item" role="radio" data-view-choice="auto">
+                <span class="diff-check" aria-hidden="true"></span>Automatic
+              </button>
+            </div>
+            <button type="button" class="ui-menu-item" data-action="swap">
+              <span class="diff-check" aria-hidden="true"></span>Swap Before and After
+            </button>
+          </div>
+          <div class="diff-more-phone">
+            <div class="ui-menu-label">Settings</div>
+            <div class="ui-menu-row">
+              <span>Fold unchanged</span>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                data-setting="fold"
+                aria-checked="true"
+                aria-label="Fold unchanged"
+              ></button>
+            </div>
+            <div class="ui-menu-row">
+              <span>Wrap long lines</span>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                data-setting="wrap"
+                aria-checked="true"
+                aria-label="Wrap long lines"
+              ></button>
+            </div>
+            <div role="radiogroup" aria-label="JSON paths">
+              <button type="button" class="ui-menu-item" role="radio" data-path-style="js">
+                <span class="diff-check" aria-hidden="true"></span>JavaScript paths
+              </button>
+              <button type="button" class="ui-menu-item" role="radio" data-path-style="pointer">
+                <span class="diff-check" aria-hidden="true"></span>JSON Pointer paths
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button>
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="help-toggle"
+          title="Help"
+          aria-label="Help"
+          aria-controls="help"
+        >
+          <svg data-ui-icon="help" aria-hidden="true"></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="diff-main" id="main" data-layout="split" data-mode="text">
+      <p class="diff-alert" id="alert" role="alert" hidden></p>
+      <div class="diff-sides" id="sides">
+        <section class="ui-card diff-side" id="before-card" aria-labelledby="before-title">
+          <div class="ui-row diff-head">
+            <button
+              type="button"
+              class="ui-btn ui-icon-btn diff-fold"
+              id="before-fold"
+              aria-expanded="true"
+              aria-controls="before-editor"
+              title="Hide Before"
+              aria-label="Hide Before"
+            >
+              <svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+            </button>
+            <h2 id="before-title">Before</h2>
+            <span class="ui-note diff-note" id="before-note"></span>
+            <button type="button" class="ui-btn ui-btn--small" id="before-to-json" hidden>
+              Open in JSON
+            </button>
+            <div class="ui-pane-actions">
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="before-open"
+                title="Open a file as Before"
+                aria-label="Open a file as Before"
+              >
+                <svg data-ui-icon="import" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="before-copy"
+                title="Copy Before"
+                aria-label="Copy Before"
+              >
+                <svg data-ui-icon="copy" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="before-download"
+                title="Download Before"
+                aria-label="Download Before"
+              >
+                <svg data-ui-icon="export" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="before-clear"
+                title="Clear Before"
+                aria-label="Clear Before"
+              >
+                <svg data-ui-icon="trash" aria-hidden="true"></svg>
+              </button>
+            </div>
+          </div>
+          <div class="diff-editor ui-data" id="before-editor"></div>
+        </section>
+
+        <section class="ui-card diff-side" id="after-card" aria-labelledby="after-title">
+          <div class="ui-row diff-head">
+            <h2 id="after-title">After</h2>
+            <span class="ui-note diff-note" id="after-note"></span>
+            <button type="button" class="ui-btn ui-btn--small" id="after-to-json" hidden>
+              Open in JSON
+            </button>
+            <div class="ui-pane-actions">
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="after-open"
+                title="Open a file as After"
+                aria-label="Open a file as After"
+              >
+                <svg data-ui-icon="import" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="after-copy"
+                title="Copy After"
+                aria-label="Copy After"
+              >
+                <svg data-ui-icon="copy" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="after-download"
+                title="Download After"
+                aria-label="Download After"
+              >
+                <svg data-ui-icon="export" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="after-clear"
+                title="Clear After"
+                aria-label="Clear After"
+              >
+                <svg data-ui-icon="trash" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="patch-btn"
+                title="The diff as a patch"
+                aria-label="The diff as a patch"
+              >
+                <svg data-ui-icon="more" aria-hidden="true"></svg>
+              </button>
+              <div class="ui-menu" id="patch-menu" aria-label="The diff as a patch">
+                <button type="button" class="ui-menu-item" id="copy-diff">
+                  <svg data-ui-icon="copy" aria-hidden="true"></svg>Copy diff
+                </button>
+                <button type="button" class="ui-menu-item" id="download-diff">
+                  <svg data-ui-icon="export" aria-hidden="true"></svg>Download diff
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="diff-editor ui-data" id="after-editor"></div>
+        </section>
+
+        <!-- Side by side: Before and After aligned in one view, under both headings. -->
+        <div class="diff-merged ui-data" id="merged"></div>
+      </div>
+
+      <div class="diff-status" id="status" role="status">
+        <span id="status-text"></span>
+        <button type="button" class="ui-btn ui-btn--small" id="compare-json" hidden>
+          Compare as JSON
+        </button>
+      </div>
+
+      <section class="ui-card diff-changes" id="changes" aria-labelledby="changes-title" hidden>
+        <div class="ui-row">
+          <h2 id="changes-title">Changes</h2>
+          <span class="ui-note" id="changes-note"></span>
+          <button
+            type="button"
+            class="ui-btn ui-icon-btn"
+            id="copy-changes"
+            title="Copy changes"
+            aria-label="Copy changes"
+          >
+            <svg data-ui-icon="copy" aria-hidden="true"></svg>
+          </button>
+        </div>
+        <ol class="diff-list" id="changes-list"></ol>
+      </section>
+    </main>
+
+    <aside class="ui-dock help" id="help" aria-label="Help" hidden>
+      <div class="ui-dock-head">
+        <h2 class="ui-dock-title">Help</h2>
+      </div>
+      <div class="ui-dock-body ui-help">
+        <div data-tools-about></div>
+        <ul>
+          <li>
+            Nothing you open, paste or type leaves this page. Both sides are kept for this tab only,
+            up to 2 MB, so a reload keeps them and closing the tab ends them.
+          </li>
+          <li><b>Light / dark</b>: the sun or moon beside Help switches every tool's theme.</li>
+        </ul>
+
+        <h3>Before and After</h3>
+        <ul>
+          <li>
+            Paste, type, open or drop a text on each side. Text only in <b>Before</b> was removed
+            and shows red; text only in <b>After</b> was added and shows green. A line changed in
+            place shows both, its changed characters marked.
+          </li>
+          <li>
+            Drop one file on a side to fill it, or anywhere else to fill Before (After once Before
+            holds something); drop two to fill both. Files are read as UTF-8, up to 10 MiB a side.
+          </li>
+          <li>
+            Every character counts. Invisible ones are drawn: a carriage return as ␍, no-break and
+            zero-width spaces and the byte-order mark by their code point. Hover one for its name.
+          </li>
+          <li><b>Swap</b> exchanges the two sides.</li>
+        </ul>
+
+        <h3>Text</h3>
+        <ul>
+          <li>
+            <b>View</b>: <b>Side by side</b> lines the two up; <b>Unified</b> shows After with
+            Before's removed lines struck through between its lines, and Before above it, folded to
+            its heading; <b>Automatic</b> picks by the width of the window.
+          </li>
+          <li>
+            <b>Fold unchanged</b> (Settings) hides long unchanged stretches behind a bar; press it
+            to show them.
+          </li>
+          <li>
+            The <b>⋯</b> on After's heading copies or downloads the changes as a patch that
+            <code>git apply</code> and <code>patch</code> understand.
+          </li>
+          <li>
+            Below the texts, the status line explains differences that are hard to see: a byte-order
+            mark, line endings, a final line break, trailing whitespace or Unicode normalisation.
+          </li>
+        </ul>
+
+        <h3>JSON</h3>
+        <ul>
+          <li>
+            <b>JSON</b> compares what two documents mean, not how they are written: keys in any
+            order, numbers by exact value (<code>1.0</code> equals <code>1</code>), strings decoded.
+            A missing key is not the same as <code>null</code>. Array items keep their order.
+          </li>
+          <li>
+            Almost-JSON (comments, trailing commas, single quotes) is compared as the JSON it stands
+            for, and its heading says so. A side that does not parse shows its error; Open in JSON
+            fixes it in the JSON app.
+          </li>
+          <li>
+            The <b>Changes</b> list names each change and its path; pick one to see it in both
+            sides. Settings choose JavaScript paths or JSON Pointers.
+          </li>
+        </ul>
+
+        <h3 class="diff-keys-only">Keys</h3>
+        <table class="ui-keys diff-keys-only">
+          <tr>
+            <td><kbd>F7</kbd> / <kbd>Shift</kbd>+<kbd>F7</kbd></td>
+            <td>Next / previous change</td>
+          </tr>
+          <tr>
+            <td><kbd>Alt</kbd>+<kbd>↓</kbd> / <kbd>Alt</kbd>+<kbd>↑</kbd></td>
+            <td>Next / previous change (F7 is caret browsing in Firefox)</td>
+          </tr>
+          <tr>
+            <td><kbd>Enter</kbd> or <kbd>Space</kbd> on a fold bar</td>
+            <td>Show the unchanged lines</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td>
+            <td>Undo / redo in the side you are in</td>
+          </tr>
+          <tr>
+            <td><kbd>Esc</kbd></td>
+            <td>Close a menu or Help</td>
+          </tr>
+          <tr>
+            <td><kbd>Esc</kbd>, then <kbd>Tab</kbd></td>
+            <td>Leave an editor (<kbd>Tab</kbd> alone indents)</td>
+          </tr>
+        </table>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -4,7 +4,7 @@
  *
  * Plain functions over strings and parsed values, so they are tested without a DOM.
  */
-import type { TextPosition } from "./lines.js";
+import type { TextPosition } from "@tools/json-core/lines";
 
 export interface Excerpt {
   /** The offending line, clipped around the error when it is long. Tabs shown as one space. */

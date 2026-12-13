@@ -1,0 +1,3 @@
+[test]
+# The diff view (from @tools/editor/diff) needs a DOM; the comparisons themselves are pure.
+preload = ["./src/test-setup.ts"]

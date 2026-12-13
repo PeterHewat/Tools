@@ -3,7 +3,8 @@ import { writeStored } from "./storage.js";
 
 const isSwitch = (field: Element) => field.getAttribute("role") === "switch";
 
-const MAX_DRAFT = 2 * 1024 * 1024;
+/** The most a tab's draft keeps, as UTF-8 bytes of its JSON. */
+export const MAX_DRAFT = 2 * 1024 * 1024;
 export interface Draft {
   found: boolean;
   value: Record<string, unknown>;

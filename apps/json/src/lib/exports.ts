@@ -9,8 +9,8 @@ import {
   type ExactCandidate,
   type Shape,
 } from "./convert.js";
-import { lineOf, lineStarts } from "./lines.js";
-import { jsPath, jsonPointer } from "./path.js";
+import { lineOf, lineStarts } from "@tools/json-core/lines";
+import { jsPath, jsonPointer } from "@tools/json-core/path";
 import { csvSheet, tablesIn, type CsvSheet } from "./tables.js";
 
 export type ExportKind = "yaml" | "csv" | "ts" | "schema";

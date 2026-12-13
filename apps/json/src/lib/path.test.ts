@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parse, type JsonNode } from "./ast.js";
-import { jsPath, jsonPointer, nodeAt } from "./path.js";
+import { nodeAt } from "./path.js";
 
 const TEXT = '{"data": {"shapes": [{"id": "a"}, {"id": "b"}]}, "a b": 1}';
 
@@ -29,18 +29,4 @@ test("nodeAt follows positions, so a repeated key finds the right copy", () => {
   // By position, not by key: the second "a", not the first.
   expect(at.chain[1]).toBe(r.kind === "object" ? r.members[1]!.value : r);
   expect(at.chain.at(-1)).toBe(at.node);
-});
-
-describe("path formats", () => {
-  test("JavaScript style uses dots for identifiers and brackets otherwise", () => {
-    expect(jsPath(["data", "shapes", 3, "id"])).toBe("data.shapes[3].id");
-    expect(jsPath([0, "a b", "$x"])).toBe('[0]["a b"].$x');
-    expect(jsPath([])).toBe("");
-  });
-
-  test("JSON Pointer escapes ~ and /", () => {
-    expect(jsonPointer(["data", "shapes", 3])).toBe("/data/shapes/3");
-    expect(jsonPointer(["a/b", "m~n", ""])).toBe("/a~1b/m~0n/");
-    expect(jsonPointer([])).toBe("");
-  });
 });

@@ -5,7 +5,8 @@
   "type": "module",
   "description": "The code editor the apps share: CodeMirror 6 behind a small API (ADR 003)",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./diff": "./src/diff.ts"
   },
   "scripts": {
     "typecheck": "bun check",
@@ -17,6 +18,7 @@
     "@codemirror/lang-json": "6.0.2",
     "@codemirror/lang-xml": "6.1.0",
     "@codemirror/language": "6.13.1",
+    "@codemirror/merge": "6.13.0",
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.2",
