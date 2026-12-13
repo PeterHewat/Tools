@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createEditor, type EditorOptions } from "./index.js";
+import { closeBracketsData } from "./editor.js";
 
 const make = (text: string, options: EditorOptions = {}) => {
   const parent = document.createElement("div");
@@ -181,5 +182,33 @@ describe("settings changed later", () => {
     ed.setLanguage(null);
     expect(ed.canFold).toBe(false);
     expect(ed.text).toBe(DOC);
+  });
+});
+
+describe("prose options", () => {
+  test("gutter: false leaves out the gutters; the default keeps the numbers", () => {
+    expect(make("a\nb").dom.querySelector(".cm-lineNumbers")).not.toBeNull();
+    const ed = make("a\nb", { gutter: false });
+    expect(ed.dom.querySelector(".cm-gutters")).toBeNull();
+    ed.setLineLabels(["x", "y"]);
+    expect(ed.dom.querySelector(".cm-gutters")).toBeNull();
+  });
+  test("closeBracketsData lists the characters closed", () => {
+    expect(closeBracketsData("`([")).toEqual({ brackets: ["`", "(", "["] });
+  });
+  test("topOffset is 0 for a fresh editor", () => {
+    expect(make("a\nb\nc").topOffset).toBe(0);
+  });
+  test("onScroll runs when the scroller scrolls", () => {
+    let n = 0;
+    const ed = make("a", { onScroll: () => n++ });
+    ed.dom.querySelector(".cm-scroller")!.dispatchEvent(new Event("scroll"));
+    expect(n).toBe(1);
+  });
+  test("a custom language is accepted when made and set", () => {
+    const ed = make("a", { language: { extension: [] } });
+    ed.setLanguage({ extension: [] });
+    ed.setLanguage("json");
+    expect(ed.text).toBe("a");
   });
 });

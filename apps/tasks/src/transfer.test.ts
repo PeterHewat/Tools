@@ -1,12 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  exportFile,
-  FILE_VERSION,
-  freeName,
-  isUntouchedFirst,
-  parseImport,
-  storedDump,
-} from "./transfer.js";
+import { exportFile, FILE_VERSION, freeName, isUntouchedFirst, parseImport } from "./transfer.js";
 import type { Project, Task } from "./types.js";
 
 const task = (id: string, after: string[] = [], doneAt: number | null = null): Task => ({
@@ -62,13 +55,6 @@ describe("export", () => {
         ]),
       ],
     });
-  });
-
-  test("the stored dump keeps records as they are", () => {
-    const records = [{ v: 9, odd: true }];
-    const out = storedDump(records, new Date(2026, 0, 5));
-    expect(out.filename).toBe("tasks-stored-2026-01-05.json");
-    expect(JSON.parse(out.text)).toEqual(records);
   });
 });
 

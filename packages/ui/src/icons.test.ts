@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ICONS, withIcons } from "./icons.js";
+import { ICONS, iconSvg, withIcons } from "./icons.js";
 
 describe("withIcons", () => {
   test("injects an app sprite and fills its shared icons in the same pass", () => {
@@ -53,5 +53,13 @@ describe("withIcons", () => {
 
   test("every icon draws in currentColor", () => {
     for (const markup of Object.values(ICONS)) expect(markup).toContain("currentColor");
+  });
+
+  test("the sidebar, columns and eye icons draw as svg elements", () => {
+    for (const name of ["sidebar", "columns", "eye"] as const) {
+      const svg = iconSvg(name);
+      expect(svg.tagName.toLowerCase()).toBe("svg");
+      expect(svg.children.length).toBeGreaterThan(0);
+    }
   });
 });

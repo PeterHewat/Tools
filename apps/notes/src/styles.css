@@ -1,0 +1,621 @@
+/* Notes's own layout. Tokens and controls come from @tools/ui/base.css. */
+@import "@tools/ui/base.css";
+
+/* The page is the notes: the header on top, the list and the note filling what is left, the bar
+   under them when it has something to say. */
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Header ---------- */
+
+.notes-header {
+  flex-wrap: nowrap;
+}
+
+/* The phone's Preview toggle and the "⋯" menu: shown only on a phone (see Widths). */
+.notes-preview-toggle,
+.notes-more-button {
+  display: none;
+}
+
+/* Settings, and "⋯" holding them on a phone. */
+.notes-settings,
+.notes-more {
+  width: 280px;
+}
+
+.notes-check {
+  display: inline-block;
+  width: 1em;
+  color: var(--accent);
+}
+
+[aria-checked="true"] > .notes-check::before {
+  content: "✓";
+}
+
+.notes-storage {
+  padding: 2px 10px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notes-storage p {
+  margin: 0;
+}
+
+/* ---------- Layout ---------- */
+
+.notes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------- The list ---------- */
+
+.notes-list-pane {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 280px;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+/* Files held over the page (onFileDrop marks the body): what a drop will do, over all of it. */
+body.dragging::after {
+  content: "Drop .md, .markdown, .txt or .zip files to import them as notes";
+  position: fixed;
+  inset: 12px;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.notes-list-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-group-gap);
+  padding: 8px;
+}
+
+.notes-search.ui-input.ui-one-line {
+  flex: 1;
+  min-width: 0;
+  height: var(--ui-control);
+  line-height: calc(var(--ui-control) - 2px);
+}
+
+.notes-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.notes-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-row:hover {
+  background: var(--panel-2);
+}
+
+.notes-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.notes-row[aria-current="true"] {
+  background: var(--accent-dim);
+}
+
+/* Muted grey is too faint on the open note's highlight: its parts take the text colour. */
+.notes-row[aria-current="true"] :is(.notes-row-time, .notes-row-snippet, .notes-row-fallback) {
+  color: var(--text);
+}
+
+.notes-row-title,
+.notes-row-snippet {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-row-title {
+  font-weight: 600;
+}
+
+/* Listed by its first line, or "Untitled": it has no title of its own. */
+.notes-row-fallback {
+  color: var(--muted);
+}
+
+.notes-row-time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+
+.notes-row-snippet {
+  grid-column: 1 / -1;
+  min-height: 1.5em;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.notes-row mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--text);
+}
+
+.notes-empty {
+  flex: 1;
+  padding: 8px 14px;
+  color: var(--muted);
+}
+
+.notes-empty p {
+  margin: 0 0 10px;
+}
+
+.notes-empty-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.notes-list-footer {
+  flex: none;
+  margin: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------- The note ---------- */
+
+.notes-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+  /* Split is offered by the note area's width, not the window's (see Widths). */
+  container: note / inline-size;
+}
+
+.notes-preview-placeholder {
+  color: var(--muted);
+}
+
+.notes-none {
+  margin: auto;
+  color: var(--muted);
+}
+
+.notes-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-group-gap);
+  padding: 6px 10px 6px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* At least 16px, so iOS does not zoom in on the field. */
+.notes-title {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font:
+    600 18px/36px system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.notes-title:focus {
+  outline: none;
+}
+
+.notes-title::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.notes-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-editor,
+.notes-preview-host {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Prose, not code: the page's own type, at least 16px so iOS does not zoom in to type. */
+.notes-editor {
+  --editor-font: 16px / 1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.notes-editor .cm-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-editor .cm-content {
+  padding: 12px 8px;
+}
+
+.notes[data-view="edit"] .notes-preview-host,
+.notes[data-view="preview"] .notes-editor {
+  display: none;
+}
+
+.notes[data-view="split"] .notes-preview-host {
+  border-left: 1px solid var(--border);
+}
+
+.notes-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 32px;
+  padding: 3px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes-status-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-left: auto;
+}
+
+.notes-status-note:empty {
+  display: none;
+}
+
+.notes-save-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notes-save-error.notes-failed {
+  color: var(--danger);
+}
+
+/* ---------- Widths ----------
+   The numbers are PHONE, DRAWER and SPLIT in lib/layout.ts (a test keeps them together). */
+
+/* The list beside the note, unless List hid it. */
+@media (width >= 760px) {
+  .notes-list-hidden .notes-list-pane {
+    display: none;
+  }
+}
+
+/* Split with no room for both: the editor alone, as Edit (app.ts shows the buttons so). */
+@container note (width < 760px) {
+  .notes[data-view="split"] .notes-preview-host {
+    display: none;
+  }
+}
+
+/* The list as a drawer over the note, opened by List; the shade over the note closes it. */
+@media (600px <= width < 760px) {
+  .notes {
+    position: relative;
+  }
+
+  .notes-list-pane {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    box-shadow: 0 0 24px rgb(0 0 0 / 35%);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.18s ease,
+      visibility 0s linear 0.18s;
+  }
+
+  .notes-drawer-open .notes-list-pane {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.18s ease;
+  }
+
+  .notes-drawer-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgb(0 0 0 / 30%);
+  }
+}
+
+/* A phone: one screen at a time, the list first (body[data-screen], set by app.ts). The bar reads
+   ‹, List, New note, Preview, "⋯", the theme switch and Help; Settings are in "⋯". */
+@media (width < 600px) {
+  .notes-views,
+  .notes-settings-button {
+    display: none;
+  }
+
+  .notes-preview-toggle,
+  .notes-more-button {
+    display: inline-flex;
+  }
+
+  .notes-list-pane {
+    flex: 1;
+    width: auto;
+    border-right: 0;
+  }
+
+  body:not([data-screen="note"]) :is(#list-button, .notes-preview-toggle),
+  body[data-screen="note"] .notes-list-pane,
+  body:not([data-screen="note"]) .notes-pane {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-list-pane,
+  .notes-drawer-open .notes-list-pane {
+    transition: none;
+  }
+}
+
+/* ---------- The bar ---------- */
+
+.notes-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-2);
+  font-size: 14px;
+}
+
+.notes-bar .ui-btn svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+}
+
+/* ---------- The preview ---------- */
+
+.notes-preview {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 28px 40px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.notes-preview:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.4em 0 0.5em;
+  line-height: 1.25;
+}
+
+.md h1 {
+  font-size: 1.8em;
+}
+
+.md h2 {
+  font-size: 1.45em;
+}
+
+.md :is(h1, h2) {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+}
+
+.md h3 {
+  font-size: 1.2em;
+}
+
+.md :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+.md h6 {
+  color: var(--muted);
+}
+
+.md :is(p, ul, ol, blockquote, pre, table) {
+  margin: 0 0 1em;
+}
+
+.md :is(ul, ol) {
+  padding-left: 1.8em;
+}
+
+.md li > :is(ul, ol) {
+  margin-bottom: 0;
+}
+
+.md li > p {
+  margin: 0.4em 0;
+}
+
+/* A task item: its checkbox where the bullet would be. */
+.md li:has(> input[type="checkbox"]:first-child) {
+  list-style: none;
+}
+
+.md li > input[type="checkbox"]:first-child {
+  margin: 0 0.4em 0 -1.4em;
+  vertical-align: -0.1em;
+}
+
+.md blockquote {
+  padding: 0 1em;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+.md code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.md pre {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow-x: auto;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.88em;
+}
+
+/* Raw HTML, shown as its source and never parsed; front matter, shown as written. */
+.md .md-html,
+.md .md-front-matter {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.md span.md-html {
+  white-space: pre-wrap;
+}
+
+.md hr {
+  height: 0;
+  margin: 1.5em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.md a {
+  color: var(--accent);
+}
+
+/* A link to somewhere the preview does not open: its text, with the address in a tooltip. */
+.md .md-link-blocked {
+  text-decoration: underline dotted var(--muted);
+  cursor: help;
+}
+
+.md img {
+  max-width: 100%;
+}
+
+/* An image from the web while they are off: its description and the site, in a box. */
+.md .md-image-off {
+  display: inline-block;
+  padding: 0.1em 0.5em;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.9em;
+  text-decoration: none;
+}
+
+.md table {
+  display: block;
+  max-width: 100%;
+  border-collapse: collapse;
+  overflow-x: auto;
+}
+
+.md :is(th, td) {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+}
+
+.md th {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.md .md-align-left {
+  text-align: left;
+}
+
+.md .md-align-center {
+  text-align: center;
+}
+
+.md .md-align-right {
+  text-align: right;
+}

@@ -21,15 +21,16 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Time](apps/time.md)         | Stable  | Convert Unix timestamps and ISO dates across time zones, find a call time for people in several zones, and measure durations and ages.                    |
 | [Tasks](apps/tasks.md)       | Stable  | A to-do list where tasks can wait on others, showing only what can be done now. Ticking one off brings forward what waited on it.                         |
 | [Diff](apps/diff.md)         | Stable  | Compare two texts or JSON documents, with clear changes and navigation.                                                                                   |
+| [Notes](apps/notes.md)       | Stable  | Write Markdown and keep a small collection of notes in this browser, with a live preview, search and .md export.                                          |
 | [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
-| [Notes](apps/notes.md)       | Planned | Write Markdown and organise a small local collection of notes.                                                                                            |
 | [Magnet](apps/magnet.md)     | Planned | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
 | [Password](apps/password.md) | Planned | Generate strong passwords, passphrases and PINs with your choice of length, characters and words.                                                         |
 
 ## Shared groundwork and boundaries
 
-- `@tools/ui` supplies themes, headers, panels, menus, editor cards, copy/download helpers
-  and app build wiring.
+- `@tools/ui` supplies themes, headers, panels, menus, dialogs, editor cards, copy/download
+  helpers, the IndexedDB store and storage failure screen Tasks and Notes share, and app build
+  wiring.
 - `@tools/editor` supplies CodeMirror behind one API; see the
   [editor description](editor.md) and [ADR 003](adr/003-codemirror-for-code-editing.md).
 - `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url and Web Crypto helpers.

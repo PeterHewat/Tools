@@ -3,18 +3,21 @@
  * per project, keyed by the project's ID.
  *
  * A record is `{ v: STORED_VERSION, project }` (key path `project.id`): the whole project, with
- * the stored format's version beside it rather than inside the Project type. The app is not
- * released, so there is no migration: a record with another version, or one that does not read
- * as a sound project, makes `loadProjects` fail closed. That failure carries the records as they
- * are, for "download what is stored", and `clearProjects` empties the store after it.
+ * the stored format's version beside it rather than inside the Project type. The app is released:
+ * a change to a record's shape bumps `STORED_VERSION` and `decodeRecords` reads the previous
+ * version too (and `FILE_VERSION` in `parseImport`, so exported files keep opening); a record from
+ * a newer version is refused. A record with an unreadable version, or one that does not read as a
+ * sound project, makes `loadProjects` fail closed. That failure carries the records as they are,
+ * for "download what is stored", and `clearProjects` empties the store after it.
  *
  * Every write resolves only once its transaction has completed (and rejects when it fails), so
  * the screen shows a change only once it is saved. After each one the app's other tabs are told
  * on BroadcastChannel "tools-tasks"; `onStoreChange` listens.
  *
  * The decisions are pure functions (`decodeRecords`, `encodeRecord`); the IndexedDB calls around
- * them are kept thin.
+ * them are kept thin, in `openStore` from `@tools/ui`.
  */
+import { openStore } from "@tools/ui";
 import { byName, emptyProject, readProject } from "./format.js";
 import { isUntouchedFirst } from "./transfer.js";
 import type { Project } from "./types.js";
@@ -91,114 +94,19 @@ export type Loaded =
 
 // ---- IndexedDB ----
 
-let dbPromise: Promise<IDBDatabase> | null = null;
-let persistAsked = false;
-
-/** Asks once for storage the browser will not clear under pressure. Refusal changes nothing. */
-function askToPersist(): void {
-  if (persistAsked) return;
-  persistAsked = true;
-  try {
-    void navigator.storage?.persist?.().catch(() => {});
-  } catch {
-    // Not offered here.
-  }
-}
-
-function openDb(): Promise<IDBDatabase> {
-  askToPersist();
-  dbPromise ??= new Promise((resolve, reject) => {
-    if (typeof indexedDB === "undefined") {
-      reject(new Error("This browser has no IndexedDB storage."));
-      return;
-    }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (e) => {
-      if (e.oldVersion < 1) req.result.createObjectStore(STORE, { keyPath: "project.id" });
-    };
-    req.onsuccess = () => {
-      const db = req.result;
-      // A newer version of the app in another tab needs this connection gone before it upgrades.
-      db.onversionchange = () => {
-        db.close();
-        dbPromise = null;
-      };
-      // The browser closed it (site data cleared): the next call opens a new connection.
-      db.onclose = () => {
-        dbPromise = null;
-      };
-      resolve(db);
-    };
-    req.onerror = () => {
-      dbPromise = null;
-      reject(req.error ?? new Error("Could not open the task store."));
-    };
-  });
-  return dbPromise;
-}
-
-function completed(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = (e) =>
-      reject((e.target as IDBRequest | null)?.error ?? tx.error ?? new Error("Could not save."));
-    tx.onabort = () => reject(tx.error ?? new Error("Saving was stopped (is storage full?)."));
-  });
-}
-
-function request<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-/**
- * Runs `work` in one read-write transaction and resolves with its result once the transaction
- * has completed. If `work` throws, the transaction is aborted, so nothing it queued is kept.
- * `work` may await only requests on `store`; anything else would let the transaction finish.
- */
-async function writing<T>(work: (store: IDBObjectStore) => T | Promise<T>): Promise<T> {
-  const db = await openDb();
-  const tx = db.transaction(STORE, "readwrite");
-  const done = completed(tx);
-  // Keeps a failed request from also surfacing as an unhandled rejection when `done` rejects first.
-  done.catch(() => {});
-  let result: T;
-  try {
-    result = await work(tx.objectStore(STORE));
-  } catch (error) {
-    try {
-      tx.abort();
-    } catch {
-      // Already finished.
-    }
-    throw error;
-  }
-  // Nothing more is queued: commit now rather than when the event loop comes round, so a save
-  // made as the page is left (`pagehide`) is not lost with it.
-  tx.commit?.();
-  await done;
-  return result;
-}
-
-let channel: BroadcastChannel | null | undefined;
-const getChannel = (): BroadcastChannel | null =>
-  (channel ??= typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL));
-
-/** Tells the app's other tabs that the store changed; they reload what they show. */
-function announce(): void {
-  getChannel()?.postMessage("changed");
-}
+const { writing, request, announce, onChange } = openStore({
+  name: DB_NAME,
+  version: DB_VERSION,
+  store: STORE,
+  upgrade: (db, oldVersion) => {
+    if (oldVersion < 1) db.createObjectStore(STORE, { keyPath: "project.id" });
+  },
+  channel: CHANNEL,
+  openError: "Could not open the task store.",
+});
 
 /** Calls `listener` whenever another tab of the app changes the store. Returns an unsubscribe. */
-export function onStoreChange(listener: () => void): () => void {
-  const ch = getChannel();
-  if (!ch) return () => {};
-  const handle = () => listener();
-  ch.addEventListener("message", handle);
-  return () => ch.removeEventListener("message", handle);
-}
+export const onStoreChange = onChange;
 
 /**
  * Every project, in name order. An empty store (the first visit) gets the empty "Tasks" project,

@@ -13,22 +13,22 @@ interface Built {
 
 function build(title: string, confirmLabel: string, cancel: boolean, danger = false): Built {
   const dialog = document.createElement("dialog");
-  dialog.className = "tasks-dialog";
+  dialog.className = "ui-dialog";
   const form = document.createElement("form");
   form.method = "dialog";
   const heading = document.createElement("h2");
-  heading.className = "tasks-dialog-title";
+  heading.className = "ui-dialog-title";
   heading.id = `dialog-${Math.random().toString(36).slice(2)}`;
   heading.textContent = title;
   dialog.setAttribute("aria-labelledby", heading.id);
   const body = document.createElement("div");
-  body.className = "tasks-dialog-body";
+  body.className = "ui-dialog-body";
   const actions = document.createElement("div");
-  actions.className = "tasks-dialog-actions";
+  actions.className = "ui-dialog-actions";
   const confirm = document.createElement("button");
   confirm.type = "submit";
   confirm.value = "ok";
-  confirm.className = `ui-btn ${danger ? "tasks-danger" : "ui-btn--primary"}`;
+  confirm.className = `ui-btn ${danger ? "ui-btn--danger" : "ui-btn--primary"}`;
   confirm.textContent = confirmLabel;
   if (cancel) {
     const no = document.createElement("button");
@@ -75,14 +75,14 @@ export interface TextQuestion {
 export async function askText(q: TextQuestion): Promise<string | null> {
   const { dialog, form, body } = build(q.title, q.confirm, true);
   const label = document.createElement("label");
-  label.className = "tasks-dialog-field";
+  label.className = "ui-dialog-field";
   const span = document.createElement("span");
   span.textContent = q.label;
   const input = oneLineField("ui-input");
   input.value = q.value;
   input.enterKeyHint = "done";
   const problem = document.createElement("p");
-  problem.className = "tasks-dialog-problem";
+  problem.className = "ui-dialog-problem";
   problem.id = `${dialog.getAttribute("aria-labelledby")}-problem`;
   input.setAttribute("aria-describedby", problem.id);
   label.append(span, input);
@@ -121,7 +121,7 @@ export async function showProblems(title: string, intro: string, problems: reado
   const p = document.createElement("p");
   p.textContent = intro;
   const list = document.createElement("ul");
-  list.className = "tasks-dialog-problems";
+  list.className = "ui-dialog-problems";
   for (const problem of problems) {
     const li = document.createElement("li");
     li.textContent = problem;

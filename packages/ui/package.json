@@ -11,12 +11,14 @@
     "./theme": "./src/theme.ts",
     "./home-link": "./src/home-link.ts",
     "./icons": "./src/icons.ts",
+    "./fake-idb": "./src/fake-idb.ts",
     "./base.css": "./base.css",
     "./header.css": "./header.css",
     "./panels.css": "./panels.css",
     "./tokens.css": "./tokens.css",
     "./controls.css": "./controls.css",
     "./tool.css": "./tool.css",
+    "./dialogs.css": "./dialogs.css",
     "./color-picker.css": "./color-picker.css"
   },
   "scripts": {

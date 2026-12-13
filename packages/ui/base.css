@@ -13,6 +13,7 @@
 /* Docked panels and menus: Help, Settings, "⋯". */
 @import "./panels.css";
 @import "./color-picker.css";
+@import "./dialogs.css";
 
 *,
 *::before,

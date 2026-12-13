@@ -3,9 +3,7 @@
  * open, and an "after …" tag makes the task added come after that one. What the tag points at
  * and what adding does are the app's; this keeps the field and the tag's chip.
  */
-import { byId } from "@tools/ui";
-import { composing } from "./keyboard.js";
-import { bindOneLine } from "./one-line.js";
+import { bindOneLine, byId, composing } from "@tools/ui";
 
 export interface QuickAddActions {
   /** Adds a task titled `title` (trimmed, never empty). Resolves true once it is saved. */
