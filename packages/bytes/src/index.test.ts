@@ -5,10 +5,12 @@ import {
   encodeBytes,
   fromBase64,
   fromHex,
+  fromUrl,
   hmac,
   textFromBytes,
   toBase64,
   toHex,
+  toUrl,
   utf8,
 } from "./index.js";
 
@@ -54,4 +56,20 @@ test("SHA and HMAC match published known vectors", async () => {
       ""
     )
   );
+});
+
+test("a URL component matches encodeURIComponent for text, and carries any byte", () => {
+  const text = "a b+c/é?&=#~*'()!_-.🌍\u0000\r\n";
+  expect(toUrl(utf8(text))).toBe(encodeURIComponent(text));
+  expect(toUrl(new Uint8Array([0xff, 0x00]))).toBe("%FF%00");
+  expect(textFromBytes(fromUrl("a+b%20c"))).toBe("a+b c");
+  expect(textFromBytes(fromUrl("café%21"))).toBe("café!");
+  expect(toHex(fromUrl("%FF%fe"))).toBe("fffe");
+  expect(() => fromUrl("100%")).toThrow("two hex digits (at character 4)");
+  expect(() => fromUrl("%G0")).toThrow("two hex digits");
+});
+
+test("decodes large URL components without an argument limit", () => {
+  const text = "a".repeat(1_000_000) + "🌍";
+  expect(textFromBytes(fromUrl(text + "%00" + text))).toBe(text + "\u0000" + text);
 });

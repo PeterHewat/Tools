@@ -848,7 +848,7 @@ for (const [slug, field, value, result] of [
   });
 }
 
-for (const slug of ["jwt", "codec", "codes", "digests", "time"]) {
+for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet"]) {
   test(`${slug} fits narrow headers, shares theme and has accessible controls`, async ({
     page,
   }) => {
@@ -876,7 +876,11 @@ for (const slug of ["jwt", "codec", "codes", "digests", "time"]) {
     });
     await writeFile(`test-results/${slug}-header.json`, JSON.stringify({ width: headerWidth }));
     const compactHeader = findApp(slug)!.compactHeader;
-    if (compactHeader !== false) expect(compactHeader).toBeGreaterThanOrEqual(headerWidth);
+    // The first step that makes room comes as soon as the full header stops fitting. An app that
+    // keeps its name at every width fits its title in what is left instead.
+    const firstStep =
+      compactHeader === false ? false : (findApp(slug)!.compactHome ?? compactHeader);
+    if (firstStep !== false) expect(firstStep).toBeGreaterThanOrEqual(headerWidth);
     const violations = (await new AxeBuilder({ page }).analyze()).violations;
     expect(violations).toEqual([]);
     for (const width of [1280, 480, 420, 390, 320]) {

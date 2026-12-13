@@ -1,0 +1,274 @@
+@import "@tools/ui/base.css";
+@import "@tools/ui/tool.css";
+
+.magnet {
+  max-width: 1400px;
+}
+/* One row at every width: the steps that make room are measured (catalog compactHome and
+   compactHeader), and at 320px the views, Settings, theme and Help still fit beside "‹". */
+.magnet-header {
+  flex-wrap: nowrap;
+}
+
+/* The view the tab was on, from the first paint: the head sets the attribute from the draft. */
+:root[data-magnet-view="batch"] #view-link,
+:root:not([data-magnet-view="batch"]) #view-batch {
+  display: none;
+}
+
+/* Link: one column at every width, in the order Input, Link, Torrent, Fields: the link stays
+   beside what was pasted, and what a torrent holds comes before the fields it fills. Two
+   columns left most of one side empty until a torrent was opened. */
+.magnet-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 880px;
+  margin: 0 auto;
+}
+.magnet-cols .ui-card + .ui-card {
+  margin-top: 0;
+}
+
+/* An icon and a word, like the copy buttons beside it in height. */
+.magnet-action svg {
+  width: 14px;
+  height: 14px;
+}
+a.magnet-action[aria-disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.ui-workbench textarea.magnet-input,
+.ui-workbench textarea.magnet-link,
+.ui-workbench textarea.magnet-list {
+  min-height: 0;
+}
+.ui-workbench textarea.magnet-input,
+.ui-workbench textarea.magnet-link {
+  overflow-wrap: anywhere;
+}
+/* The link grows with what it holds, up to a point, then scrolls. */
+.ui-workbench textarea.magnet-link {
+  max-height: 240px;
+  resize: none;
+}
+.ui-workbench textarea.magnet-batch-input,
+.ui-workbench textarea.magnet-batch-output {
+  min-height: 160px;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.magnet-mono {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+/* Fields: a label with its note above each control; two a row where they fit, More across both. */
+.magnet-fields,
+.magnet-more-fields {
+  display: grid;
+  gap: 10px;
+}
+@media (width >= 640px) {
+  .magnet-fields,
+  .magnet-more-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .magnet-more {
+    grid-column: 1 / -1;
+  }
+}
+.magnet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.magnet-field-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.magnet-field-head label {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.magnet-field-head .ui-note {
+  text-align: right;
+}
+.magnet-field input,
+.magnet-field textarea {
+  width: 100%;
+  font-size: 13px;
+}
+.magnet-field [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.magnet-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+.magnet-more[open] summary {
+  margin-bottom: 10px;
+}
+
+/* Link: the infohash's forms, each with its copy button. */
+.magnet-fix {
+  margin: 4px 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.magnet-forms {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.magnet-forms:empty {
+  display: none;
+}
+.magnet-form {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.magnet-form-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.magnet-form code {
+  min-width: 0;
+  font: 12px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (width < 480px) {
+  .magnet-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .magnet-form-label {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Torrent: what the file says, plain text throughout. */
+.magnet-again,
+.magnet-error {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.magnet-error {
+  color: var(--danger);
+}
+.magnet-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.magnet-meta dt {
+  color: var(--muted);
+}
+.magnet-meta dd {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.magnet-warnings,
+.magnet-errors {
+  margin: 8px 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.magnet-warnings {
+  color: var(--warn);
+}
+.magnet-errors {
+  color: var(--danger);
+}
+.magnet-warnings:empty,
+.magnet-errors:empty {
+  display: none;
+}
+.magnet-files-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.magnet-filter {
+  flex: 1 1 12em;
+}
+.magnet-table-wrap {
+  max-height: 480px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.magnet-files {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.magnet-files caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.magnet-files th,
+.magnet-files td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.magnet-files th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 500;
+}
+.magnet-files td:nth-child(2),
+.magnet-files td:nth-child(4) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.magnet-files td:nth-child(3) {
+  overflow-wrap: anywhere;
+}
+.magnet-files th:first-child,
+.magnet-files td:first-child {
+  width: 1px;
+}
+.magnet-padding {
+  color: var(--muted);
+}
+.magnet-mark {
+  color: var(--warn);
+  font-size: 12px;
+}
+.magnet-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Batch */
+#view-batch .ui-card + .ui-card {
+  margin-top: 10px;
+}

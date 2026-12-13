@@ -1,7 +1,5 @@
 # Magnet
 
-Not built yet. Status and build order are on the [roadmap](../README.md).
-
 Read, check and build magnet links, convert torrent infohashes between their forms, and inspect a
 `.torrent` file: its files, pieces and trackers, and the infohash computed from it.
 
@@ -12,52 +10,58 @@ a tracker, the DHT or a peer, and never fetches metadata.
 
 Catalog entry: slug `magnet`, name **Magnet**, no `title` (the name is not an abbreviation), blurb
 "Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.", tags
-`magnet`, `torrent`, `infohash`, `bittorrent`, `developer`; `art: true`, `status: "beta"`,
-`listed: true`. `compactHome`, `compactHeader` and `jsBudget` are set from the built app (see
-[Screen](#screen) and [Build](#build)).
+`magnet`, `torrent`, `infohash`, `bittorrent`, `developer`; `art: true`, `status: "stable"`,
+`listed: true`, `compactHome: 401`, `compactHeader: 353`, `jsBudget` 17 KiB entry and total.
 
 ## Screen
 
-The header holds, right after the catalog's start ("‹ Tools Magnet" and the `beta` badge), a
+The header holds, right after the catalog's start ("‹ Tools Magnet"), a
 `.ui-seg` of two views, **Link** (which a new tab opens on) and **Batch**, then in
 `.ui-header-end` the Settings cog (`bindMenu`), the theme switch and Help
-(`bindToolHelp("magnet")`, a `.ui-dock`). The view is kept in the tab's draft.
+(`bindToolHelp("magnet")`, a `.ui-dock`). The view is kept in the tab's draft, and a script in the
+page's head reads it, so a reload shows that view from the first paint. A new tab starts empty.
 
 **Link** has four cards (`.ui-card`, headings in `.ui-row`, counts and errors in `.ui-note`).
-From 900px they sit in two columns: Input and Fields on the left, Link and Torrent on the right.
-Below that they are one column in the order Input, Link, Fields, Torrent, so the result stays
-near what was pasted.
+They are one column at every width, at most 880px wide, in the order Input, Link, Torrent,
+Fields: the result stays near what was pasted, and what a torrent holds comes before the fields
+it fills. From 640px the fields sit two to a row, with More across both.
 
 - **Input**: a textarea for a magnet link, a bare infohash or `urn:btih:`/`urn:btmh:` value, with
-  "Open torrent" (`pickFiles(".torrent,application/x-bittorrent")`) and drop anywhere on the page
-  (`onFileDrop`). A note says what was read: "Magnet link · 3 trackers", "v1 infohash (Base32)",
-  or for a torrent its name and content size, "ubuntu-24.04.iso · 6.1 GB" (the size of the
-  `.torrent` itself is not shown). Reading the input, as typing pauses (`debounce`, 150 ms),
-  replaces the fields; emptying it clears the fields and the link. Opening a torrent clears the
-  textarea, and the note shows the torrent; typing afterwards replaces the fields again. When
-  several files are dropped, the first is read and the note adds "3 files: use Batch for several".
+  "Open torrent" (`pickFiles(".torrent,application/x-bittorrent")`), drop anywhere on the page
+  (`onFileDrop`), and a trash button that empties it. A note says what was read: "Magnet link · 3
+  trackers", "v1 infohash (Base32)", or for a torrent its name and content size, "ubuntu-24.04.iso
+  · 5.7 GB" (the size of the `.torrent` itself is not shown); notes about the link follow, joined
+  by " · ". Reading the input, as typing pauses (`debounce`, 150 ms), replaces the fields;
+  emptying it clears the fields and the link. An input that cannot be read shows its error in red
+  and clears the fields. Opening a torrent clears the textarea, and the note shows the torrent;
+  typing afterwards replaces the fields again and puts the Torrent card away, and a torrent still
+  being read when typing starts is not shown. When several files are dropped, the first is read
+  and the note adds "3 files: use Batch for several". A torrent that cannot be read shows
+  "file.torrent: …" and leaves the fields as they were.
 - **Fields**: what the link holds, editable (see [Fields](#fields)). Editing a field rebuilds the
   link and leaves the input as written; the input's note then reads "Fields edited since".
-- **Link**: the canonical magnet link in a read-only wrapping textarea with Copy (`copyText`) and
-  its length, "Copy minimal" (the `xt` parameters alone), and **QR code**, which writes the
-  [Codes](codes.md) draft for this tab as plain text holding the link (`type: "text"`,
-  `text-content`), keeping that draft's other fields (starting from `{}` when `readDraft`
-  returns an error), and follows a plain link to `../codes/`. A link too long for a QR code gets
-  Codes' own "too long" message; Help suggests Copy minimal. Below, each infohash form with its own
-  Copy: v1 hex, v1 Base32, v2 hex, v2 multihash (`1220…`) and v2 truncated (the first 20 bytes,
-  which trackers, the DHT and the peer handshake use for a v2 torrent). A form that does not apply
-  is left out. While any field has an error, the card says "Fix the fields marked above." and
-  shows no link.
+- **Link**: the canonical magnet link in a read-only wrapping textarea as tall as the link, with
+  Copy (`copyText`) and its length, "Copy minimal" (the `xt` parameters alone), and **QR code**,
+  which writes the [Codes](codes.md) draft for this tab as plain text holding the link
+  (`type: "text"`, `text-content`), keeping that draft's other fields (starting from `{}` when
+  `readDraft` returns an error), and follows a plain link to `../codes/`; when that draft cannot
+  be written, the link's note says so and the page stays. A link too long for a QR
+  code gets Codes' own "too long" message; Help suggests Copy minimal. Below, each infohash form
+  with its own Copy: v1 hex, v1 Base32, v2 hex, v2 multihash (`1220…`) and v2 truncated (the first
+  20 bytes, which trackers, the DHT and the peer handshake use for a v2 torrent). A form that does
+  not apply is left out. While any field has an error, the card says "Fix the marked fields." and
+  shows no link; while every field is empty it shows neither a link nor an error.
 - **Torrent**: shown only after a `.torrent` file is read (see [Torrent files](#torrent-files)).
 
-The phone header follows the shared levels. "Tools" drops first, at `compactHome`, and the start
-reads "‹ Magnet"; then the name and badge go at `compactHeader`, and it reads "‹". The `beta`
-badge is part of the width measured. Both numbers are measured by hand on the built app and
-written into the catalog. Nothing folds into a "⋯" menu: at 320px "‹", the two views, Settings,
-theme and Help fit in one row.
+The phone header follows the shared levels. "Tools" drops first, at `compactHome` (401), and the
+start reads "‹ Magnet"; then the name goes at `compactHeader` (353), and it reads "‹". Both were
+measured on the built app in Chromium and WebKit on Linux, with DejaVu Sans, the font `system-ui`
+falls back to on the CI runner and wider than most desktop fonts: the full header needs 401px as
+the shared header test measures it, and without "Tools" the row fits from 353px. Nothing folds into a "⋯" menu: at 320px "‹", the two views, Settings, theme
+and Help fit in one row (284.9px).
 
 Settings holds one switch (`.ui-switch`), for the whole app: **Base32 for v1** (off: the link
-carries `urn:btih:` in lowercase hex; on: uppercase Base32).
+carries `urn:btih:` in lowercase hex; on: uppercase Base32). It applies to Link and Batch.
 
 Help says that a bare 40-hex value is read as a v1 infohash: a v2 hash truncated to 20 bytes looks
 the same and cannot be told apart, so a truncated v2 hash should be pasted as its full 64 hex or
@@ -89,17 +93,20 @@ and a numbered key (`tr.1`, `xt.2`) is read as its base key.
 
 A known key's value is percent-decoded to bytes with `fromUrl` from `@tools/bytes` (`%XX` to a
 byte, any other character to its UTF-8, so characters outside ASCII pasted as they are, an IRI,
-are accepted) and read as strict UTF-8 (`textFromBytes`). `%` not followed by two hex digits is
-"Bad percent-encoding in tr: %4G", and bytes that are not UTF-8 are "dn is not valid UTF-8 after
-decoding.". In `dn` and `kt` a raw `+` becomes a space before percent-decoding, so `%2B` survives
-as a plus; in every other value a `+` stays a plus.
+are accepted) and read as strict UTF-8. `%` not followed by two hex digits is "Bad
+percent-encoding in tr: %4G", and bytes that are not UTF-8 are "dn is not valid UTF-8 after
+decoding.". A value that decodes to a line break or another control character is "dn holds a
+line break or another control character.": a field cannot keep one, and one in a list would split
+it. Text holding an unpaired UTF-16 surrogate has no UTF-8 at all: "dn: Text contains an unpaired
+UTF-16 surrogate.". In `dn` and `kt` a raw `+` becomes a space before percent-decoding, so
+`%2B` survives as a plus; in every other value a `+` stays a plus.
 
 | Key    | Meaning                                                               | Rule                                                                        |
 | ------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `xt`   | exact topic                                                           | `urn:btih:` + a v1 hash, `urn:btmh:` + a v2 multihash; see below.           |
 | `dn`   | display name                                                          | First one kept; more are noted "2 names; kept the first."                   |
-| `xl`   | exact length                                                          | Decimal bytes, no sign or leading zeros, up to 2^53 − 1.                    |
-| `tr`   | tracker                                                               | A list in order; exact repeats dropped and counted.                         |
+| `xl`   | exact length                                                          | Decimal bytes, no sign or leading zeros, up to 2^53 − 1. First one kept.    |
+| `tr`   | tracker                                                               | A list in order; empty values skipped, exact repeats dropped and counted.   |
 | `ws`   | web seed                                                              | A list, as `tr`.                                                            |
 | `xs`   | exact source, `as` acceptable source                                  | Lists, as `tr`.                                                             |
 | `x.pe` | peer address                                                          | `host:port`, `a.b.c.d:port` or `[v6]:port`, port 1–65535.                   |
@@ -108,9 +115,14 @@ as a plus; in every other value a `+` stays a plus.
 
 `ws`, `xs`, `as` and `kt` come from the general magnet URI scheme, not from a BEP.
 
+Errors in the link itself stop the reading and show in the input's note: the shape above,
+percent-encoding, UTF-8 and the infohashes. Values that decode but break a key's rule (`xl`,
+`tr`, `ws`, `x.pe`, `so`) are read into their fields as they are, and the field says what is wrong
+(see [Fields](#fields)), so one bad tracker does not lose the rest of the link.
+
 The `urn:` prefixes are read in any case. Another multihash code than `1220` is "Only SHA-256
 multihashes (1220…) are BitTorrent v2.". Other URNs (`urn:sha1:`, `urn:ed2k:`) are kept under
-other parameters with a note. A mutable torrent's link
+other parameters with a note, "Kept urn:sha1 under other parameters.". A mutable torrent's link
 ([BEP 46](https://www.bittorrent.org/beps/bep_0046.html): `xs=urn:btpk:` and no `xt`) is "Mutable
 torrents (BEP 46) are found through the DHT; this app reads fixed infohashes only.". Otherwise,
 with no `btih` or `btmh` at all the link is "No BitTorrent infohash in xt.". A bad `so`, or a range
@@ -125,20 +137,31 @@ When one looks like part of a tracker URL split at an unescaped `&` (it follows 
 
 ## Fields
 
-Each field has its label, an error beside it in a `.ui-note` (`aria-invalid` on the field), and is
-normalised when it is left.
+Each field has its label, an error or warning beside it in a `.ui-note` (`aria-describedby`, and
+`aria-invalid` on the field while it has an error), and is normalised when it is left. While
+every field is empty, none shows an error.
 
 - **v1 infohash**: hex or Base32, written back as lowercase hex.
 - **v2 infohash**: 64 hex or the `1220…` multihash, written back as 64 lowercase hex.
-- **Name** (`dn`), **Size** (`xl`, bytes; the note shows it with `formatBytes`).
-- **Trackers**, **Web seeds**, **Peers**: textareas, one per line, blank lines ignored. A tracker
-  must be an absolute URL ("Line 2 is not a URL."); a scheme other than `http`, `https`, `udp` or
-  `wss` is a warning, not an error ("Few clients know ftp:"). Web seeds must be `http` or `https`.
-- **Select only** (`so`). For a v2-only torrent its note says "File numbers for a v2-only torrent
-  differ between clients." (see [Torrent files](#torrent-files)).
-- Folded under **More**: exact and acceptable sources, keywords, and other parameters as raw
-  `key=value` lines, which hold every parameter the app does not know and are written exactly as
-  typed.
+- **Name** (`dn`), **Size in bytes** (`xl`; the note shows it with `formatBytes`, "5.7 GB").
+- **Trackers**, **Web seeds**, **Peers**: textareas, one per line, blank lines ignored, exact
+  repeats dropped from the link. A tracker must be an absolute URL ("Line 2 is not a URL."); a
+  scheme other than `http`, `https`, `udp` or `wss` is a warning, not an error ("Few clients know
+  ftp:"). Web seeds must be `http` or `https`. A peer that is not `host:port` is "Line 1 is not
+  host:port.".
+- **Name**, **Keywords** and each line of Trackers, Web seeds and the sources cannot hold a tab or
+  another control character, which the link would percent-encode but could not read back ("Name
+  holds a tab or another control character.", "Line 2 holds …"), nor an unpaired UTF-16
+  surrogate, which has no UTF-8 ("… holds an unpaired UTF-16 surrogate."). Whitespace between
+  keywords, a tab among it, only separates them.
+- **Select only** (`so`), merged when left: `6-8,0,4,5` becomes `0,4-8`. For a v2-only link its
+  note says "File numbers for a v2-only torrent differ between clients." (see
+  [Torrent files](#torrent-files)).
+- Folded under **More** (opened when one of them holds something): exact and acceptable sources,
+  keywords, and other parameters as raw `key=value` lines, which hold every parameter the app does
+  not know and are written exactly as typed. A line there needs `key=value`, must write a space,
+  `&` or `#` as `%20`, `%26` or `%23`, and cannot be a key that has its own field ("Line 1: dn has
+  its own field.") other than an `xt` with another kind of URN: each would read back differently.
 
 At least one infohash is needed ("Enter a v1 or v2 infohash."). Empty fields are left out of the
 link.
@@ -147,11 +170,12 @@ link.
 
 The link is built in one order, so the same torrent always gives the same text:
 `xt` (`btih`, then `btmh`), `dn`, `xl`, `tr`…, `ws`…, `xs`…, `as`…, `x.pe`…, `kt`, `so`, then
-other parameters in the order they came. Every value is percent-encoded with `toUrl(utf8(value))`
-from `@tools/bytes`, which keeps the characters `encodeURIComponent` keeps and writes every other
-byte as `%XX`: a space is always `%20`, a plus always `%2B`, and a tracker is `udp%3A%2F%2F…`.
-`kt` joins its words with a space, so they are written with `%20` too. The `xt` values are ASCII
-and written with their colons. Other parameters are written exactly as read or typed. Hex is
+other parameters in the order they came. `dn`, `tr`, `ws`, `xs`, `as` and `kt` are percent-encoded
+with `toUrl(utf8(value))` from `@tools/bytes`, which keeps the characters `encodeURIComponent`
+keeps and writes every other byte as `%XX`: a space is always `%20`, a plus always `%2B`, and a
+tracker is `udp%3A%2F%2F…`. `kt` joins its words with a space, so they are written with `%20` too.
+The `xt` values, `xl`, `x.pe` (`[::1]:6881`) and `so` (`0,2,4-6`) are ASCII the fields have
+checked and are written as they are. Other parameters are written exactly as read or typed. Hex is
 lowercase; Base32 is RFC 4648, uppercase, unpadded. Reading the built link gives the same fields,
 and building them again gives the same link.
 
@@ -167,40 +191,47 @@ date is too large to read exactly."); string lengths fit in the file; a dictiona
 a string is an error; nesting deeper than 64 is refused; the root is a dictionary with an `info`
 dictionary. Each error names its byte offset: "Not a torrent: expected a dictionary at byte 0.",
 "Bad integer at byte 1204.", "String at byte 88 runs past the end.". A duplicate key is an error
-for the metadata, but the infohash is still shown, since it hashes the bytes as they are. Keys out
-of order and bytes after the root are warnings, since the hash is unaffected.
+for the metadata: the Torrent card shows it and the infohash, since it hashes the bytes as they
+are, but no other metadata or files. Keys out of order and bytes after the root are warnings,
+since the hash is unaffected.
 
 The infohash is computed for any `info` dictionary, from the `info` value's bytes exactly as they
 are in the file, never a re-encoding: SHA-1 for v1 and SHA-256 for v2, with `digest` from
 `@tools/bytes`. The version is told by the keys in `info`: `pieces` with `length` or `files` is v1;
 `meta version` 2 with `file tree` is v2; both is **hybrid** (both hashes, which are the same bytes
-hashed twice). Missing or invalid required keys and an unknown `meta version` ("Unknown meta
-version 3.") are warnings, not errors, so the hash is still shown.
+hashed twice). An `info` with neither is read as v1, with a warning; `meta version` 2 without a
+file tree is read as v2. Missing or invalid required keys and an unknown `meta version` ("Unknown
+meta version 3.") are warnings, not errors, so the hash is still shown.
 
-The Torrent card shows the version, name, total size (padding files excluded), file count, piece
-length and piece count, private, trackers by tier (`announce-list`, else `announce`), web seeds
-(`url-list`, [BEP 19](https://www.bittorrent.org/beps/bep_0019.html), a single string or a list),
-created by, creation date (`YYYY-MM-DD HH:MM:SS UTC`), comment and `source`. Each is plain text:
-URLs are not links. The piece count for v1 and hybrid is the length of `pieces` ÷ 20; for v2 it is
-the sum over files of ceil(length ÷ piece length). A torrent is private only when `private` is
-exactly `i1e`; any other value is a warning. A `creation date` out of range (negative, or after
-9999-12-31 and so likely in milliseconds) shows the raw integer and a warning.
+The Torrent card's note gives the version (v1, v2, "Hybrid: v1 and v2"). It lists the name, total
+size (padding files excluded, with the exact byte count), file count (and padding files beside
+it), piece length and piece count, private, trackers by tier (`announce-list`, else `announce`),
+web seeds (`url-list`, [BEP 19](https://www.bittorrent.org/beps/bep_0019.html), a single string or
+a list), created by, creation date (`YYYY-MM-DD HH:MM:SS UTC`), comment and `source`. Each is
+plain text: URLs are not links. The piece count for v1 and hybrid is the length of `pieces` ÷ 20;
+for v2 it is the sum over files of ceil(length ÷ piece length). A torrent is private only when
+`private` is exactly `i1e`; any other value is a warning. A `creation date` out of range
+(negative, or after 9999-12-31 and so likely in milliseconds) shows the raw integer and a warning.
 
 Checks shown as warnings: v1 `pieces` not a multiple of 20 or not matching the size and piece
 length; a v2 piece length that is not a power of two of at least 16 KiB; a v2 file larger than the
 piece length with no `piece layers` entry, or one of the wrong length; a hybrid whose v1 file list
 and v2 file tree disagree, padding files aside; and a path that is an empty list, or has a part
 that is empty, `.`, `..`, not a string, or holds `/` or `\`. A private torrent notes "Private:
-clients use only its trackers, so a link without trackers finds no peers."
+clients use only its trackers, so a link without trackers finds no peers." Each kind of warning is
+said once: one that comes up for many files is given for the first with "11 more like it.", and
+keys out of order in many dictionaries are counted, so a large torrent cannot bury the card.
 
-Files are a table: index, path, size. A padding file is one whose `attr`
-([BEP 47](https://www.bittorrent.org/beps/bep_0047.html)) contains `p`, or whose name starts with
-BitComet's legacy `_____padding_file_`. For v1 and hybrid torrents the index is the file's place
-in the v1 file list, padding files counted, as `so` numbers them (BEP 52 requires a hybrid's padding
-files to match its file tree); padding files are hidden behind "Show N padding files". For v2-only
-torrents files are numbered in file-tree order, which clients do not agree on. Each row has a
-checkbox, labelled with its path, that fills Select only. Up to 500 rows are drawn; past that, a
-filter on path shows "500 of 12,340 shown".
+Files are a table with a caption and column headers: index, path, size. A padding file is one
+whose `attr` ([BEP 47](https://www.bittorrent.org/beps/bep_0047.html)) contains `p`, or whose name
+starts with BitComet's legacy `_____padding_file_`. For v1 and hybrid torrents the index is the
+file's place in the v1 file list, padding files counted, as `so` numbers them (BEP 52 requires a
+hybrid's padding files to match its file tree); padding files are hidden behind "Show N padding
+files". For v2-only torrents files are numbered in file-tree order, which clients do not agree on.
+Each row has a checkbox, labelled with its path, that fills Select only; the ticks follow Select
+only as it is typed. Up to 500 rows are drawn; past that, a filter on path shows "500 of 12,340
+shown". The filter is shown, and narrows the table, only while more than 500 rows are listed:
+hiding padding files below that puts it away with its text, which applies again if it returns.
 
 Names and paths are decoded in order: a `name.utf-8` or `path.utf-8` key where present; else the
 plain key if it is valid UTF-8; else an `encoding` other than UTF-8 that the browser's
@@ -209,28 +240,37 @@ plain key if it is valid UTF-8; else an `encoding` other than UTF-8 that the bro
 
 The fields are filled from the torrent: both infohashes as they apply, the name, every tracker in
 tier order with repeats dropped, and the web seeds. `xl` is left empty, as most clients leave it.
+They are filled as the torrent has them: a name or tracker holding a control character is marked
+in its field, as if typed, and the link waits until it is fixed. A torrent with a duplicate key
+fills its infohashes and name alone.
 
 ## Batch
 
-One textarea, one item a line (blank lines skipped), and torrent files opened
-(`pickFiles(".torrent,application/x-bittorrent", true)`) or dropped, each up to 64 MiB, read one
-after another. Up to 10,000 lines and 500 files are converted; the rest are refused with a count
-("1,200 lines over the limit were not read."). Output is chosen in a `.ui-seg`: **Link**,
-**Minimal link**, **v1 hex**, **v1 Base32**, **v2 hex**. The result is a read-only textarea of the
-items that converted, lines first and then files in the order they were read, with Copy and "41
-converted, 2 errors"; errors are listed below by line number or file name: "Line 4: An infohash is
-40 hex…", "Line 9: v2 only; it has no v1 infohash.", "ubuntu.torrent: Bad integer at byte 1204.".
+One textarea, one item a line (blank lines skipped, line numbers counting them), and torrent files
+opened (`pickFiles(".torrent,application/x-bittorrent", true)`) or dropped, each up to 64 MiB, read
+one after another ("Reading 3 of 40…"); files opened or dropped while others are read join the end
+of the queue, and the trash button empties the lines, the files and the queue. Up to 10,000 lines and 500
+files are converted; the rest are refused with a count ("1,200 lines over the limit were not
+read."). Output is chosen in a `.ui-seg`: **Link**, **Minimal link**, **v1 hex**, **v1 Base32**,
+**v2 hex**. The result is a read-only textarea of the items that converted, lines first and then
+files in the order they were read, with Copy and "41 converted, 2 errors"; errors are listed below
+by line number or file name: "Line 4: An infohash is 40 hex…", "Line 9: v2 only; it has no v1
+infohash.", "ubuntu.torrent: Bad integer at byte 1204.". A line whose fields do not check gives the
+first field's error, and so does a torrent file (a name holding a tab: "a.torrent: Name holds a tab
+or another control character."); a torrent with a duplicate key gives that error, since its
+metadata cannot be trusted. The first 1,000 errors are listed, then a count of the rest.
 
 ## Storage
 
 - `tools.magnet.prefs` in localStorage: `{ base32: boolean = false }`, read field by field,
   anything missing or of the wrong type taking its default. Reading it never fails.
 - The tab's draft (`readDraft` / `writeDraft("magnet", 1, …)`), saved as typing pauses and as the
-  page is left: `view`, `input`, the fields, `torrentName` and `batchInput`. The batch output is
-  not kept; it is worked out again on load. Torrent bytes and the parsed file list are not kept;
-  after a reload the Torrent card shows the name and "Open it again to inspect." while the fields
-  it filled remain. When the draft is still over 2 MB, the page shows Codes' "Draft could not be
-  remembered (storage unavailable or over 2 MB)." message.
+  page is left (what was typed is read into the fields first): `view`, `input`, `fields`,
+  `torrentName`, `batchInput` and `batchOutput` (the output chosen). The output text is not kept;
+  it is worked out again on load. Torrent bytes, the parsed file list and Batch's files are not kept; after a
+  reload the Torrent card shows "name: open it again to inspect." while the fields it filled
+  remain. When the draft is over 2 MB, the page shows "Draft could not be remembered (storage
+  unavailable or over 2 MB).".
 - Help's open state, per tab, by `bindToolHelp`.
 
 Until the app is released, only the draft fails closed: a draft `readDraft` cannot read shows its
@@ -247,63 +287,76 @@ localhost in this browser.".
 ## Accessibility
 
 Every field has a visible label; errors are tied to fields with `aria-describedby`. The input's
-note and the batch count are `role="status"`. The file table has a caption and column headers.
-Copy buttons say what they copy ("Copy v1 Base32"). Everything is reachable by keyboard, and Esc
-closes Settings and Help.
+note, the link's length and the batch count are `role="status"`. The file table has a caption and
+column headers. Copy buttons say what they copy ("Copy v1 Base32"). Everything is reachable by
+keyboard, and Esc closes Settings and Help. The page has no automated WCAG A/AA violations in
+either theme.
 
 ## Build
 
 - `apps/magnet/src/lib/base32.ts`: RFC 4648 encode and decode.
-- `lib/infohash.ts`: bare values and the forms (hex, Base32, multihash, truncated).
-- `lib/magnet.ts`: `parseMagnet(text)` → fields, notes and errors; `buildMagnet(fields, prefs)`;
-  `so` reading and writing.
+- `lib/infohash.ts`: bare values, `urn:` values and the forms (hex, Base32, multihash, truncated).
+- `lib/magnet.ts`: `parseInput` and `parseMagnet(text)` → fields and notes (throwing the error to
+  show); `checkFields(fields)` → normalised fields, errors, warnings and the checked link;
+  `buildMagnet(magnet, prefs)` and `buildMinimal`; `so` reading and writing.
 - `lib/bencode.ts`: a decoder returning values with byte spans; dictionary keys stay bytes.
-- `lib/torrent.ts`: `readTorrent(bytes)` → version, hashes, metadata, files, warnings.
+- `lib/torrent.ts`: `readTorrent(bytes)` → version, hashes, metadata, files, warnings;
+  `torrentFields` for the fields it fills.
 - `lib/batch.ts`: lines and files to output lines and errors.
 - `main.ts`: the page. No `@tools/editor`: plain textareas suffice. A torrent is read with a size
   check and `file.arrayBuffer()`.
 
 From `@tools/bytes`: `toHex`, `fromHex`, `textFromBytes`, `utf8`, `digest`, `fromUrl`, `toUrl`.
-From `@tools/ui`: `bindToolHelp`, `bindMenu`, `bindSwitch`, `isOn`, `setOn`, `byId`, `copyText`,
+From `@tools/ui`: `bindToolHelp`, `bindMenu`, `bindSwitch`, `setOn`, `byId`, `copyText`,
 `pickFiles`, `onFileDrop`, `formatBytes`, `debounce`, `readStored`, `writeStored`, `readDraft`,
 `writeDraft`, `showMessage`, `registerServiceWorker`. Base32 and bencode stay in the app until a
 second app needs them, then move to `@tools/bytes`.
 
-Beyond the app, the build touches:
+Beyond the app, the build touched:
 
-- `@tools/bytes`: `fromUrl` and `toUrl` move there from Codec's `lib/convert.ts`, unchanged.
-- Codec: `lib/convert.ts` imports `fromUrl` and `toUrl` from `@tools/bytes`.
-- `@tools/ui`: `formatBytes` gains GB and TB steps. Digests' output is unchanged, since its files
-  stay under 64 MiB.
-- `docs/apps/codes.md` gains a line that Magnet opens it, beside the other apps that do.
+- `@tools/bytes`: `fromUrl` and `toUrl` moved there from Codec's `lib/convert.ts`, unchanged, with
+  their tests. Codec imports them from there.
+- `@tools/ui`: `formatBytes` gained GB and TB steps. Digests', JSON's and SVG's sizes read as
+  before, since they stay under a gigabyte.
+- `@tools/ui`'s `tokens.css`: the dark theme's `--danger` is `#ec6666` (was `#e85d5d`), so error
+  text in a card meets AA (4.79:1 on the panel).
+- [Codes](codes.md) says that Magnet opens it.
 
-Budget: Codes is 21 KiB and Tasks 22 KiB gzip without the editor (Time 24); `jsBudget` starts at
-`{ entryGzip: 24, totalGzip: 24 }` and is set from the measured build.
+Budget: the built bundle is 15.5 KiB gzip; `jsBudget` is `{ entryGzip: 17, totalGzip: 17 }`.
 
 ## Testing
 
-- `base32.test.ts`: the RFC 4648 vectors (`""`, `f`… `foobar`), case, and rejected characters.
+- `base32.test.ts`: the RFC 4648 vectors (`""`, `f`… `foobar`), case, padding, rejected
+  characters and every byte value.
 - `infohash.test.ts`: each bare form, both v1 forms of one hash round-tripping, the MD5 hint.
 - `magnet.test.ts`: BEP 9 and BEP 53 examples; keys in upper case and numbered; `%3A` in `xt`;
   a raw `+` and `%2B` in `dn` and `kt` against `tr`; bad percent-encoding; non-UTF-8 `dn`;
-  repeated and conflicting `xt`; hybrid; a BEP 46 link; a `#` fragment; a tracker split at `&`;
-  unknown keys kept exactly as read. Build → parse → build is byte for byte stable over every case,
-  in both v1 encodings.
+  repeated and conflicting `xt`; hybrid; a BEP 46 link; other URNs; a `#` fragment; a tracker split
+  at `&`; unknown keys kept exactly as read; each field's check. Build → parse → build is byte for
+  byte stable over every case, in both v1 encodings.
 - `bencode.test.ts`: each error with its offset, leading zeros in a string length, an integer past
-  2^53 − 1, a non-string key, a duplicate key with the hash still given, depth limit, spans of
-  nested values.
-- `torrent.test.ts`: fixtures made in the test by a small bencode encoder (v1 single file, v1 with
-  BEP 47 and BitComet padding, v2, hybrid, private and a `private` other than `i1e`, a creation
-  date in milliseconds, legacy `encoding`, unsorted keys, missing required keys, bad path parts, a
-  v2 file without `piece layers`); the hash is checked against the `info` bytes encoded
-  separately, and a torrent with keys out of order checks that the hash follows the file's bytes,
-  not a re-encoding. Two real torrents committed under `lib/fixtures/` (a v1 and libtorrent's
-  v1/v2 hybrid test torrent) are checked against their published magnet links.
-- `batch.test.ts`: the order of lines and files, errors by line and file name, the line and file
-  limits.
-- `packages/bytes`: Codec's tests of `fromUrl` and `toUrl` move with them to its `index.test.ts`.
+  2^53 − 1, a non-string key, a duplicate key, keys out of order, bytes after the root, the depth
+  limit, spans of nested values.
+- `torrent.test.ts`: fixtures made in the test by a small bencode encoder (`lib/fixtures/encode.ts`:
+  v1 single file, v1 with BEP 47 and BitComet padding, v2, v2 piece layers, hybrid, private and a
+  `private` other than `i1e`, a creation date in milliseconds, legacy `encoding`, unsorted keys,
+  missing required keys, bad path parts, a duplicate key); the hash is checked against the `info`
+  bytes encoded separately, and a torrent with keys out of order checks that the hash follows the
+  file's bytes, not a re-encoding. Two real torrents are committed under `lib/fixtures/` with their
+  sources and licences in its README: WebTorrent's `leaves.torrent` (MIT), checked against the
+  magnet link parse-torrent publishes for it, and libtorrent's `v2_hybrid.torrent` (BSD), checked
+  against the SHA-1 and SHA-256 of its `info` bytes found without the app's decoder.
+- `batch.test.ts`: the order of lines and files, errors by line and file name, each output, the
+  line limit.
+- `packages/bytes`: `fromUrl` and `toUrl`, moved with their tests.
 - `packages/ui`: `formatBytes` at each step up to TB.
 - `catalog.test.ts`, as every app.
+- `tests/browser/magnet.spec.ts`, in Chromium and WebKit: a link read into fields and rebuilt,
+  fields edited and marked, the Base32 setting and the draft across a reload; torrent files opened
+  and dropped, Select only from the file table, padding files, the card after a reload; the Codes
+  hand-off; Batch; a draft that cannot be read; the header steps, one row at 390, 360 and 320px
+  with nothing folded, and the phone order of the cards; axe in both themes. Magnet is also in the
+  shared narrow-header test in `developer-tools.spec.ts`.
 
 ## Scope boundaries
 
@@ -313,6 +366,9 @@ torrent (BEP 46), or check pieces against content. Hashing ordinary files is Dig
 
 ## Decisions
 
+- **One column at every width.** Two columns (Input and Fields left, Link and Torrent right) left
+  the right side mostly empty until a torrent was opened. One centred column keeps the link beside
+  what was pasted; the fields, two to a row, keep the card short.
 - **Torrent inspection ships in the first release.** Computing an infohash correctly is most of
   why people reach for such a tool, it is a bencode reader and one `digest` call over a byte span,
   and an infohash pasted without its torrent is the part most often got wrong.
@@ -321,16 +377,36 @@ torrent (BEP 46), or check pieces against content. Hashing ordinary files is Dig
   keeping the input as pasted lets it be compared with the canonical link.
 - **One canonical order and full percent-encoding**, so two links for the same torrent compare
   equal as text. Percent-decoding is the URI rule, which magnet parsers apply.
+- **`x.pe` and `so` are written as plain ASCII.** libtorrent, the most common reader, takes their
+  values without percent-decoding, so `so=0%2C2` or `x.pe=%5B%3A%3A1%5D%3A6881` would be lost on
+  it. Both are checked to hold only digits, commas, dashes, host characters, colons and brackets,
+  so writing them as they are is unambiguous, and the link still compares equal as text.
 - **`+` is a space in `dn` and `kt` only, and output never writes one.** Clients disagree on `+`
   and BEP 9 says nothing, so a raw `+` is read as a space only where names and keywords are, before
   decoding so `%2B` survives. Output writes `%20` and `%2B`, which every reader agrees on.
+- **Errors in the link stop it; errors in a value mark the field.** A link with a bad shape,
+  encoding or infohash cannot be read and clears the fields, with the error in the input's note.
+  A value that decodes but breaks its key's rule (a tracker that is not a URL, a bad `so`) is put
+  in its field and marked there, so one bad value does not lose the rest of the link.
+- **Other parameters must read back as typed.** A line with a space, `&` or `#`, or a key that has
+  its own field, would be read back differently from the link it builds, so it is an error that
+  says how to write it. An `xt` with another kind of URN is the one known key allowed there.
+- **"Fix the marked fields."** rather than "…marked above": Fields sit below the Link card at
+  every width, so "above" would point the wrong way.
+- **An empty page shows no errors**, and a new tab starts empty rather than on an example: a
+  magnet link with a made-up hash would look like a real torrent.
+- **Trash buttons** empty the input and Batch, as in Time and Digests.
 - **Percent-coding is shared with Codec.** AGENTS.md moves code to `packages/` once a second app
   needs it; Codec's `fromUrl` and `toUrl` read and write exactly what Magnet does, so both move to
   `@tools/bytes`. Digests' file reading stays: Magnet's is only a size check and `arrayBuffer()`.
 - **`formatBytes` gains GB and TB**: a torrent's content is often gigabytes, and "5120 MB" is hard
   to read.
+- **The dark theme's danger red is lighter.** `#e85d5d` on the panel was 4.43:1, under AA for the
+  12px error notes in a card; `#ec6666` is 4.79:1, a change hardly visible, made in the shared
+  token since every app's error notes sit on the same panel.
 - **No `title`, and the views beside the name.** Magnet is not an abbreviation. "Tools" drops
-  before the name, the badge counts in the width, and the widths are measured on the built app.
+  before the name, the badge counts in the width, and the widths are measured on the built app,
+  rounded up as the shared header test measures them.
 - **Hex by default for v1**: it is what clients and sites show; Base32 is a setting, not a field.
 - **A 40-hex value is v1.** A truncated v2 hash is the same length and cannot be told apart; Help
   says so rather than guessing.
@@ -344,22 +420,31 @@ torrent (BEP 46), or check pieces against content. Hashing ordinary files is Dig
 - **Mutable torrents are out of scope**: a BEP 46 link has no infohash until the DHT is asked, and
   the app asks nothing.
 - **Version by keys, hash always.** v1, v2 and hybrid are told by their required keys; a missing
-  key or unknown `meta version` is a warning, because the infohash of the bytes is still right.
+  key or unknown `meta version` is a warning, because the infohash of the bytes is still right. An
+  `info` with no version's keys is hashed as v1, the older and more common format.
+- **Warnings are said once per kind.** A 64 MiB torrent can hold hundreds of thousands of files;
+  a warning per file, or per dictionary with keys out of order, would push the file table out of
+  reach. The first case with a count says as much. For the same reason `piece layers` are looked
+  up in a map, and Select only is kept as ranges, never expanded into each file number.
 - **Strict bencode, but the hash survives.** Leading zeros, unsafe integers and non-string keys are
   errors, as no correct encoder writes them; a duplicate key spoils the metadata but not the hash
-  of the bytes, so the hash is shown.
+  of the bytes, so the hash is shown and the rest of the card is not.
 - **`private` means `i1e`** and a bad `creation date` shows its raw integer: the card reports what
   the file says and warns, rather than guessing.
 - **`so` follows the v1 file list** for v1 and hybrid torrents, padding included, as clients do and
-  BEP 52 keeps consistent. A v2-only torrent has no agreed numbering, so the field says so.
+  BEP 52 keeps consistent. A v2-only torrent has no agreed numbering, so the field says so whenever
+  the link has a v2 infohash alone, which also holds after a reload.
 - **Padding is BEP 47's `p` and BitComet's names**: the two kinds found in real torrents. Total size
-  leaves them out.
+  and the file count leave them out.
 - **v2 piece layers are checked for presence and length now**; Merkle verification is later work.
 - **One torrent in Link, many in Batch.** Dropping several files on Link reads the first and points
-  to Batch. Batch caps at 10,000 lines and 500 files so a stray paste cannot hang the page.
+  to Batch. Batch caps at 10,000 lines and 500 files so a stray paste cannot hang the page, and
+  lists the first 1,000 errors.
 - **The input note shows content size**, which is what a person compares; the `.torrent` file's
   own size says nothing useful.
 - **Batch ships**: it reuses the same parser and builder, and lists of hashes are a common input.
+  Its output choice is kept in the draft with the lines; its files are not, as a torrent's bytes
+  are not.
 - **Only the draft fails closed.** Prefs are read field by field and cannot fail; a draft that
   cannot be read is left alone, as in Codes. The draft keeps the batch input, not its output, which
   is recomputed and would double its size.
@@ -368,8 +453,13 @@ torrent (BEP 46), or check pieces against content. Hashing ordinary files is Dig
   The hand-off keeps Codes' other fields and leaves "too long" to Codes, which already says it.
 - **URLs are never links**, so nothing in a torrent can make the page leave or contact a tracker.
 - **No editor**: the inputs are single values and lists, and CodeMirror would multiply the budget.
-- **Budget from measurement**: it starts at 24 KiB, the top of Codes', Tasks' and Time's range, and
-  is set from the built app.
+- **Real fixtures only where the licence allows.** WebTorrent's `leaves.torrent` (MIT) has a
+  published magnet link. The hybrid test torrent published with a magnet link on libtorrent.org
+  states no licence, so libtorrent's own BSD test torrent is used instead; it has no published
+  link, so its hashes are checked against SHA-1 and SHA-256 of its `info` bytes found by a plain
+  byte search rather than the app's decoder.
+- **Budget from measurement**: the built bundle is 15.5 KiB gzip, so the budget is 17, a little
+  headroom under the 24 the design started from.
 
 ## Later
 
@@ -377,3 +467,4 @@ torrent (BEP 46), or check pieces against content. Hashing ordinary files is Dig
 - Default trackers to add to every link, as a setting.
 - Verify v2 `piece layers` against each file's `pieces root` (Merkle verification).
 - Base32 in Codec, at which point Base32 moves to `@tools/bytes`.
+- Keep the input's note across a reload (today it is blank until the input is read again).
