@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { positionAt } from "./lines.js";
+import { positionAt } from "@tools/json-core/lines";
 import { excerptAt } from "./inspect.js";
 
 describe("excerptAt", () => {

@@ -6,7 +6,6 @@ import {
   readSideBytes,
   readSideFile,
   sizeMessage,
-  utf8Length,
 } from "./files.js";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
@@ -50,11 +49,6 @@ describe("the size cap", () => {
   test("a file at the cap is read", async () => {
     const file = new File(["{}"], "a.json");
     expect(await readSideFile(file)).toEqual({ ok: true, text: "{}", language: "json" });
-  });
-
-  test("UTF-8 length counts bytes, surrogate pairs as four", () => {
-    expect(utf8Length("aé€😀")).toBe(1 + 2 + 3 + 4);
-    expect(utf8Length("")).toBe(0);
   });
 });
 

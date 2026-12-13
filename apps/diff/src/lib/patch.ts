@@ -6,19 +6,13 @@
  * minimal. Header and `@@` lines end in LF; content lines keep their own endings.
  */
 import type { DiffChunk } from "@tools/editor/diff";
+import { lineOf, lineStarts } from "@tools/json-core/lines";
 
 const CONTEXT = 3;
 const NO_NEWLINE = "\\ No newline at end of file\n";
 
 /** Lines with their endings; the empty text has none, and no empty line follows a final break. */
 const linesOf = (text: string) => (text ? text.split(/(?<=\n)/) : []);
-
-/** Offsets where each line starts. */
-function lineStarts(text: string): number[] {
-  const starts = [0];
-  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
-  return starts;
-}
 
 const ESCAPES: Record<string, string> = {
   '"': '\\"',
@@ -49,19 +43,9 @@ function header(prefix: string, name: string): string {
   return prefix + name + (name.includes(" ") ? "\t" : "");
 }
 
-/** Index of the line an offset starts (one past the end counts as a line after the last). */
-function lineIndex(starts: readonly number[], length: number, offset: number): number {
-  if (offset > length) return starts.length;
-  let lo = 0;
-  let hi = starts.length;
-  // The number of line starts at or before the offset, less one.
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (starts[mid] <= offset) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo - 1;
-}
+/** 0-based index of the line an offset is in (one past the end counts as a line after the last). */
+const lineIndex = (starts: readonly number[], length: number, offset: number) =>
+  offset > length ? starts.length : lineOf(starts, offset) - 1;
 
 interface Range {
   a1: number;

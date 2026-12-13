@@ -334,7 +334,10 @@ service worker precaches every chunk anyway).
 
 - `@tools/json-core` holds `path.ts`, moved from the JSON app and exported from its index:
   `jsPath`, `jsonPointer` and `PathSegment`, now that a second app writes paths. `nodeAt` and
-  `Located` stay in the JSON app, which imports the rest from there.
+  `Located` stay in the JSON app, which imports the rest from there. It also holds `lines.ts`,
+  moved from the JSON app (`positionAt`, `lineStarts`, `lineOf`), which Diff's patch uses to
+  find the lines a change covers, and exports `utf8Length` from `print.ts`, which Diff uses to
+  hold sides and pastes to the size cap and the draft to its limit.
 
 ## Tests
 
@@ -361,7 +364,8 @@ Pure logic, under `bun test`:
 - `files`: valid UTF-8 with and without a BOM, invalid bytes, a NUL, a UTF-16 BOM, the size cap,
   language from each extension.
 - `header`: the media queries in `styles.css` hold `FOLD_VIEW` and `PHONE`.
-- `@tools/json-core`'s `path`: the tests moved with it from the JSON app.
+- `@tools/json-core`'s `path` and `lines`: the tests moved with them from the JSON app;
+  `utf8Length` against `TextEncoder`, lone surrogates included.
 - `@tools/editor`'s `diff` under happy-dom: chunks for known texts; `next` / `previous` order and
   wrapping round at both ends; a layout switch keeping both texts, the selection, settings and undo
   history; the plain layout with no merge extensions; a CRLF Before kept exact in unified view;

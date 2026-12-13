@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parse, type JsonNode } from "./ast.js";
-import { printJson, printedSize } from "./print.js";
+import { printJson, printedSize, utf8Length } from "./print.js";
 
 function root(text: string): JsonNode {
   const r = parse(text);
@@ -54,4 +54,23 @@ test("printedSize matches the bytes printJson writes, without printing", () => {
     expect(printedSize(root(text), { indent })).toBe(bytes);
   }
   expect(printedSize(root("1"), { indent: 2 })).toBe(1);
+});
+
+describe("utf8Length", () => {
+  test("counts what TextEncoder produces, lone surrogates as U+FFFD", () => {
+    const encoded = (t: string) => new TextEncoder().encode(t).length;
+    for (const t of [
+      "",
+      "a",
+      "aé€😀",
+      "\uD800é",
+      "\uD800",
+      "a\uDC00",
+      "\uDC00\uD800",
+      "😀\uD83D",
+    ]) {
+      expect(utf8Length(t)).toBe(encoded(t));
+    }
+    expect(utf8Length("\uD800é")).toBe(5);
+  });
 });

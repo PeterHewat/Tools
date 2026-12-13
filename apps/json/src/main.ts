@@ -35,7 +35,7 @@ import { createAnalysis, type Analysis } from "./lib/analysis.js";
 import type { ExportKind, ExportResult } from "./lib/exports.js";
 import { excerptAt } from "./lib/inspect.js";
 import { unwrapString, wrapAsString } from "./lib/nested.js";
-import { positionAt } from "./lib/lines.js";
+import { positionAt } from "@tools/json-core/lines";
 import { jsonPointer, jsPath, type PathSegment } from "@tools/json-core/path";
 import { nodeAt } from "./lib/path.js";
 import { printJson, printedSize } from "./lib/print.js";

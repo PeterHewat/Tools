@@ -5,7 +5,14 @@
  */
 import type { Editor, Highlight, Language } from "@tools/editor";
 import { createDiffView, textChunks, type DiffChunk, type DiffLayout } from "@tools/editor/diff";
-import { parse, REPAIRS, type Edit, type ParseResult, type RepairKind } from "@tools/json-core";
+import {
+  parse,
+  REPAIRS,
+  utf8Length,
+  type Edit,
+  type ParseResult,
+  type RepairKind,
+} from "@tools/json-core";
 import {
   bindMenu,
   byId,
@@ -26,7 +33,7 @@ import {
   shownNote,
   valueText,
 } from "./lib/changes-list.js";
-import { languageFromText, MAX_SIDE, readSideFile, sizeMessage, utf8Length } from "./lib/files.js";
+import { languageFromText, MAX_SIDE, readSideFile, sizeMessage } from "./lib/files.js";
 import { bindHeader } from "./lib/header.js";
 import { compareJson, type JsonChange } from "./lib/json-compare.js";
 import { notice } from "./lib/notices.js";

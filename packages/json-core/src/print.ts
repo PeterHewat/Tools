@@ -67,7 +67,7 @@ export function printJson(
 }
 
 /** UTF-8 length without encoding: what `TextEncoder` would produce, lone surrogates as U+FFFD. */
-function utf8Length(s: string): number {
+export function utf8Length(s: string): number {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);

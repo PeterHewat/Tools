@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ast": "./src/ast.ts",
+    "./lines": "./src/lines.ts",
     "./path": "./src/path.ts",
     "./print": "./src/print.ts"
   },
