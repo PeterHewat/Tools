@@ -1,8 +1,8 @@
 /**
  * The tab's draft: both texts, their file names and the mode, in `@tools/ui`'s per-tab draft
  * (version 1). Each field is read with a default, so another app opening Diff can write only
- * `before` and `after`. Diff is not released: a draft of another version is refused, and the page
- * says to clear the app's storage.
+ * `before` and `after`. The draft is versioned and fails closed: one of another version is
+ * refused and left as it is, and the page says to clear the app's storage.
  */
 import { readDraft, writeDraft } from "@tools/ui";
 

@@ -237,9 +237,9 @@ equal, the status-line notices, the keys, and that nothing is uploaded.
 - Nothing else: no history of comparisons, no share links (the texts are the point and would leave
   the page in the URL), no IndexedDB.
 
-Diff is not released, so until it is, only the draft fails closed: `readDraft` refuses another
-version, the page says to clear the app's storage, and the stored draft is left as it is. From
-release the saved-format rules in `AGENTS.md` apply.
+The preferences never fail to read. The draft is versioned and fails closed: `readDraft` refuses
+a draft of another version, the page says to clear the app's storage and keeps saying so (no other
+message or drop clears it), and the stored draft is left as it is, never written over.
 
 ## Hand-offs
 
