@@ -4,8 +4,9 @@
  * ticked row stays where it was, struck through, until the view settles.
  *
  * Every element a person can focus carries `data-focus`, so a redraw puts focus back where it was.
- * The open task editor is one element kept across redraws (`editor.ts`): its row takes it in
- * place of the title and handle.
+ * A row is the drag handle (or its empty place), the tick box, the title and Delete. The open
+ * task editor is one element kept across redraws (`editor.ts`): its row takes it in place of the
+ * title and Delete.
  */
 import { iconSvg } from "@tools/ui";
 import { byName } from "./format.js";
@@ -34,6 +35,8 @@ export interface ListActions {
   openProject(projectId: string): void;
   /** Arrow Up or Down on a ready task's drag handle: move it one place among the listed ones. */
   step(taskId: string, how: "up" | "down"): void;
+  /** The row's Delete: ask, then delete the task. */
+  remove(projectId: string, taskId: string): void;
 }
 
 /** The open editor: the task it edits and its element, which its row shows. */
@@ -112,11 +115,19 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
 
   if (opts.editing) {
     li.dataset.editing = "";
-    li.append(tick, opts.editing);
+    li.append(handleSlot(), tick, opts.editing);
     return li;
   }
 
-  li.append(tick, title, opts.handle && !done ? handle(task, actions) : handleSlot());
+  const remove = el("button", "tasks-delete");
+  remove.type = "button";
+  remove.dataset.focus = `delete:${task.id}`;
+  remove.setAttribute("aria-label", `Delete ${task.title}`);
+  remove.title = "Delete";
+  remove.append(iconSvg("close"));
+  remove.addEventListener("click", () => actions.remove(project.id, task.id));
+
+  li.append(opts.handle && !done ? handle(task, actions) : handleSlot(), tick, title, remove);
   return li;
 }
 
@@ -141,7 +152,7 @@ function handle(task: Task, actions: ListActions): HTMLButtonElement {
   return b;
 }
 
-/** Where a handle would be, kept so every row has the same width and so the same height. */
+/** Where a handle would be, kept so every row's tick box and title line up. */
 function handleSlot(): HTMLSpanElement {
   const slot = el("span", "tasks-handle");
   slot.dataset.off = "";

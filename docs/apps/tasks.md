@@ -90,9 +90,12 @@ words.
 
 ## Ticking
 
-A row is three controls: the tick box at its start, the title, which opens the editor, and, on a
-ready task, the drag handle at its end. Each is a full-size tap target. All three sit on the row's
-one line, with the title centred on the tick box. Its note follows on that line when there is room
+A row is four controls: the drag handle at its start, the tick box, the title, which opens the
+editor, and Delete (✕) at its end. The handle shows on a ready task in To do; on any other row its
+column is kept empty, so every tick box and title line up. Delete asks before it deletes, as the
+editor's Delete does, in a project and in All projects. Each control is a full-size tap target;
+the handle's column is narrower, 32px, and the row's full height. All four sit on the row's one
+line, with the title centred on the tick box. Its note follows on that line when there is room
 left, and is left out when the title takes the line. Its tags close that line as small pills, taking
 at most half of it. What a blocked task waits on, "needs …", takes a second line under the title,
 and the two lines are centred on the tick box together, so a row with it is no taller than a row
@@ -192,7 +195,7 @@ not: the same spelling in two projects is two tags.
 ## Editing a task
 
 Tapping a task's title opens its editor in place, one task at a time. The title is a field with a
-line under it, and a close button takes the drag handle's place. The notes, the tags and the
+line under it, and a close button takes the place of the row's Delete. The notes, the tags and the
 links open below, each with the same line:
 
 ```
@@ -230,8 +233,8 @@ person in the project on a phone.
 Help explains what ready and blocked mean, how to build a chain and add a forgotten step, what the
 editor's icon buttons do, and how to order tasks: by dragging, with the arrow keys on a focused
 handle, or with Move to top. It also says that tapping a ticked row again undoes the tick until the
-view settles, that a blocked task can still be ticked, and that deleting an unfinished task passes
-its links on.
+view settles, that a blocked task can still be ticked, that ✕ at a row's end deletes its task after
+asking, and that deleting an unfinished task passes its links on.
 
 ## Storage
 

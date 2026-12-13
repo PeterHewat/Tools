@@ -368,6 +368,79 @@ for (const width of [375, 1024])
     }
   });
 
+test("a row is its handle, tick box, title and ✕; ✕ asks, then deletes, here and in All projects", async ({
+  page,
+}) => {
+  await page.goto("/Tools/tasks/");
+  await addTasks(page, "Alpha", "Bravo", "Charlie");
+  await openEditor(page, "Bravo");
+  const needs = page.getByRole("combobox", { name: "Needs" });
+  await needs.fill("Alpha");
+  await needs.press("Enter");
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".tasks-editor")).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+  await expect(titles(list(page, "Blocked"))).toHaveText(["Bravo"]);
+  // The handle starts a ready row; on a blocked row its place is kept, so the tick boxes line up.
+  const parts = (title: string) =>
+    row(page, title).evaluate((li) =>
+      [...li.children].map((c) => c.className + ("off" in (c as HTMLElement).dataset ? " off" : ""))
+    );
+  expect(await parts("Alpha")).toEqual([
+    "tasks-handle",
+    "tasks-tick",
+    "tasks-title",
+    "tasks-delete",
+  ]);
+  expect(await parts("Bravo")).toEqual([
+    "tasks-handle off",
+    "tasks-tick",
+    "tasks-title",
+    "tasks-delete",
+  ]);
+  const blocked = page.locator(".tasks-fold", { hasText: "Blocked" });
+  if ((await blocked.getAttribute("aria-expanded")) === "false") await blocked.click();
+  const left = async (title: string) => (await tick(page, title).boundingBox())!.x;
+  expect(await left("Bravo")).toBe(await left("Alpha"));
+
+  // Cancel keeps the task.
+  await row(page, "Charlie").getByRole("button", { name: "Delete Charlie" }).click();
+  await expect(page.locator("dialog")).toContainText("Delete “Charlie”? This cannot be undone.");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(row(page, "Charlie")).toHaveCount(1);
+
+  // Deleting frees what waited on it, and focus goes to the row below.
+  await row(page, "Alpha").getByRole("button", { name: "Delete Alpha" }).click();
+  await expect(page.locator("dialog")).toContainText("Delete “Alpha”?");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(row(page, "Alpha")).toHaveCount(0);
+  await expect(titles(list(page, "To do"))).toHaveText(["Bravo", "Charlie"]);
+  await expect(row(page, "Charlie").locator(".tasks-title")).toBeFocused();
+
+  // An open editor on another task is saved and closed by the tap, not deleted with it.
+  await openEditor(page, "Bravo");
+  await page.locator(".tasks-editor-title").fill("Bravo two");
+  await row(page, "Charlie").getByRole("button", { name: "Delete Charlie" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(row(page, "Charlie")).toHaveCount(0);
+  await expect(page.locator(".tasks-editor")).toHaveCount(0);
+  await expect(titles(list(page, "To do"))).toHaveText(["Bravo two"]);
+
+  // All projects deletes from the project the row belongs to.
+  await menu(page, "New project…");
+  await page.locator("dialog textarea").fill("Home");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.locator("#project-name")).toHaveText("Home");
+  await addTasks(page, "Order tiles");
+  await menu(page, "All projects");
+  await row(page, "Bravo two").getByRole("button", { name: "Delete Bravo two" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(row(page, "Bravo two")).toHaveCount(0);
+  await page.reload();
+  await expect(titles(page.locator("main"))).toHaveText(["Order tiles"]);
+});
+
 test('a title is centred on its tick box, alone or over "needs …" or "unlocks …", and stays put when opened', async ({
   page,
 }) => {

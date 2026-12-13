@@ -7,8 +7,12 @@
   /* The part of the page the on-screen keyboard covers; keyboard.ts follows it. */
   --tasks-keyboard: 0px;
   --tasks-width: 640px;
-  /* A closed row's first line: its tick box, title and handle. A 48px row less its 1px border. */
+  /* A closed row's first line: its handle, tick box, title and Delete. A 48px row less its 1px
+     border. */
   --tasks-line: 47px;
+  /* The handle's column, before the tick box: narrower than the 44px targets, the whole row's
+     height to grab. */
+  --tasks-handle-width: 32px;
   /* The title's size, at least 16px so iOS does not zoom in on a field. The pad is the tag
      field's room above its chips, as above a title. */
   --tasks-title-size: 16px;
@@ -361,7 +365,7 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
+  width: var(--tasks-handle-width);
   height: var(--tasks-line);
   padding: 0;
   color: var(--muted);
@@ -372,9 +376,33 @@
   height: 20px;
 }
 
-/* Kept in place, so a ticked row keeps its width and so its height. */
+/* Kept in place, so every row's tick box and title line up. */
 .tasks-handle[data-off] {
   visibility: hidden;
+}
+
+/* At the row's end, where the open editor has its close button. */
+.tasks-delete {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: var(--tasks-line);
+  padding: 0;
+}
+
+/* Muted over `.tasks-row > button`'s inherited colour, red under the pointer. */
+.tasks-row > .tasks-delete {
+  color: var(--muted);
+}
+
+.tasks-row > .tasks-delete:hover {
+  color: var(--danger);
+}
+
+.tasks-delete > svg {
+  width: 18px;
+  height: 18px;
 }
 
 .tasks-empty {
@@ -430,13 +458,13 @@
   min-width: 0;
 }
 
-/* Under the title, the editor takes the row's full width: back under the tick box's column
-   (.tasks-tick) and, with no margin on the right, under the close button's. */
+/* Under the title, the editor takes the row's full width: back under the handle's and the tick
+   box's columns and, with no margin on the right, under the close button's. */
 .tasks-editor > :not(.tasks-editor-top) {
-  margin-left: -44px;
+  margin-left: calc(-44px - var(--tasks-handle-width));
 }
 
-/* The title, and the close button where the drag handle was. */
+/* The title, and the close button where Delete was. */
 .tasks-editor-top {
   display: flex;
   align-items: flex-start;
