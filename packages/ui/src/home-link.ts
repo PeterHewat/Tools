@@ -1,15 +1,19 @@
 /**
- * "‹ Tools" in an app's header goes back when the page before it is the index, so the index
- * comes back as it was left: scrolled to the card that was opened, from the browser's own
- * history. Followed as a link instead, it would open at the top. From anywhere else (the app
- * opened from a bookmark, a new tab, or another app) it is a plain link.
+ * The index comes back as it was left, scrolled to the card that was opened, however it is
+ * returned to. Two inlined scripts do it.
  *
- * The page before is the Navigation API's previous entry where there is one. Without it, the
- * referrer stands in, decided once at load: only for a fresh navigation (not a reload or a
- * return through history) in a tab that already had an entry, which is then the page that
- * linked here. A new tab opened from the index has the index as referrer but nothing to go back
- * to, so it gets the plain link, as does a page that has added a history entry of its own since
- * (a hash change). A click with a modifier key, or one another handler took, is left to the
- * browser. Inlined in each app's head by `headTags`, so every app gets it without calling it.
+ * `HOME_LINK_SCRIPT`, in each app's head (`headTags`, so every app gets it without calling it):
+ * "‹ Tools" in the header goes back through history to the index when this tab has it open
+ * behind the page, rather than opening it again. It need not be the page before: an entry of the
+ * app's own (a note opened on a phone) or another app may be in between. That takes the
+ * Navigation API; without it, or with no index behind, "‹ Tools" is a plain link. A click with a
+ * modifier key, or one another handler took, is left to the browser.
+ *
+ * `INDEX_SCROLL_SCRIPT`, at the end of the index: for when the index is opened again by a link from
+ * an app (that plain link, or the one in Help). The index keeps its scroll for the tab as it is
+ * left, and puts it back before its first paint. Typed in the address bar it opens at the top,
+ * and the browser itself sees to a reload and to Back.
  */
-export const HOME_LINK_SCRIPT = `(function(){var t=performance.getEntriesByType&&performance.getEntriesByType("navigation")[0],r=t&&t.type==="navigate"&&history.length>1?document.referrer:"";function off(){r=""}addEventListener("hashchange",off);addEventListener("popstate",off);document.addEventListener("click",function(e){var a=e.target instanceof Element&&e.target.closest("a.ui-home");if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;var n=window.navigation,p=r;if(n&&n.currentEntry){var b=n.entries()[n.currentEntry.index-1];p=b&&b.url||""}if(p&&p.split("#")[0]===a.href){e.preventDefault();history.back()}})})();`;
+export const HOME_LINK_SCRIPT = `document.addEventListener("click",function(e){var a=e.target instanceof Element&&e.target.closest("a.ui-home"),n=window.navigation;if(!a||!n||!n.currentEntry||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;var l=n.entries(),c=n.currentEntry.index,i=c-1;while(i>=0&&(l[i].url||"").split("#")[0]!==a.href)i--;if(i>=0){e.preventDefault();history.go(i-c)}});`;
+
+export const INDEX_SCROLL_SCRIPT = `(function(){var k="tools.home.scroll";try{var t=performance.getEntriesByType("navigation")[0],y=sessionStorage.getItem(k);if(y&&t&&t.type==="navigate"&&document.referrer.indexOf(new URL("./",location.href).href)===0)scrollTo(0,+y)}catch(e){}addEventListener("pagehide",function(){try{sessionStorage.setItem(k,String(scrollY))}catch(e){}})})();`;
