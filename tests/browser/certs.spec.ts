@@ -213,19 +213,24 @@ test("Certs keeps the tab's draft, and an incompatible draft fails closed", asyn
   expect(await page.evaluate(() => sessionStorage.getItem("tools.certs.draft"))).toBe(saved);
 });
 
-test("Certs settings change the zone and the fingerprint format", async ({ page }) => {
-  await page.goto("/Tools/certs/");
-  await page.locator("#example").click();
-  await page.locator("#settings-toggle").click();
-  await page.locator('[data-fingerprints="base64"]').click();
-  const sha256 = createHash("sha256").update(der(CHAIN)).digest("base64");
-  await expect(page.locator("#details")).toContainText(sha256);
-  await page.locator('[data-zone="local"]').click();
-  await expect(page.locator("#details")).not.toContainText("23:59:59 UTC");
-  await page.keyboard.press("Escape");
-  await page.reload();
-  await page.locator("#settings-toggle").click();
-  await expect(page.locator('[data-zone="local"]')).toHaveAttribute("aria-pressed", "true");
+test.describe("in a zone other than UTC", () => {
+  // The runner's own zone may be UTC, where local time reads the same as UTC.
+  test.use({ timezoneId: "Europe/Paris" });
+
+  test("Certs settings change the zone and the fingerprint format", async ({ page }) => {
+    await page.goto("/Tools/certs/");
+    await page.locator("#example").click();
+    await page.locator("#settings-toggle").click();
+    await page.locator('[data-fingerprints="base64"]').click();
+    const sha256 = createHash("sha256").update(der(CHAIN)).digest("base64");
+    await expect(page.locator("#details")).toContainText(sha256);
+    await page.locator('[data-zone="local"]').click();
+    await expect(page.locator("#details")).not.toContainText("23:59:59 UTC");
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.locator("#settings-toggle").click();
+    await expect(page.locator('[data-zone="local"]')).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 test("Certs opens a DER file as PEM and refuses PKCS #12", async ({ page }) => {

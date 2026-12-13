@@ -250,6 +250,8 @@ test("Magnet's header steps and phone layout fit in one row, with nothing folded
   await page.goto("/Tools/magnet/");
   await page.locator("#input").fill(`magnet:?xt=urn:btih:${V1}&xt=urn:btmh:1220${V2}`);
   await openTorrent(page, "v2-hybrid.torrent");
+  // Read and drawn before the layout below is measured.
+  await expect(page.locator("#torrent-card")).toBeVisible();
   const fits = () =>
     page.evaluate(() => {
       const header = document.querySelector("header")!;
