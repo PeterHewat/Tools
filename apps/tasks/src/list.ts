@@ -9,8 +9,16 @@
  */
 import { iconSvg } from "@tools/ui";
 import { byName } from "./format.js";
-import { type Frozen, type FrozenAll, placeAllRows, type Sections, waitsOf } from "./layout.js";
-import { readyIds, unlocks } from "./model.js";
+import {
+  EMPTY_FROZEN,
+  type Frozen,
+  type FrozenAll,
+  placeAllRows,
+  type Sections,
+  unlocksOf,
+  waitsOf,
+} from "./layout.js";
+import { readyIds } from "./model.js";
 import type { Unfolded } from "./prefs.js";
 import { matchesTags } from "./tags.js";
 import type { Project, Task } from "./types.js";
@@ -199,7 +207,7 @@ export function renderProject(
     ids.map((id) =>
       row(project, byId.get(id)!, actions, {
         waits: inReady && byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
-        unlocks: inReady ? unlocks(project, id).map((t) => t.id) : [],
+        unlocks: inReady ? unlocksOf(frozen, project, id) : [],
         // Only a ready task moves; a row kept in Ready until the view settles may not be ready.
         handle: inReady && ready.has(id),
         editing: editingIn(editing, id),
@@ -252,6 +260,7 @@ export function renderAll(
   const parts: HTMLElement[] = [];
   for (const project of [...projects].sort(byName)) {
     const byId = new Map(project.tasks.map((t) => [t.id, t]));
+    const settled = Object.hasOwn(frozen, project.id) ? frozen[project.id] : EMPTY_FROZEN;
     const ids = placeAllRows(frozen, project).filter(
       (id) => !selected.length || matchesTags(byId.get(id)?.tags ?? [], selected)
     );
@@ -266,7 +275,7 @@ export function renderAll(
     const rows = ids.map((id) =>
       row(project, byId.get(id)!, actions, {
         waits: [],
-        unlocks: unlocks(project, id).map((t) => t.id),
+        unlocks: unlocksOf(settled, project, id),
         handle: false,
       })
     );

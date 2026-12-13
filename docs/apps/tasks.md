@@ -104,7 +104,11 @@ promises more than a tick does. Either line is cut short with an ellipsis when i
 
 Ticking is the most frequent action. On a phone, a row that moves under the finger gets the
 wrong task ticked. So a ticked row stays where it is, struck through and at the same height, and
-cannot be dragged.
+cannot be dragged. What each row's second line names, "needs …" or "unlocks …", is also kept as it
+was at the last settle, with a task done since struck through, so a tick never adds or takes away
+a line and moves a title: a ticked row still says what it unlocked, and a row that a tick leaves
+the last step only says "unlocks …" once the view settles. A task being edited keeps the line it
+was opened with until its editor closes.
 
 The view settles three seconds after the last tick or untick, counting only time with no finger
 down and no scrolling. It settles at once when the person opens a task, adds one, or changes

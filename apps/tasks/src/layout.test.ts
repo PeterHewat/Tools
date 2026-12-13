@@ -10,6 +10,7 @@ import {
   settleAll,
   tickEffect,
   tickMessage,
+  unlocksOf,
   waitsOf,
 } from "./layout.js";
 import { addTask, addTaskAfter, tick, untick } from "./model.js";
@@ -40,6 +41,7 @@ describe("settle", () => {
     expect(f.blocked).toEqual(["C", "E"]);
     expect(f.done).toEqual(["D", "F", "A"]);
     expect(f.waits).toEqual({ C: ["B"], E: ["C"] });
+    expect(f.unlocks).toEqual({ B: ["C"] });
   });
 });
 
@@ -104,6 +106,31 @@ describe("waitsOf", () => {
   });
 });
 
+describe("unlocksOf", () => {
+  test("a frozen To do row keeps naming what it unlocked, even once it is ticked", () => {
+    const p = make("A", "B:A", "C");
+    const frozen = settle(p);
+    const now = tick(p, "A", 3);
+    expect(unlocksOf(frozen, now, "A")).toEqual(["B"]);
+    expect(unlocksOf(settle(now), now, "A")).toEqual([]);
+  });
+
+  test("a frozen To do row gains nothing when another tick leaves it the last step", () => {
+    // B waits on A and C: neither unlocks it until the other is done, and then only once settled.
+    const p = make("A", "C", "B:A,C");
+    const frozen = settle(p);
+    const now = tick(p, "A", 3);
+    expect(unlocksOf(frozen, now, "C")).toEqual([]);
+    expect(unlocksOf(settle(now), now, "C")).toEqual(["B"]);
+  });
+
+  test("a row not frozen names what it unlocks now; a task gone since is dropped", () => {
+    const p = make("A", "B:A");
+    expect(unlocksOf(EMPTY_FROZEN, p, "A")).toEqual(["B"]);
+    expect(unlocksOf(settle(p), make("A"), "A")).toEqual([]);
+  });
+});
+
 describe("All projects", () => {
   test("keeps ticked rows and adds tasks ready elsewhere", () => {
     const p = make("A", "B:A", "C");
@@ -111,6 +138,14 @@ describe("All projects", () => {
     expect(placeAllRows(frozen, tick(p, "A", 2))).toEqual(["A", "C"]);
     const other = { ...make("X", "Y:X"), id: "q" };
     expect(placeAllRows(frozen, other)).toEqual(["X"]);
+  });
+
+  test("a row keeps naming what it unlocked at the last settle", () => {
+    const p = make("A", "B:A", "C", "D:C,A");
+    const frozen = settleAll([p]);
+    const now = tick(p, "A", 2);
+    expect(unlocksOf(frozen[p.id], now, "A")).toEqual(["B"]);
+    expect(unlocksOf(frozen[p.id], now, "C")).toEqual([]);
   });
 });
 
@@ -169,6 +204,7 @@ describe("keepRow", () => {
     const kept = keepRow(settle(after), before, shown, after, "B");
     expect(placeRows(kept, after)).toEqual({ ready: ["A", "B", "C"], blocked: [], done: [] });
     expect(waitsOf(kept, after, "B")).toEqual([]);
+    expect(unlocksOf(kept, after, "B")).toEqual([]);
     // The next settle puts it in Done.
     expect(placeRows(settle(after), after).done).toEqual(["B"]);
   });
@@ -184,6 +220,21 @@ describe("keepRow", () => {
     const keptD = keepRow(settle(after), before, shown, after, "D");
     expect(placeRows(keptD, after).blocked).toEqual(["B", "D"]);
     expect(waitsOf(keptD, after, "D")).toEqual(["C"]);
+  });
+
+  test("a To do row being edited keeps what it unlocked when it was shown", () => {
+    // Shown unlocking nothing, A gains a step that needs it alone: the row does not change.
+    const p = make("A", "B");
+    const before = settle(p);
+    const opened = keepRow(settle(p), before, placeRows(before, p), p, "A");
+    const edited = addTaskAfter(p, "C", "C", "A");
+    expect(unlocksOf(opened, edited, "A")).toEqual([]);
+    // Ticked before it was opened, it still names what it unlocked.
+    const q = make("A", "B:A");
+    const was = settle(q);
+    const ticked = tick(q, "A", 2);
+    const kept = keepRow(settle(ticked), was, placeRows(was, ticked), ticked, "A");
+    expect(unlocksOf(kept, ticked, "A")).toEqual(["B"]);
   });
 
   test("a task not shown is left as settled", () => {

@@ -188,9 +188,11 @@ test("Needs and Unlocks hold links as chips, mark what matches, refuse a loop an
   ]);
 });
 
-test('"unlocks …" names only what ticking the task would make ready', async ({ page }) => {
+test('"unlocks …" names only what ticking the task would make ready, and holds until the view settles', async ({
+  page,
+}) => {
   await page.goto("/Tools/tasks/");
-  await addTasks(page, "Buy paint", "Buy brushes", "Paint walls");
+  await addTasks(page, "Buy paint", "Buy brushes", "Paint walls", "Buy tape");
   // Paint walls needs both purchases: neither alone unlocks it.
   await openEditor(page, "Paint walls");
   const field = page.getByRole("combobox", { name: "Needs" });
@@ -208,11 +210,47 @@ test('"unlocks …" names only what ticking the task would make ready', async ({
   );
   await expect(row(page, "Buy paint").locator(".tasks-links")).toHaveCount(0);
   await expect(row(page, "Buy brushes").locator(".tasks-links")).toHaveCount(0);
-  // With the paint bought, the brushes are all Paint walls waits on.
+
+  // Like "needs …", the line holds until the view settles, so no title moves under the finger.
+  const top = (title: string) =>
+    row(page, title)
+      .locator(".tasks-text")
+      .evaluate((el) => el.getBoundingClientRect().top);
+  const brushes = await top("Buy brushes");
   await tick(page, "Buy paint").click();
+  await expect(page.locator("#status")).toHaveText("");
+  await expect(row(page, "Buy brushes").locator(".tasks-links")).toHaveCount(0);
+  expect(await top("Buy brushes")).toBe(brushes);
+  // Once it settles, with the paint bought, the brushes are all Paint walls waits on.
+  await page.clock.runFor(3500);
+  await expect(titles(list(page, "To do"))).toHaveText(["Buy brushes", "Buy tape"]);
   await expect(row(page, "Buy brushes").locator(".tasks-unlocks")).toHaveText(
     "unlocks Paint walls"
   );
+  // Ticked, the row keeps saying what it unlocked, and its title stays where it was.
+  const settled = await top("Buy brushes");
+  await tick(page, "Buy brushes").click();
+  await expect(page.locator("#status")).toHaveText("Unlocked: Paint walls");
+  await expect(row(page, "Buy brushes").locator(".tasks-unlocks")).toHaveText(
+    "unlocks Paint walls"
+  );
+  expect(await top("Buy brushes")).toBe(settled);
+
+  // A task being edited keeps the line it was opened with: a step added under Unlocks does not
+  // move the title field.
+  await page.clock.runFor(3500);
+  await openEditor(page, "Buy tape");
+  const title = page.locator(".tasks-editor-title");
+  const opened = await title.evaluate((el) => el.getBoundingClientRect().top);
+  const unlocksField = page.getByRole("combobox", { name: "Unlocks" });
+  await unlocksField.fill("Tape edges");
+  await page.getByRole("option", { name: "Add “Tape edges”" }).click();
+  await expect(page.getByRole("list", { name: "Unlocks" }).locator(".tasks-tag-chip")).toHaveText([
+    "Tape edges",
+  ]);
+  expect(await title.evaluate((el) => el.getBoundingClientRect().top)).toBe(opened);
+  await page.getByRole("button", { name: "Close editor" }).click();
+  await expect(row(page, "Buy tape").locator(".tasks-unlocks")).toHaveText("unlocks Tape edges");
 });
 
 test("a ready task moves with the arrow keys on its handle, and to the top from its editor", async ({
