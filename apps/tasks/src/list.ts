@@ -9,7 +9,15 @@
  */
 import { iconSvg } from "@tools/ui";
 import { byName } from "./format.js";
-import { type Frozen, type FrozenAll, placeAllRows, type Sections, waitsOf } from "./layout.js";
+import {
+  EMPTY_FROZEN,
+  type Frozen,
+  type FrozenAll,
+  placeAllRows,
+  type Sections,
+  unlocksOf,
+  waitsOf,
+} from "./layout.js";
 import { readyIds } from "./model.js";
 import type { Unfolded } from "./prefs.js";
 import { matchesTags } from "./tags.js";
@@ -44,6 +52,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
 interface RowOptions {
   /** The tasks named in its "needs …", by ID. */
   waits: readonly string[];
+  /** The tasks named in its "unlocks …", by ID: a To do row's, when it has no "needs …". */
+  unlocks?: readonly string[];
   /** The drag handle shows (a ready task in To do). */
   handle: boolean;
   /** The open editor, when it edits this task. */
@@ -80,19 +90,23 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
     main.append(tags);
   }
   title.append(main);
-  // What it waits on takes a second line, inside the same row.
-  const waits = opts.waits.map((id) => byId.get(id)).filter((t): t is Task => t !== undefined);
-  if (waits.length) {
-    const after = el("span", "tasks-needs");
-    after.append("needs ");
-    waits.forEach((w, i) => {
-      if (i) after.append(", ");
-      const name = el("span", "tasks-needs-name", w.title);
+  // What it waits on, or else what ticking it would unlock, takes a second line in the same row.
+  const named = (ids: readonly string[] = []) =>
+    ids.map((id) => byId.get(id)).filter((t): t is Task => t !== undefined);
+  const waits = named(opts.waits);
+  const unlocked = waits.length ? [] : named(opts.unlocks);
+  if (waits.length || unlocked.length) {
+    const word = waits.length ? "needs" : "unlocks";
+    const line = el("span", `tasks-links tasks-${word}`);
+    line.append(`${word} `);
+    (waits.length ? waits : unlocked).forEach((w, i) => {
+      if (i) line.append(", ");
+      const name = el("span", "tasks-links-name", w.title);
       if (w.doneAt !== null) name.dataset.done = "";
-      after.append(name);
+      line.append(name);
     });
-    title.append(after);
-    li.dataset.waits = "";
+    title.append(line);
+    li.dataset.links = "";
   }
   title.addEventListener("click", () => actions.open(project.id, task.id));
 
@@ -193,6 +207,7 @@ export function renderProject(
     ids.map((id) =>
       row(project, byId.get(id)!, actions, {
         waits: inReady && byId.get(id)!.doneAt === null ? waitsOf(frozen, project, id) : [],
+        unlocks: inReady ? unlocksOf(frozen, project, id) : [],
         // Only a ready task moves; a row kept in Ready until the view settles may not be ready.
         handle: inReady && ready.has(id),
         editing: editingIn(editing, id),
@@ -245,6 +260,7 @@ export function renderAll(
   const parts: HTMLElement[] = [];
   for (const project of [...projects].sort(byName)) {
     const byId = new Map(project.tasks.map((t) => [t.id, t]));
+    const settled = Object.hasOwn(frozen, project.id) ? frozen[project.id] : EMPTY_FROZEN;
     const ids = placeAllRows(frozen, project).filter(
       (id) => !selected.length || matchesTags(byId.get(id)?.tags ?? [], selected)
     );
@@ -257,7 +273,11 @@ export function renderAll(
     open.addEventListener("click", () => actions.openProject(project.id));
     heading.append(open);
     const rows = ids.map((id) =>
-      row(project, byId.get(id)!, actions, { waits: [], handle: false })
+      row(project, byId.get(id)!, actions, {
+        waits: [],
+        unlocks: unlocksOf(settled, project, id),
+        handle: false,
+      })
     );
     group.append(heading, list(project.name, rows));
     parts.push(group);

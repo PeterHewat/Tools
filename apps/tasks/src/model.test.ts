@@ -24,6 +24,7 @@ import {
   renameTag,
   setTags,
   tick,
+  unlocks,
   untick,
   validateProject,
   wouldLoop,
@@ -69,6 +70,17 @@ describe("ready and blocked", () => {
     expect(isReady(p, "B")).toBe(true);
     expect(isReady(p, "A")).toBe(false);
     expect(isReady(p, "E")).toBe(false);
+  });
+
+  test("unlocks names what ticking the task alone would make ready, in the project's order", () => {
+    // D is the last thing E waits on; B unlocks C. A is done and unlocks nothing more.
+    expect(unlocks(p, "D").map((t) => t.id)).toEqual(["E"]);
+    expect(unlocks(p, "B").map((t) => t.id)).toEqual(["C"]);
+    expect(unlocks(p, "A")).toEqual([]);
+    // F waits on G and H: neither alone unlocks it, until the other is done.
+    const q = make("G", "H", "F:G,H", "*I", "J:G,I", "*K:G");
+    expect(unlocks(q, "G").map((t) => t.id)).toEqual(["J"]);
+    expect(unlocks(tick(q, "H", 2), "G").map((t) => t.id)).toEqual(["F", "J"]);
   });
 
   test("blocked names only the direct links that are not done", () => {

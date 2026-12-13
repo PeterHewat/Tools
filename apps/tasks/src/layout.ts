@@ -6,7 +6,7 @@
  * settle, combined with the tasks' states now. A task the frozen layout does not hold (added
  * since, here or in another tab) is placed by `placeRows`. Plain functions over plain data.
  */
-import { readyIds } from "./model.js";
+import { readyIds, unlocks } from "./model.js";
 import type { Project, Task } from "./types.js";
 
 export type SectionName = "ready" | "blocked" | "done";
@@ -22,9 +22,11 @@ export interface Sections {
 export interface Frozen extends Sections {
   /** For each blocked row, the tasks it waited on then, in the order of its links. */
   waits: Record<string, string[]>;
+  /** For each ready row, the tasks ticking it would have made ready then, in the project's order. */
+  unlocks: Record<string, string[]>;
 }
 
-export const EMPTY_FROZEN: Frozen = { ready: [], blocked: [], done: [], waits: {} };
+export const EMPTY_FROZEN: Frozen = { ready: [], blocked: [], done: [], waits: {}, unlocks: {} };
 
 const lookup = (project: Project) => new Map(project.tasks.map((t) => [t.id, t]));
 
@@ -46,13 +48,14 @@ function sectionOf(task: Task, ready: ReadonlySet<string>): SectionName {
 export function settle(project: Project): Frozen {
   const ready = new Set(readyIds(project));
   const byId = lookup(project);
-  const frozen: Frozen = { ready: [], blocked: [], done: [], waits: {} };
+  const frozen: Frozen = { ready: [], blocked: [], done: [], waits: {}, unlocks: {} };
   for (const t of project.tasks) {
     const section = sectionOf(t, ready);
     if (section === "done") continue;
     frozen[section].push(t.id);
     if (section === "blocked")
       frozen.waits[t.id] = t.after.filter((a) => byId.get(a)?.doneAt === null);
+    else frozen.unlocks[t.id] = unlocks(project, t.id).map((u) => u.id);
   }
   frozen.done = doneOrder(project.tasks);
   return frozen;
@@ -117,6 +120,18 @@ export function waitsOf(frozen: Frozen, project: Project, taskId: string): strin
 }
 
 /**
+ * The tasks a To do row names in its "unlocks …": for a row frozen in Ready, what ticking it would
+ * have made ready at the last settle, so the row keeps its second line (or its lack of one) as it
+ * and others are ticked and reopened; otherwise what ticking it would make ready now.
+ */
+export function unlocksOf(frozen: Frozen, project: Project, taskId: string): string[] {
+  const byId = lookup(project);
+  if (Object.hasOwn(frozen.unlocks, taskId))
+    return frozen.unlocks[taskId].filter((id) => byId.has(id));
+  return unlocks(project, taskId).map((t) => t.id);
+}
+
+/**
  * The frozen layout with Ready and Blocked put in the project's order again, each row keeping its
  * section: after a move, which changes the order and nothing else.
  */
@@ -132,7 +147,7 @@ export function reorder(frozen: Frozen, project: Project): Frozen {
  * stays in the section and place it was shown in (`shown`, the rows as last drawn) while its
  * editor is open, so the editor never opens in a folded section or out of the view. `next` is the
  * settled layout, `before` the layout the row was drawn from (for what a Blocked row names in its
- * "needs …"). A task `shown` does not hold is left as `next` has it.
+ * "needs …" and a To do row in its "unlocks …"), so the open editor does not move. A task `shown` does not hold is left as `next` has it.
  */
 export function keepRow(
   next: Frozen,
@@ -149,9 +164,12 @@ export function keepRow(
     blocked: without(next.blocked),
     done: without(next.done),
     waits: { ...next.waits },
+    unlocks: { ...next.unlocks },
   };
   const waits = waitsOf(before, project, taskId);
+  const unlocked = unlocksOf(before, project, taskId);
   delete kept.waits[taskId];
+  delete kept.unlocks[taskId];
   // Next to the nearest row the settled section still holds, above it then below it; failing
   // both, at its place in the project's order.
   const list = kept[section];
@@ -168,6 +186,7 @@ export function keepRow(
   }
   list.splice(pos, 0, taskId);
   if (section === "blocked") kept.waits[taskId] = waits;
+  if (section === "ready") kept.unlocks[taskId] = unlocked;
   return kept;
 }
 

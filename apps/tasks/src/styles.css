@@ -15,7 +15,7 @@
   --tasks-title-height: 18px;
   --tasks-title-pad: 7px;
   --tasks-meta-height: 14px;
-  --tasks-needs-gap: 2px;
+  --tasks-links-gap: 2px;
   /* The gap under a field's text before its line, shared by the title and the note. */
   --tasks-underline-gap: 6px;
   /* A line of a chip field: as tall as the title's field. */
@@ -174,10 +174,10 @@
   border-bottom: 1px solid var(--border);
 }
 
-.tasks-row[data-waits] {
+.tasks-row[data-links] {
   --tasks-title-top: calc(
     (
-        var(--tasks-line) - var(--tasks-title-height) - var(--tasks-needs-gap) -
+        var(--tasks-line) - var(--tasks-title-height) - var(--tasks-links-gap) -
           var(--tasks-meta-height)
       ) /
       2
@@ -339,11 +339,12 @@
   color: var(--muted);
 }
 
-/* What it needs, "needs …": a second line under the title, cut short when it does not fit. */
-.tasks-needs {
+/* What it needs, "needs …", or what ticking it would unlock, "unlocks …": a second line under the
+   title, cut short when it does not fit. */
+.tasks-links {
   flex: none;
   height: var(--tasks-meta-height);
-  margin-top: var(--tasks-needs-gap);
+  margin-top: var(--tasks-links-gap);
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;
@@ -352,7 +353,7 @@
   white-space: nowrap;
 }
 
-.tasks-needs-name[data-done] {
+.tasks-links-name[data-done] {
   text-decoration: line-through;
 }
 

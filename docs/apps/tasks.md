@@ -74,7 +74,8 @@ never wraps. "‹ Tools Tasks" reduces to "‹" at 425px and narrower (catalog `
 measured as the width where a 15-letter name ("Home renovation") no longer fits in full beside the
 words.
 
-- **To do**, which a project opens on: the tasks that can be done now, then a **Blocked** section
+- **To do**, which a project opens on: the tasks that can be done now, each with what ticking it
+  would make ready ("unlocks …"), then a **Blocked** section
   with what each task needs ("needs …"), then a **Done** section. Each is a section that folds. To do starts
   open and the other two start folded. Each section keeps the
   project's order, except Done, which shows the most recently ticked first. An empty project
@@ -95,11 +96,19 @@ one line, with the title centred on the tick box. Its note follows on that line 
 left, and is left out when the title takes the line. Its tags close that line as small pills, taking
 at most half of it. What a blocked task waits on, "needs …", takes a second line under the title,
 and the two lines are centred on the tick box together, so a row with it is no taller than a row
-without. Opening a task leaves its title where it was.
+without. A To do row, in a project or in All projects, uses that line for what ticking it would
+make ready, "unlocks …": the tasks for which it is the last one not done that they come after,
+the same tasks the status line names once it is ticked. In a chain that is the next step, never
+the whole chain, and a task that still waits on something else is left out, so the line never
+promises more than a tick does. Either line is cut short with an ellipsis when it does not fit. Opening a task leaves its title where it was.
 
 Ticking is the most frequent action. On a phone, a row that moves under the finger gets the
 wrong task ticked. So a ticked row stays where it is, struck through and at the same height, and
-cannot be dragged.
+cannot be dragged. What each row's second line names, "needs …" or "unlocks …", is also kept as it
+was at the last settle, with a task done since struck through, so a tick never adds or takes away
+a line and moves a title: a ticked row still says what it unlocked, and a row that a tick leaves
+the last step only says "unlocks …" once the view settles. A task being edited keeps the line it
+was opened with until its editor closes.
 
 The view settles three seconds after the last tick or untick, counting only time with no finger
 down and no scrolling. It settles at once when the person opens a task, adds one, or changes
