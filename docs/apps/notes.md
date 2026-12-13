@@ -188,9 +188,11 @@ noreferrer"`; a `#fragment` link scrolls the preview to `user-content-<fragment>
   and `_` kept; spaces to `-`; repeats get `-1`, `-2`), prefixed `user-content-`, so a heading
   can never take the ID of one of the app's own elements.
 - **Task lists** render as checkboxes labelled (`aria-label`) by their item's first line, or
-  "Task". Ticking one first re-renders the preview if it is behind the text, then checks that the
-  text at the item's offset is `[ ]`, `[x]` or `[X]`. If it is, it changes to `[x]` (or back to
-  `[ ]`) as one undo step and saves; if not, nothing is written.
+  "Task". A box ticked while the preview is behind the text (within its pause after typing or
+  another tab's change, or a note too long to render as it is typed) only brings the preview up to
+  the text: nothing is written, and the box is ticked again on what the preview now shows.
+  Otherwise the text at the item's offset is checked to be `[ ]`, `[x]` or `[X]`; if it is, it
+  changes to `[x]` (or back to `[ ]`) as one undo step and saves; if not, nothing is written.
 - **Code** blocks are shown as written, without syntax colours. The first word of a fence's info
   string is kept as a `data-lang` attribute only.
 - **Front matter**: a first line that is exactly `---` (trailing spaces or tabs allowed), up to
@@ -456,7 +458,7 @@ links; autolinks with trailing punctuation and email; addresses inside link text
 leading spaces and control characters, and `data:` links; one-pass decoding; `<script>` and event
 attributes shown as text, quotes in titles, image sources with the switch on and off; the DOM
 built with exactly the model's attributes, and a scan for HTML-parsing APIs; task ticks against
-stale and changed text; Copy formatted's HTML; `decodeRecords` and fail-closed; `applySave` over
+stale and changed text, and a tick on a preview behind the text dropped; Copy formatted's HTML; `decodeRecords` and fail-closed; `applySave` over
 matching, stale and missing revisions and each `force`; prefs and the draft from missing, wrong and
 unknown fields, and the draft over its limit; `restoreOpen` over every draft a crash can leave;
 `syncOpen`, copy titles and the bars' order; file names (reserved names, repeats, the code-point
@@ -574,8 +576,10 @@ copies; axe in both themes.
   600px, so the words go exactly where the phone bar, which starts with "‹" alone, takes over.
 - **The open drawer makes the note and the bar inert, and the header closes it.** Focus cannot
   wander behind the shade, and reaching Settings, the theme or Help means leaving the list.
-- **Task ticks check the text before writing.** A preview behind the text could otherwise write
-  `[x]` over whatever now sits at that offset.
+- **A tick on a preview behind the text is dropped, not mapped forward.** Its offset belongs to
+  the text that was rendered, and another task's marker may sit there now, so checking the marker
+  is not enough. Catching up and letting the box be ticked again is simpler than mapping the
+  offset through every edit since, and the person sees what they tick.
 - **"This site stores X".** `navigator.storage.estimate()` counts the whole origin, so it is named
   as such, beside the notes' own total.
 - **Mod-Alt-N checks `event.key`, and on a Mac the key code too.** AltGr is Ctrl+Alt on Windows,

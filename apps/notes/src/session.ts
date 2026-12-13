@@ -77,7 +77,7 @@ export interface NoteSession {
   openNote(id: string): Promise<unknown>;
   newNote(): Promise<unknown> | undefined;
   deleteOpen(): Promise<unknown> | undefined;
-  /** A task box in the preview was ticked. */
+  /** A task box in the preview was ticked; ignored when the preview was behind the text. */
   tick(at: number, checked: boolean): void;
   /** The open note as it is in the pane, or null. */
   current(): NoteRecord | null;
@@ -325,7 +325,12 @@ export function createSession(o: SessionOptions): NoteSession {
   function tick(at: number, checked: boolean) {
     if (!session) return;
     const text = pane.editor.text;
-    if (pane.preview.renderedText !== text) pane.renderNow();
+    // `at` is an offset in the text the preview showed: behind the text, it may now be another
+    // task's. The preview catches up and the tick is dropped, to be made again on what it shows.
+    if (pane.preview.renderedText !== text) {
+      pane.renderNow();
+      return;
+    }
     const edit = tickEdit(text, at, checked);
     if (!edit) return;
     pane.editor.setText(text.slice(0, edit.from) + edit.insert + text.slice(edit.to), "edit");

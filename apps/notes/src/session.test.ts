@@ -48,10 +48,11 @@ async function setUp(notes: NoteRecord[], lastNote: string | null) {
       this.text = text;
     },
   };
+  const preview = { renderedText: "" };
   const pane = {
     title,
     editor,
-    preview: { renderedText: "" },
+    preview,
     open(t: string, text: string) {
       title.value = t;
       editor.text = text;
@@ -64,7 +65,9 @@ async function setUp(notes: NoteRecord[], lastNote: string | null) {
     setOpen() {},
     setSave: (s: SaveState) => void saves.push(s),
     setDraftKept() {},
-    renderNow() {},
+    renderNow() {
+      preview.renderedText = editor.text;
+    },
     markWords() {},
   } as unknown as NotePane;
   const session = createSession({
@@ -173,5 +176,26 @@ describe("the tab's draft", () => {
       fresh: false,
       created: 1,
     });
+  });
+});
+
+describe("ticking a task", () => {
+  test("ticks the task at the offset rendered", async () => {
+    const { session, pane } = await setUp([note("a")], "a");
+    pane.editor.setText("- [ ] milk\n- [ ] eggs", "edit");
+    pane.renderNow();
+    session.tick(2, true);
+    expect(pane.editor.text).toBe("- [x] milk\n- [ ] eggs");
+  });
+
+  test("a preview behind the text is rendered again and the tick ignored", async () => {
+    const { session, pane } = await setUp([note("a")], "a");
+    pane.editor.setText("- [ ] milk\n- [ ] eggs", "edit");
+    pane.renderNow();
+    // A task typed above, not yet in the preview: milk's offset is now bread's marker.
+    pane.editor.setText("- [ ] bread\n- [ ] milk\n- [ ] eggs", "edit");
+    session.tick(2, true);
+    expect(pane.editor.text).toBe("- [ ] bread\n- [ ] milk\n- [ ] eggs");
+    expect(pane.preview.renderedText).toBe(pane.editor.text);
   });
 });
