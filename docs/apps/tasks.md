@@ -106,7 +106,9 @@ the whole chain, and a task that still waits on something else is left out, so t
 promises more than a tick does. Either line is cut short with an ellipsis when it does not fit. Opening a task leaves its title where it was.
 
 Ticking is the most frequent action. On a phone, a row that moves under the finger gets the
-wrong task ticked. So a ticked row stays where it is, struck through and at the same height, and
+wrong task ticked. A redraw that arrives while a row's button is held down (the open task saved as
+focus leaves it, a change from another tab) waits until just after the release, so a tap on a
+tick box, a title or Delete is never lost with the button it pressed. So a ticked row stays where it is, struck through and at the same height, and
 cannot be dragged. What each row's second line names, "needs …" or "unlocks …", is also kept as it
 was at the last settle, with a task done since struck through, so a tick never adds or takes away
 a line and moves a title: a ticked row still says what it unlocked, and a row that a tick leaves

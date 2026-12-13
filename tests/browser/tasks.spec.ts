@@ -218,6 +218,8 @@ test('"unlocks …" names only what ticking the task would make ready, and holds
       .evaluate((el) => el.getBoundingClientRect().top);
   const brushes = await top("Buy brushes");
   await tick(page, "Buy paint").click();
+  // Drawn ticked: the redraw is done, so the rows measured are the ones shown.
+  await expect(tick(page, "Buy paint")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#status")).toHaveText("");
   await expect(row(page, "Buy brushes").locator(".tasks-links")).toHaveCount(0);
   expect(await top("Buy brushes")).toBe(brushes);
@@ -418,10 +420,35 @@ test("a row is its handle, tick box, title and ✕; ✕ asks, then deletes, here
   await expect(titles(list(page, "To do"))).toHaveText(["Bravo", "Charlie"]);
   await expect(row(page, "Charlie").locator(".tasks-title")).toBeFocused();
 
-  // An open editor on another task is saved and closed by the tap, not deleted with it.
+  // An open editor on another task is saved and closed by the tap, not deleted with it. The
+  // save lands while the button is still held, and the redraw it brings waits for the release,
+  // so the tap is not lost with the button it pressed.
   await openEditor(page, "Bravo");
   await page.locator(".tasks-editor-title").fill("Bravo two");
-  await row(page, "Charlie").getByRole("button", { name: "Delete Charlie" }).click();
+  const x = (await row(page, "Charlie")
+    .getByRole("button", { name: "Delete Charlie" })
+    .boundingBox())!;
+  await page.mouse.move(x.x + x.width / 2, x.y + x.height / 2);
+  await page.mouse.down();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string>((done) => {
+            const open = indexedDB.open("tools-tasks");
+            open.onsuccess = () => {
+              const db = open.result;
+              const names = [...db.objectStoreNames];
+              const req = db.transaction(names[0]).objectStore(names[0]).getAll();
+              req.onsuccess = () => done(JSON.stringify(req.result));
+            };
+          })
+      )
+    )
+    .toContain("Bravo two");
+  // The redraw comes once the save resolves, a moment after it is stored.
+  await page.waitForTimeout(200);
+  await page.mouse.up();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(row(page, "Charlie")).toHaveCount(0);
   await expect(page.locator(".tasks-editor")).toHaveCount(0);

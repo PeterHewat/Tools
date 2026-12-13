@@ -148,14 +148,41 @@ export function startApp(
   let editor: Editor | null = null;
   /** The ready rows the view lists, as last drawn: what moves count. */
   let listed: string[] = [];
-  /** A redraw held back while a row is dragged. */
+  /** A redraw held back while a row is dragged, or while a row's button is pressed. */
   let drawLater = false;
+  /** A row's button is held down: the pointer is down on it and not yet released. */
+  let pressing = false;
   /** The open project's rows as last drawn, or null in All projects. */
   let lastRows: Sections | null = null;
   /** The row the next settle leaves where it is shown (a task being opened). */
   let keeping: { taskId: string; shown: Sections } | null = null;
 
   const main = byId("app");
+  // A redraw replaces the rows. One that lands between a press and its release (the open task
+  // saved as focus leaves its title, a change from another tab) would take the button pressed
+  // out from under the pointer and lose the click: a tap on a title, a tick box or Delete would
+  // do nothing. So it waits until just after the click, as it waits for a drag.
+  main.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.isPrimary && e.target instanceof Element && e.target.closest(".tasks-row > button"))
+        pressing = true;
+    },
+    true
+  );
+  const release = () => {
+    if (!pressing) return;
+    pressing = false;
+    // After the click this release brings, which may draw on its own.
+    if (drawLater)
+      setTimeout(() => {
+        if (!drawLater || pressing || drag.active()) return;
+        drawLater = false;
+        render();
+      });
+  };
+  addEventListener("pointerup", release, true);
+  addEventListener("pointercancel", release, true);
   const statusEl = byId("status");
   const alertEl = byId("alert");
   const alertText = byId("alert-text");
@@ -188,7 +215,7 @@ export function startApp(
   // ---- Drawing ----
 
   function render() {
-    if (drag.active()) {
+    if (drag.active() || pressing) {
       drawLater = true;
       return;
     }
