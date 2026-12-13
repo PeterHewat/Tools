@@ -72,15 +72,15 @@ describe("ready and blocked", () => {
     expect(isReady(p, "E")).toBe(false);
   });
 
-  test("unlocks names what ticking the task alone would make ready, in the project's order", () => {
-    // D is the last thing E waits on; B unlocks C. A is done and unlocks nothing more.
+  test("unlocks names every task not done that needs this one, in the project's order", () => {
+    // A is done and unlocks nothing more.
     expect(unlocks(p, "D").map((t) => t.id)).toEqual(["E"]);
     expect(unlocks(p, "B").map((t) => t.id)).toEqual(["C"]);
     expect(unlocks(p, "A")).toEqual([]);
-    // F waits on G and H: neither alone unlocks it, until the other is done.
+    // F needs G and H: both name it, as the editor's Unlocks does. K is done already.
     const q = make("G", "H", "F:G,H", "*I", "J:G,I", "*K:G");
-    expect(unlocks(q, "G").map((t) => t.id)).toEqual(["J"]);
-    expect(unlocks(tick(q, "H", 2), "G").map((t) => t.id)).toEqual(["F", "J"]);
+    expect(unlocks(q, "G").map((t) => t.id)).toEqual(["F", "J"]);
+    expect(unlocks(q, "H").map((t) => t.id)).toEqual(["F"]);
   });
 
   test("blocked names only the direct links that are not done", () => {
