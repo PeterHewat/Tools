@@ -1,4 +1,4 @@
-/** Byte formats shared by Codec, JWT and Digests. No lossy text decoding. */
+/** Byte formats shared by Codec, JWT, Digests and Magnet. No lossy text decoding. */
 export type ByteFormat = "text" | "hex" | "base64" | "base64url";
 export type HashAlgorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
@@ -52,6 +52,45 @@ export function fromBase64(value: string, url = false): Uint8Array<ArrayBuffer> 
   if (toBase64(decoded, url).replace(/=+$/, "") !== raw)
     throw new Error("Invalid Base64 padding bits.");
   return decoded;
+}
+
+/** Bytes that a URL component keeps as they are: what `encodeURIComponent` leaves alone. */
+const UNRESERVED = /[A-Za-z0-9\-_.!~*'()]/;
+
+/**
+ * Percent-encodes bytes as a URL component. Bytes that are valid UTF-8 give exactly what
+ * `encodeURIComponent` gives for their text; any other byte is written as %XX too.
+ */
+export function toUrl(bytes: Uint8Array): string {
+  let out = "";
+  for (const byte of bytes) {
+    const char = String.fromCharCode(byte);
+    out +=
+      byte < 0x80 && UNRESERVED.test(char)
+        ? char
+        : "%" + byte.toString(16).toUpperCase().padStart(2, "0");
+  }
+  return out;
+}
+
+/** Reads a URL component: %XX is a byte, any other character its UTF-8 bytes; + stays a plus. */
+export function fromUrl(value: string): Uint8Array<ArrayBuffer> {
+  const bytes: number[] = [];
+  for (let i = 0; i < value.length;) {
+    if (value[i] === "%") {
+      const pair = value.slice(i + 1, i + 3);
+      if (!/^[\da-f]{2}$/i.test(pair))
+        throw new Error(`A % must be followed by two hex digits (at character ${i + 1}).`);
+      bytes.push(parseInt(pair, 16));
+      i += 3;
+      continue;
+    }
+    const next = value.indexOf("%", i);
+    const end = next < 0 ? value.length : next;
+    for (const byte of utf8(value.slice(i, end))) bytes.push(byte);
+    i = end;
+  }
+  return Uint8Array.from(bytes);
 }
 
 export function decodeBytes(value: string, format: ByteFormat): Uint8Array<ArrayBuffer> {

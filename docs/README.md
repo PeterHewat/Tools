@@ -23,8 +23,8 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Diff](apps/diff.md)         | Stable  | Compare two texts or JSON documents, with clear changes and navigation.                                                                                   |
 | [Notes](apps/notes.md)       | Stable  | Write Markdown and keep a small collection of notes in this browser, with a live preview, search and .md export.                                          |
 | [Password](apps/password.md) | Stable  | Generate strong passwords, passphrases and PINs with your choice of length, characters and words.                                                         |
+| [Magnet](apps/magnet.md)     | Stable  | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
 | [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
-| [Magnet](apps/magnet.md)     | Planned | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
 
 ## Shared groundwork and boundaries
 
@@ -33,7 +33,8 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
   wiring.
 - `@tools/editor` supplies CodeMirror behind one API; see the
   [editor description](editor.md) and [ADR 003](adr/003-codemirror-for-code-editing.md).
-- `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url and Web Crypto helpers.
+- `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url, percent-encoding and Web Crypto
+  helpers.
 - `@tools/json-core` supplies source-preserving JSON parsing, formatting and paths.
 
 Core features run locally, offline and from static hosting, under

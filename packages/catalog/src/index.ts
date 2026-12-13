@@ -202,6 +202,19 @@ export const APPS: readonly ToolsApp[] = [
     status: "stable",
     listed: true,
   },
+  {
+    slug: "magnet",
+    name: "Magnet",
+    blurb: "Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.",
+    icon: "M5 3h5v9a2 2 0 0 0 4 0V3h5v9a7 7 0 0 1-14 0zM5 8h5m4 0h5",
+    tags: ["magnet", "torrent", "infohash", "bittorrent", "developer"],
+    art: true,
+    compactHeader: 353,
+    compactHome: 401,
+    jsBudget: { entryGzip: 17, totalGzip: 17 },
+    status: "stable",
+    listed: true,
+  },
 ];
 
 export function findApp(slug: string): ToolsApp | undefined {

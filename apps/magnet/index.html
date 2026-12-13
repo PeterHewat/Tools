@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <!-- Runs while the head is parsed, from the tab's draft: a reload shows the view this tab was
+         on from the first paint rather than a moment after. main.ts keeps it from then on. -->
+    <script>
+      try {
+        var draft = JSON.parse(sessionStorage.getItem("tools.magnet.draft") || "{}").value || {};
+        if (draft.view === "batch")
+          document.documentElement.setAttribute("data-magnet-view", "batch");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <!-- "‹ Tools", the name and the badge are written in at build time, from the catalog. -->
+    <header class="ui-header magnet-header" data-tools-header>
+      <div class="ui-seg magnet-views" role="group" aria-label="View">
+        <button type="button" class="ui-btn" data-view="link" aria-pressed="true">Link</button
+        ><button type="button" class="ui-btn" data-view="batch" aria-pressed="false">Batch</button>
+      </div>
+      <div class="ui-header-end">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="settings-toggle"
+          title="Settings"
+          aria-label="Settings"
+        >
+          <svg data-ui-icon="settings" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu magnet-settings" id="settings" aria-label="Settings">
+          <div class="ui-menu-label">Links</div>
+          <div class="ui-menu-row">
+            <span id="base32-label">Base32 for v1</span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="base32"
+              role="switch"
+              aria-checked="false"
+              aria-labelledby="base32-label"
+            ></button>
+          </div>
+        </div>
+        <button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button
+        ><button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="help-toggle"
+          aria-label="Help"
+          aria-controls="help"
+        >
+          <svg data-ui-icon="help"></svg>
+        </button>
+      </div>
+    </header>
+    <!-- The view the head chose, pressed in the header from the first paint too. -->
+    <script>
+      (function (view) {
+        var buttons = document.querySelectorAll(".magnet-views [data-view]");
+        for (var i = 0; i < buttons.length; i++)
+          buttons[i].setAttribute("aria-pressed", String(buttons[i].dataset.view === view));
+      })(document.documentElement.getAttribute("data-magnet-view") || "link");
+    </script>
+
+    <main class="ui-workbench magnet">
+      <p class="ui-message" id="draft-status" role="status" hidden></p>
+
+      <!-- Link: what was pasted or opened, the fields it holds, the link they build. -->
+      <div class="magnet-view" id="view-link">
+        <div class="magnet-cols">
+          <section class="ui-card magnet-input-card" aria-labelledby="input-title">
+            <div class="ui-row">
+              <h2 id="input-title"><label for="input">Input</label></h2>
+              <span class="ui-note" id="input-note" role="status"></span>
+              <button type="button" class="ui-btn ui-btn--small magnet-action" id="open-torrent">
+                <svg data-ui-icon="import"></svg>Open torrent
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="input-clear"
+                aria-label="Clear input"
+              >
+                <svg data-ui-icon="trash"></svg>
+              </button>
+            </div>
+            <textarea
+              class="ui-input magnet-input"
+              id="input"
+              rows="4"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="A magnet link or an infohash; or open or drop a .torrent file"
+            ></textarea>
+          </section>
+
+          <section class="ui-card magnet-link-card" aria-labelledby="link-title">
+            <div class="ui-row">
+              <h2 id="link-title"><label for="link">Link</label></h2>
+              <span class="ui-note" id="link-note" role="status"></span>
+              <button
+                type="button"
+                class="ui-btn ui-btn--small"
+                id="copy-minimal"
+                title="Copy the link with its infohashes alone"
+                disabled
+              >
+                Copy minimal
+              </button>
+              <a class="ui-btn ui-btn--small magnet-action" id="to-codes" href="../codes/"
+                ><svg data-ui-icon="barcode"></svg>QR code</a
+              >
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="link-copy"
+                aria-label="Copy link"
+                disabled
+              >
+                <svg data-ui-icon="copy"></svg>
+              </button>
+            </div>
+            <textarea
+              class="ui-input magnet-link"
+              id="link"
+              rows="3"
+              readonly
+              spellcheck="false"
+              placeholder="The link appears here"
+            ></textarea>
+            <p class="magnet-fix" id="link-fix" hidden>Fix the marked fields.</p>
+            <div class="magnet-forms" id="forms"></div>
+          </section>
+
+          <section
+            class="ui-card magnet-torrent-card"
+            id="torrent-card"
+            aria-labelledby="torrent-title"
+            hidden
+          >
+            <div class="ui-row">
+              <h2 id="torrent-title">Torrent</h2>
+              <span class="ui-note" id="torrent-note"></span>
+            </div>
+            <p class="magnet-again" id="torrent-again" hidden></p>
+            <div id="torrent-body">
+              <p class="magnet-error" id="torrent-error" hidden></p>
+              <dl class="magnet-meta" id="torrent-meta"></dl>
+              <ul class="magnet-warnings" id="torrent-warnings" aria-label="Warnings"></ul>
+              <div class="magnet-files-head">
+                <input
+                  class="ui-input magnet-filter"
+                  id="file-filter"
+                  type="search"
+                  placeholder="Filter by path"
+                  aria-label="Filter files by path"
+                  autocomplete="off"
+                  spellcheck="false"
+                  hidden
+                />
+                <span class="ui-note" id="files-note"></span>
+                <button
+                  type="button"
+                  class="ui-btn ui-btn--small"
+                  id="show-padding"
+                  hidden
+                ></button>
+              </div>
+              <div class="magnet-table-wrap" id="files-wrap">
+                <table class="magnet-files" id="files">
+                  <caption>
+                    Files
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col"><span class="magnet-sr">Select only</span></th>
+                      <th scope="col">#</th>
+                      <th scope="col">Path</th>
+                      <th scope="col">Size</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="ui-card magnet-fields-card" aria-labelledby="fields-title">
+            <div class="ui-row">
+              <h2 id="fields-title">Fields</h2>
+            </div>
+            <div class="magnet-fields">
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-v1">v1 infohash</label>
+                  <span class="ui-note" id="f-v1-note"></span>
+                </div>
+                <input
+                  class="ui-input magnet-mono"
+                  id="f-v1"
+                  data-field="v1"
+                  aria-describedby="f-v1-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-v2">v2 infohash</label>
+                  <span class="ui-note" id="f-v2-note"></span>
+                </div>
+                <input
+                  class="ui-input magnet-mono"
+                  id="f-v2"
+                  data-field="v2"
+                  aria-describedby="f-v2-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-name">Name</label>
+                  <span class="ui-note" id="f-name-note"></span>
+                </div>
+                <input
+                  class="ui-input"
+                  id="f-name"
+                  data-field="name"
+                  aria-describedby="f-name-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-size">Size in bytes</label>
+                  <span class="ui-note" id="f-size-note"></span>
+                </div>
+                <input
+                  class="ui-input magnet-mono"
+                  id="f-size"
+                  data-field="size"
+                  inputmode="numeric"
+                  aria-describedby="f-size-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-trackers">Trackers</label>
+                  <span class="ui-note" id="f-trackers-note"></span>
+                </div>
+                <textarea
+                  class="ui-input magnet-list"
+                  id="f-trackers"
+                  data-field="trackers"
+                  rows="3"
+                  aria-describedby="f-trackers-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="One a line"
+                ></textarea>
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-webSeeds">Web seeds</label>
+                  <span class="ui-note" id="f-webSeeds-note"></span>
+                </div>
+                <textarea
+                  class="ui-input magnet-list"
+                  id="f-webSeeds"
+                  data-field="webSeeds"
+                  rows="2"
+                  aria-describedby="f-webSeeds-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="One a line"
+                ></textarea>
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-peers">Peers</label>
+                  <span class="ui-note" id="f-peers-note"></span>
+                </div>
+                <textarea
+                  class="ui-input magnet-list"
+                  id="f-peers"
+                  data-field="peers"
+                  rows="2"
+                  aria-describedby="f-peers-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="host:port, one a line"
+                ></textarea>
+              </div>
+              <div class="magnet-field">
+                <div class="magnet-field-head">
+                  <label for="f-selectOnly">Select only</label>
+                  <span class="ui-note" id="f-selectOnly-note"></span>
+                </div>
+                <input
+                  class="ui-input magnet-mono"
+                  id="f-selectOnly"
+                  data-field="selectOnly"
+                  aria-describedby="f-selectOnly-note"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="File numbers, like 0,2,4-6"
+                />
+              </div>
+              <details class="magnet-more" id="more">
+                <summary>More</summary>
+                <div class="magnet-more-fields">
+                  <div class="magnet-field">
+                    <div class="magnet-field-head">
+                      <label for="f-sources">Exact sources</label>
+                      <span class="ui-note" id="f-sources-note"></span>
+                    </div>
+                    <textarea
+                      class="ui-input magnet-list"
+                      id="f-sources"
+                      data-field="sources"
+                      rows="2"
+                      aria-describedby="f-sources-note"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="One a line"
+                    ></textarea>
+                  </div>
+                  <div class="magnet-field">
+                    <div class="magnet-field-head">
+                      <label for="f-acceptable">Acceptable sources</label>
+                      <span class="ui-note" id="f-acceptable-note"></span>
+                    </div>
+                    <textarea
+                      class="ui-input magnet-list"
+                      id="f-acceptable"
+                      data-field="acceptable"
+                      rows="2"
+                      aria-describedby="f-acceptable-note"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="One a line"
+                    ></textarea>
+                  </div>
+                  <div class="magnet-field">
+                    <div class="magnet-field-head">
+                      <label for="f-keywords">Keywords</label>
+                      <span class="ui-note" id="f-keywords-note"></span>
+                    </div>
+                    <input
+                      class="ui-input"
+                      id="f-keywords"
+                      data-field="keywords"
+                      aria-describedby="f-keywords-note"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="Separated by spaces"
+                    />
+                  </div>
+                  <div class="magnet-field">
+                    <div class="magnet-field-head">
+                      <label for="f-other">Other parameters</label>
+                      <span class="ui-note" id="f-other-note"></span>
+                    </div>
+                    <textarea
+                      class="ui-input magnet-list magnet-mono"
+                      id="f-other"
+                      data-field="other"
+                      rows="2"
+                      aria-describedby="f-other-note"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="key=value, one a line, written as typed"
+                    ></textarea>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Batch: many lines and torrent files to one output each. -->
+      <div class="magnet-view" id="view-batch">
+        <section class="ui-card" aria-labelledby="batch-input-title">
+          <div class="ui-row">
+            <h2 id="batch-input-title"><label for="batch-input">Items</label></h2>
+            <span class="ui-note" id="batch-files"></span>
+            <button type="button" class="ui-btn ui-btn--small magnet-action" id="batch-open">
+              <svg data-ui-icon="import"></svg>Open torrents
+            </button>
+            <button
+              type="button"
+              class="ui-btn ui-icon-btn"
+              id="batch-clear"
+              aria-label="Clear items and files"
+            >
+              <svg data-ui-icon="trash"></svg>
+            </button>
+          </div>
+          <textarea
+            class="ui-input magnet-batch-input"
+            id="batch-input"
+            rows="8"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="One magnet link or infohash a line; or open or drop .torrent files"
+          ></textarea>
+        </section>
+        <section class="ui-card" aria-labelledby="batch-output-title">
+          <div class="ui-row">
+            <h2 id="batch-output-title"><label for="batch-output">Output</label></h2>
+            <span class="ui-note" id="batch-count" role="status"></span>
+            <div class="ui-seg" role="group" aria-label="Output as">
+              <button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-output="link"
+                aria-pressed="true"
+              >
+                Link</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-output="minimal"
+                aria-pressed="false"
+              >
+                Minimal link</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-output="v1-hex"
+                aria-pressed="false"
+              >
+                v1 hex</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-output="v1-base32"
+                aria-pressed="false"
+              >
+                v1 Base32</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-output="v2-hex"
+                aria-pressed="false"
+              >
+                v2 hex
+              </button>
+            </div>
+            <button
+              type="button"
+              class="ui-btn ui-icon-btn"
+              id="batch-copy"
+              aria-label="Copy output"
+              disabled
+            >
+              <svg data-ui-icon="copy"></svg>
+            </button>
+          </div>
+          <textarea
+            class="ui-input magnet-batch-output"
+            id="batch-output"
+            rows="8"
+            readonly
+            spellcheck="false"
+          ></textarea>
+          <ul class="magnet-errors" id="batch-errors" aria-label="Errors"></ul>
+        </section>
+      </div>
+    </main>
+
+    <aside class="ui-dock" id="help" aria-label="Help" hidden>
+      <div class="ui-dock-head"><h2 class="ui-dock-title">Help</h2></div>
+      <div class="ui-dock-body ui-help">
+        <div data-tools-about></div>
+        <ul>
+          <li>
+            Everything happens in this page: it never contacts a tracker, the DHT or a peer, and
+            never fetches metadata. The draft is kept only for this tab, up to 2 MB.
+          </li>
+          <li>
+            An infohash is the hash of a torrent's <code>info</code> dictionary, not of a downloaded
+            file. To hash a file, use Digests.
+          </li>
+        </ul>
+        <h3>Link</h3>
+        <ul>
+          <li>
+            Paste a magnet link, an infohash (v1 as 40 hex or 32 Base32 characters, v2 as 64 hex or
+            the <code>1220…</code> multihash) or a <code>urn:btih:</code> or
+            <code>urn:btmh:</code> value, or open or drop a <code>.torrent</code> file. What it
+            holds fills the fields, and the fields build the link.
+          </li>
+          <li>
+            A bare 40-hex value is read as a v1 infohash. A v2 hash cut to 20 bytes looks the same
+            and cannot be told apart, so paste a v2 hash as its full 64 hex or
+            <code>urn:btmh:</code> form.
+          </li>
+          <li>
+            Edit any field and the link is built again; the input stays as you wrote it. Trackers,
+            web seeds and peers are one a line. Select only takes the zero-based file numbers a
+            client downloads, like <code>0,2,4-6</code>.
+          </li>
+          <li>
+            The link is always written the same way: infohashes first, then name, size, trackers and
+            the rest, names and URLs percent-encoded (peers and Select only as they are, which
+            clients read that way), so two links for one torrent compare equal. Parameters the app
+            does not know are kept under More, written exactly as read.
+          </li>
+          <li>
+            <b>Copy minimal</b> copies the infohashes alone. <b>QR code</b> opens Codes on the link,
+            to scan into a phone's client; a link too long for a QR code fits once it is minimal.
+          </li>
+          <li>
+            Below the link, each form of the infohash: v2 truncated is the first 20 bytes, which
+            trackers, the DHT and peers use for a v2 torrent.
+          </li>
+        </ul>
+        <h3>Torrent files</h3>
+        <ul>
+          <li>
+            A torrent up to 64 MiB is read here and its infohash computed from the bytes as they are
+            in the file. v1, v2 and hybrid torrents are told apart by their keys.
+          </li>
+          <li>
+            The Torrent card shows the files, pieces, trackers and what else the file says, with
+            warnings for anything malformed. Links in it are plain text. Tick files to fill Select
+            only. After a reload, open the file again to inspect it.
+          </li>
+        </ul>
+        <h3>Batch</h3>
+        <ul>
+          <li>
+            One link or infohash a line, up to 10,000, and up to 500 torrent files opened or
+            dropped, each converted to a link, a minimal link, or one form of the infohash. Errors
+            are listed by line and file name.
+          </li>
+        </ul>
+        <h3>Settings</h3>
+        <ul>
+          <li>
+            <b>Base32 for v1</b> writes the v1 infohash in links as uppercase Base32 instead of
+            lowercase hex. Clients read both.
+          </li>
+        </ul>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

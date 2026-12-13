@@ -34,11 +34,19 @@ export function bindSwitch(button: HTMLElement, onChange: (on: boolean) => void)
   });
 }
 
-/** File sizes in bytes, kilobytes and megabytes, rounded consistently at unit boundaries. */
+const BYTE_UNITS = ["KB", "MB", "GB", "TB"];
+
+/** File sizes in bytes up to terabytes, rounded to one decimal consistently at unit boundaries. */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  const kb = Math.round((bytes / 1024) * 10) / 10;
-  return kb < 1024 ? `${kb} KB` : `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`;
+  const tenths = (value: number) => Math.round(value * 10) / 10;
+  let value = bytes / 1024;
+  let unit = 0;
+  while (tenths(value) >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${tenths(value)} ${BYTE_UNITS[unit]}`;
 }
 
 /** The element with this id, of the type given (an `HTMLElement` unless said otherwise). */
