@@ -226,9 +226,11 @@ async function open(side: Side, file: File): Promise<void> {
   fill(side, read.text, file.name, read.language);
 }
 
-function say(message: string): void {
-  alertEl.textContent = message;
-  alertEl.hidden = !message;
+/** A message in the alert, after the draft's error, which stands while nothing is saved. */
+function say(message = ""): void {
+  const text = [draftError, message].filter(Boolean).join(" ");
+  alertEl.textContent = text;
+  alertEl.hidden = !text;
 }
 
 /** Which side a drop landed on: a side's editor, or anywhere else (null). */
@@ -247,7 +249,7 @@ document.addEventListener("drop", (e) => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   const files = [...(e.dataTransfer?.files ?? [])];
-  say("");
+  say();
   if (files.length > 2) {
     say("Diff compares two files at a time.");
     return;
@@ -711,7 +713,7 @@ addEventListener("pagehide", save);
 
 main.dataset.mode = mode;
 main.dataset.layout = layoutFor();
-if (draftError) say(draftError);
+say();
 for (const side of SIDES) showSide(side);
 // A draft with both sides filled opens in the unified view with Before folded to its heading.
 foldBefore(main.dataset.layout === "unified" && !!restored?.before && !!restored.after);

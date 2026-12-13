@@ -207,6 +207,10 @@ test("a reload restores the draft; a draft of another version is refused", async
   );
   await page.goto("/Tools/diff/");
   await expect(page.locator("#alert")).toContainText("Clear this app's session storage");
+  // A drop clears its own messages, not this one: nothing is saved while it stands.
+  await drop(page, "#main", [{ name: "x.txt", text: "x" }]);
+  await expect(side(page, "Before")).toHaveText("x");
+  await expect(page.locator("#alert")).toContainText("Clear this app's session storage");
   await page.reload();
   // Not written over.
   await expect(page.locator("#alert")).toContainText("Clear this app's session storage");
