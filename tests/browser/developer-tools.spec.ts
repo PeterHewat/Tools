@@ -974,22 +974,25 @@ test("catalog links, install shortcuts and offline cache contain every developer
   }
 });
 
-test("‹ Tools goes back to the index where it was left, and is a plain link from anywhere else", async ({
-  page,
-}) => {
+/** Scrolls the index and returns a card in view, to be opened as a person would: with no scrolling first. */
+async function cardInView(page: Page) {
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.goto("/Tools/");
   await page.mouse.wheel(0, 900);
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
-  // A card in view, opened as a person would: a click where it is, with no scrolling first.
-  const card = await page.evaluate(() => {
-    const a = [...document.querySelectorAll<HTMLAnchorElement>("a.card")].find((c) => {
+  return page.evaluate(() => {
+    const cards = [...document.querySelectorAll<HTMLAnchorElement>("a.card")];
+    const index = cards.findIndex((c) => {
       const r = c.getBoundingClientRect();
       return r.top + r.height / 2 > 0 && r.top + r.height / 2 < innerHeight;
-    })!;
-    const r = a.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2, href: a.href };
+    });
+    const r = cards[index].getBoundingClientRect();
+    return { index, x: r.x + r.width / 2, y: r.y + r.height / 2, href: cards[index].href };
   });
+}
+
+/** Opens the card where it is, then "‹ Tools": back to the index as it was left, not a new page. */
+async function homeGoesBack(page: Page, card: Awaited<ReturnType<typeof cardInView>>) {
   await page.mouse.click(card.x, card.y);
   await page.waitForURL(card.href);
   const length = await page.evaluate(() => history.length);
@@ -1000,6 +1003,13 @@ test("‹ Tools goes back to the index where it was left, and is a plain link fr
   expect(await page.evaluate(() => history.length)).toBe(length);
   await page.goForward();
   await page.waitForURL(card.href);
+  return length;
+}
+
+test("‹ Tools goes back to the index where it was left, and is a plain link from anywhere else", async ({
+  page,
+}) => {
+  const length = await homeGoesBack(page, await cardInView(page));
 
   // Opened from somewhere else, the link opens the index at the top.
   await page.goto("/Tools/codec/");
@@ -1007,4 +1017,45 @@ test("‹ Tools goes back to the index where it was left, and is a plain link fr
   await page.waitForURL("/Tools/");
   expect(await page.evaluate(() => scrollY)).toBe(0);
   expect(await page.evaluate(() => history.length)).toBe(length + 2);
+});
+
+test("‹ Tools without the Navigation API goes back only when the index opened the page in this tab", async ({
+  page,
+  context,
+}) => {
+  // A browser without the Navigation API (older Safari) falls back to the referrer, read at load.
+  await context.addInitScript(() =>
+    Object.defineProperty(window, "navigation", { value: undefined, configurable: true })
+  );
+  const card = await cardInView(page);
+  expect(
+    await page.evaluate(() => (window as { navigation?: unknown }).navigation)
+  ).toBeUndefined();
+  await homeGoesBack(page, card);
+
+  // A same-document entry after load: the page before is the app itself, so the link is plain.
+  await page.evaluate(() => (location.hash = "moved"));
+  await page.locator(".ui-home").click();
+  await page.waitForURL("/Tools/");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  // Opened from the index in a new tab, the app is the tab's first entry even after another page
+  // and Back: the referrer is the index, but going back would do nothing.
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  const [tab] = await Promise.all([
+    context.waitForEvent("page"),
+    page
+      .locator("a.card")
+      .nth(card.index)
+      .click({ modifiers: ["ControlOrMeta"] }),
+  ]);
+  await tab.waitForURL(card.href);
+  expect(await tab.evaluate(() => [history.length, document.referrer])).toEqual([1, page.url()]);
+  await tab.goto("/Tools/codec/");
+  await tab.goBack();
+  await tab.waitForURL(card.href);
+  await tab.locator(".ui-home").click();
+  await tab.waitForURL("/Tools/");
+  expect(await tab.evaluate(() => scrollY)).toBe(0);
 });
