@@ -987,3 +987,44 @@ test("a note chosen in the drawer but refused by the open note's bar closes the 
   await expect(narrow.locator("#note-title")).toHaveValue("Gone");
   await narrow.close();
 });
+
+test("files dropped anywhere on the page are imported, the editor and preview included", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Open", "kept");
+  const drop = (selector: string, name: string, text: string) =>
+    page.locator(selector).evaluate(
+      (target, [name, text]) => {
+        const data = new DataTransfer();
+        data.items.add(new File([text], name, { type: "text/markdown" }));
+        target.dispatchEvent(
+          new DragEvent("dragenter", { dataTransfer: data, bubbles: true, cancelable: true })
+        );
+        const shown = document.body.classList.contains("dragging");
+        const event = new DragEvent("drop", {
+          dataTransfer: data,
+          bubbles: true,
+          cancelable: true,
+        });
+        target.dispatchEvent(event);
+        // Taken by the page: the browser does not open the file in place of Notes.
+        return { shown, taken: event.defaultPrevented };
+      },
+      [name, text]
+    );
+  expect(await drop("#editor .cm-content", "Editor.md", "from the editor")).toEqual({
+    shown: true,
+    taken: true,
+  });
+  await expect(page.locator("#bar")).toHaveText("Added 1 note.");
+  await expect(page.locator("body")).not.toHaveClass(/dragging/);
+  expect(await drop("#preview", "Preview.md", "from the preview")).toEqual({
+    shown: true,
+    taken: true,
+  });
+  await expect(rowTitles(page)).toHaveCount(3);
+  // The note open when the first file came in kept its text.
+  expect((await storedNotes(page)).find((n) => n.title === "Open")?.text).toBe("kept");
+});

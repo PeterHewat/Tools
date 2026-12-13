@@ -329,7 +329,8 @@ Private windows that do give IndexedDB lose it on closing, and the page cannot t
   code point, then trimmed of dots and spaces again. Windows' reserved names (`CON`, `NUL`,
   `COM1`…, whatever follows a dot) are given a trailing `_`, and repeats, compared ignoring case,
   are numbered "Shopping (2).md".
-- **Import** (the Notes menu, or files dropped on the list) takes `.md`, `.markdown` and `.txt`
+- **Import** (the Notes menu, or files dropped anywhere on the page, which shows what a drop
+  will do while they are held over it) takes `.md`, `.markdown` and `.txt`
   files, several at once, and `.zip` files. A zip with a `notes.json` of this format at its root
   restores titles and dates; a Markdown entry the manifest does not list is imported as a loose
   file and counted in the summary. A `notes.json` of another format is an ordinary file, and such a

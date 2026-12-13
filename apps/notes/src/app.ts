@@ -326,8 +326,9 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
   newButton.title = mac ? "New note (⌘⌥N)" : "New note (Ctrl+Alt+N)";
   newButton.addEventListener("click", () => void newNote());
 
-  // Files dropped on the list are imported.
-  if (storage) onFileDrop(byId("list-pane"), (dropped) => void files.importFiles(dropped));
+  // Files dropped anywhere on the page are imported: the list is hidden on a phone, and a file
+  // let fall on the editor or preview would otherwise be opened by the browser in place of Notes.
+  if (storage) onFileDrop(document.body, (dropped) => void files.importFiles(dropped));
 
   // ---- Settings ----
 
