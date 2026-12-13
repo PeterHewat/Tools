@@ -149,6 +149,14 @@ own small message element. Results are never form fields, so password managers d
 save them. Generate draws a fresh set, and so does changing the count; the page draws one on every
 load.
 
+Pressing **Generate** rolls: about twenty other sets, drawn by the same generator, flash by in the
+rows over a little more than a second, slowly at first, then fast, then slowly again, and stop at the
+new results. The results are drawn before the roll starts and only the text on show changes, so a
+press on a row (Copy, Spell, the text itself) stops the roll at once and acts on what then stays.
+Each row keeps its final height while it rolls, so nothing below moves as passphrases of different
+lengths go by. Only Generate rolls: changing an option or the mode shows its results at once, and
+ends a roll under way. With reduced motion asked for, there is no roll.
+
 With **Colour characters** on (Settings, default on), digits take `--accent` and symbols `--violet`;
 letters stay `--text`. Turning it on or off recolours the results in place, without drawing new ones; an open Spell and
 a row's message stay. Colour
@@ -159,7 +167,7 @@ character ("capital A, b, seven, hash"); a passphrase word by word ("Correct, hy
 
 The results list is not a live region: generating does not read every password aloud. Instead
 Generate announces "5 new passwords" (or passphrases, PINs) in the results' status element,
-visually hidden, written a moment after it is cleared so a second press is announced again. An
+visually hidden, written once the roll stops, a moment after it is cleared, so a second press is announced again. An
 option change clears it. The
 strength note is `role="status"` too.
 
@@ -247,6 +255,7 @@ licence.
   `passphraseEntropy(words, number)`, which needs only the list's size, so the strength shows
   before the list has loaded.
 - `lib/entropy.ts` — `log2Big`, rounding down to 0.1, `strengthLabel(shownBits)`.
+- `lib/roll.ts` — the waits between the sets that flash by after Generate.
 - `lib/spell.ts` — character names and word-by-word reading for Spell.
 - `lib/words.ts` — splits `eff-large.ts` into the array; the lazy entry.
 
@@ -268,10 +277,12 @@ licence.
 - `prefs`: missing, wrong-typed and out-of-range fields read as their defaults or clamped.
 - `entropy`: `log2Big` matches `Math.log2` where both are exact, and for `2^1000`; `log2Big(0n)`
   throws; rounding down shows 120 as 120.0 and 131.09 as 131.0; labels at each threshold.
+- `roll`: slow, fast, slow, and over within a second and a half.
 - `spell`: characters and words named, every default symbol has a name.
 - `catalog.test.ts` like the other apps.
 - Browser (`tests/browser/password.spec.ts`, Chromium and WebKit): defaults and their strength,
-  Generate's announcement, the length field's marking and clamping, the locked last set (its hint moves nothing) and an
+  Generate's announcement, its roll (timing, stopped by Copy and by an option, no movement below,
+  none with reduced motion), the length field's marking and clamping, the locked last set (its hint moves nothing) and an
   emptied symbol set, the symbol note and Reset, Passphrase (list loaded lazily, a digit, separators,
   None and its locked capitals, Spell), a word list that fails to load and Retry, PIN, Settings, Copy and a refused
   copy, the mode from the first paint, the header from 320px to 1280px with no sideways scroll,
@@ -282,8 +293,8 @@ too small to detect, so such a test would only test `getRandomValues`.
 
 ## Budget
 
-Measured by the build's budget check: entry 8.7 KiB gzip (no dependencies beyond `@tools/ui`),
-word chunk 25.1 KiB, total 33.8 KiB. `jsBudget` is `{ entryGzip: 10, totalGzip: 36 }`: the budget check
+Measured by the build's budget check: entry 9.2 KiB gzip (no dependencies beyond `@tools/ui`),
+word chunk 25.1 KiB, total 34.3 KiB. `jsBudget` is `{ entryGzip: 10, totalGzip: 36 }`: the budget check
 counts the word chunk in `totalGzip` only, since the page does not preload it.
 
 ## Out of scope
