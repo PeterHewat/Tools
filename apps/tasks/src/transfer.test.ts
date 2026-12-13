@@ -159,24 +159,24 @@ describe("names", () => {
 });
 
 describe("the first visit's project", () => {
-  test("is replaced while it is the only one, named Tasks and empty", () => {
-    const fresh = [project("t", "Tasks")];
+  test("is replaced while it is the only one, named My tasks and empty", () => {
+    const fresh = [project("t", "My tasks")];
     expect(isUntouchedFirst(fresh)).toBe(true);
-    const r = parseImport(file([project("a", "Tasks")]), fresh, counter());
-    // Its name is free again, so the imported "Tasks" keeps its own.
-    expect(r).toEqual({ ok: true, replace: "t", projects: [project("n1", "Tasks")] });
+    const r = parseImport(file([project("a", "My tasks")]), fresh, counter());
+    // Its name is free again, so the imported "My tasks" keeps its own.
+    expect(r).toEqual({ ok: true, replace: "t", projects: [project("n1", "My tasks")] });
   });
 
   test("is kept once it has a task, another name, or company", () => {
-    expect(isUntouchedFirst([project("t", "Tasks", [task("A")])])).toBe(false);
+    expect(isUntouchedFirst([project("t", "My tasks", [task("A")])])).toBe(false);
     expect(isUntouchedFirst([project("t", "Home")])).toBe(false);
-    expect(isUntouchedFirst([project("t", "Tasks"), project("u", "Home")])).toBe(false);
+    expect(isUntouchedFirst([project("t", "My tasks"), project("u", "Home")])).toBe(false);
     const r = parseImport(
-      file([project("a", "Tasks")]),
-      [project("t", "Tasks", [task("A")])],
+      file([project("a", "My tasks")]),
+      [project("t", "My tasks", [task("A")])],
       counter()
     );
     expect(r.ok && r.replace).toBe(null);
-    expect(r.ok && r.projects[0].name).toBe("Tasks (2)");
+    expect(r.ok && r.projects[0].name).toBe("My tasks (2)");
   });
 });

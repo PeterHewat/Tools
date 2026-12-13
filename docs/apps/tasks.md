@@ -9,8 +9,8 @@ in the one browser it is used in.
 
 - A **project** holds tasks and has a name. Projects are independent: a task waits only on tasks
   in its own project. Two projects that keep needing to wait on each other are really one.
-  There is always at least one project. The first visit opens an empty project called "Tasks",
-  and deleting the last project leaves a new, empty "Tasks" in its place.
+  There is always at least one project. The first visit opens an empty project called "My tasks",
+  and deleting the last project leaves a new, empty "My tasks" in its place.
 - A **task** has a title (never empty), an optional note, a done state (with when it was ticked),
   the tasks it comes **after** (its prerequisites) and any number of **tags**. The links form a
   directed acyclic graph.
@@ -257,8 +257,8 @@ format version. **Import** checks the whole file first: its version, links to ta
 missing or in another project, loops, and an order that breaks the rule. If any of it is wrong,
 it adds nothing and names what is wrong. Imported projects and tasks get new IDs, so importing
 the same file twice gives two copies. A project whose name is taken gets the first free number:
-"Home (2)", then "Home (3)". An import into a new install replaces the empty "Tasks" project of
-the first visit: it does so while that is the only project, is named "Tasks" and has no tasks,
+"Home (2)", then "Home (3)". An import into a new install replaces the empty "My tasks" project of
+the first visit: it does so while that is the only project, is named "My tasks" and has no tasks,
 which never loses anything, so no flag is stored for it.
 
 Stored projects and export files carry a format version. A change to the format bumps it and

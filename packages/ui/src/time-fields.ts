@@ -67,6 +67,16 @@ export function formatIsoDate(date: IsoDate): string {
   return `${pad(date.year, 4)}-${pad(date.month)}-${pad(date.day)}`;
 }
 
+/**
+ * A moment on this device's clock, as dates and times are written across the site:
+ * `2026-10-13 14:30`, or `2026-10-13 14:30:15` with its seconds.
+ */
+export function formatLocalTime(time: Date, seconds = false): string {
+  const date = { year: time.getFullYear(), month: time.getMonth() + 1, day: time.getDate() };
+  const minutes = time.getHours() * 60 + time.getMinutes();
+  return `${formatIsoDate(date)} ${formatClock(minutes, seconds ? time.getSeconds() : undefined)}`;
+}
+
 /** The field's value written out in full, or undefined when it cannot be read. */
 function tidy(input: HTMLInputElement): string | undefined {
   if (input.classList.contains("ui-date")) {

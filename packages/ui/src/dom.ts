@@ -157,7 +157,7 @@ export function copyButton(
 ): HTMLButtonElement {
   const button = h(
     "button",
-    { type: "button", class: "ui-btn ui-icon-btn", "aria-label": label },
+    { type: "button", class: "ui-btn ui-icon-btn", "aria-label": label, title: label },
     iconSvg("copy")
   );
   button.addEventListener("click", async () => {

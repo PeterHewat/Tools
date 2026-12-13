@@ -14,6 +14,8 @@ import {
   readStored,
   setOn,
   showMessage,
+  showUndo,
+  dropUndo,
   writeStored,
 } from "@tools/ui";
 import {
@@ -229,6 +231,20 @@ export function meetView(app: App): View {
     );
   }
 
+  /** A heading in a person's card, with the button that adds to the list under it. */
+  const subhead = (title: string, action: string, label: string) =>
+    h(
+      "div",
+      { class: "time-subhead" },
+      h("h3", {}, title),
+      h(
+        "button",
+        { type: "button", class: "ui-btn ui-btn--small", "data-action": action },
+        iconSvg("plus"),
+        label
+      )
+    );
+
   function personCard(person: Person): HTMLElement {
     const valid = canonicalZone(person.zone) !== undefined;
     const meta = valid
@@ -279,15 +295,10 @@ export function meetView(app: App): View {
           ),
           h("label", {}, h("span", {}, "Time zone"), zoneInput)
         ),
-        h("h3", {}, "Every week"),
+        // Each "+" is in the heading over what it adds to, so it stays put as rows are added.
+        subhead("Every week", "add-window", "Window"),
         h("div", { class: "time-windows" }, ...person.windows.map((w, i) => windowRow(w, i))),
-        h(
-          "button",
-          { type: "button", class: "ui-btn ui-btn--small", "data-action": "add-window" },
-          iconSvg("plus"),
-          "Window"
-        ),
-        h("h3", {}, "Dates that differ"),
+        subhead("Dates that differ", "add-exception", "Date"),
         ...person.exceptions.map((x, i) =>
           h(
             "div",
@@ -310,31 +321,26 @@ export function meetView(app: App): View {
                 "button",
                 {
                   type: "button",
+                  class: "ui-btn ui-btn--small",
+                  "data-action": "add-exception-window",
+                },
+                iconSvg("plus"),
+                "Window"
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
                   class: "ui-btn ui-icon-btn",
                   "data-action": "remove-exception",
                   "aria-label": "Remove date",
+                  title: "Remove date",
                 },
                 iconSvg("trash")
               )
             ),
-            ...x.windows.map((w, j) => windowRow(w, j, i)),
-            h(
-              "button",
-              {
-                type: "button",
-                class: "ui-btn ui-btn--small",
-                "data-action": "add-exception-window",
-              },
-              iconSvg("plus"),
-              "Window"
-            )
+            ...x.windows.map((w, j) => windowRow(w, j, i))
           )
-        ),
-        h(
-          "button",
-          { type: "button", class: "ui-btn ui-btn--small", "data-action": "add-exception" },
-          iconSvg("plus"),
-          "Date"
         ),
         h(
           "div",
@@ -440,10 +446,29 @@ export function meetView(app: App): View {
     changed();
   });
 
+  /**
+   * Takes one out of its list, with Undo to put the same one back in its place. The next row moves
+   * up under the pointer, so the second press of a double-click removes nothing.
+   */
+  let removedAt = -Infinity;
+  function removeFrom<T>(list: T[], item: T, what: string): boolean {
+    const now = performance.now();
+    if (now - removedAt < 500) return false;
+    removedAt = now;
+    const index = list.indexOf(item);
+    list.splice(index, 1);
+    showUndo(`Removed ${what}`, () => {
+      list.splice(index, 0, item);
+      renderPeople();
+      changed();
+    });
+    return true;
+  }
+
   peopleBox.addEventListener("click", (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("button");
     if (!target) return;
-    const { person, exception, window, index } = locate(target);
+    const { person, exception, window } = locate(target);
     if (!person) return;
     if (target.dataset.day && window && !exception) {
       const weekly = window as WeeklyWindow;
@@ -473,8 +498,9 @@ export function meetView(app: App): View {
         });
         break;
       case "remove-window":
-        if (exception) exception.windows.splice(index, 1);
-        else person.windows.splice(index, 1);
+        if (!window) return;
+        if (!removeFrom<TimeWindow>(exception?.windows ?? person.windows, window, "the window"))
+          return;
         break;
       case "add-exception": {
         let date = parseDate(rangeFrom.value) ?? wallAt(Date.now(), person.zone);
@@ -483,14 +509,14 @@ export function meetView(app: App): View {
         break;
       }
       case "remove-exception":
-        if (exception) person.exceptions.splice(person.exceptions.indexOf(exception), 1);
+        if (!exception || !removeFrom(person.exceptions, exception, exception.date)) return;
         break;
       case "add-exception-window":
         exception?.windows.push({ start: 9 * 60, end: 17 * 60, level: "acceptable" });
         break;
       case "remove-person":
-        plan.people.splice(plan.people.indexOf(person), 1);
-        folded.delete(person.id);
+        // Whether the card is folded is kept, for Undo.
+        if (!removeFrom(plan.people, person, person.name || "this person")) return;
         break;
       default:
         return;
@@ -987,6 +1013,8 @@ export function meetView(app: App): View {
   }
   const take = (replace: boolean) => {
     if (!pending) return;
+    // Undo would put someone back among people who are no longer these.
+    dropUndo();
     plan = replace ? pending : { ...plan, people: [...plan.people, ...pending.people] };
     if (replace) setLength(plan.duration);
     pending = undefined;
@@ -1037,7 +1065,7 @@ export function meetView(app: App): View {
       placedByHand,
       suggestionsOpen: suggestionsOpen(),
       day: day ? formatDate(day) : "",
-      folded: [...folded],
+      folded: [...folded].filter((id) => plan.people.some((p) => p.id === id)),
     }),
     shown(on) {
       visible = on;

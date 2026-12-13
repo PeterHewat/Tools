@@ -348,6 +348,14 @@ body:not([data-view="json"]) .text-area {
     margin-left: auto;
   }
 
+  /* A row of its own over the text: floating, it would cover most of the first line. */
+  .view-tools {
+    position: static;
+    align-self: flex-end;
+    margin: 6px 8px;
+    box-shadow: none;
+  }
+
   /* "Valid JSON · … deep" on one line, the sizes on the next. */
   .sizes {
     display: block;

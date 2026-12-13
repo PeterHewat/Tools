@@ -28,7 +28,8 @@ it fills. From 640px the fields sit two to a row, with More across both.
 
 - **Input**: a textarea for a magnet link, a bare infohash or `urn:btih:`/`urn:btmh:` value, with
   "Open torrent" (`pickFiles(".torrent,application/x-bittorrent")`), drop anywhere on the page
-  (`onFileDrop`), and a trash button that empties it. A note says what was read: "Magnet link · 3
+  (`onFileDrop`), and a trash button that empties it, with Undo (`showUndo`) to put the input, the
+  fields and the torrent back until something else is typed or opened. A note says what was read: "Magnet link · 3
   trackers", "v1 infohash (Base32)", or for a torrent its name and content size, "ubuntu-24.04.iso
   · 5.7 GB" (the size of the `.torrent` itself is not shown); notes about the link follow, joined
   by " · ". Reading the input, as typing pauses (`debounce`, 150 ms), replaces the fields;
@@ -249,7 +250,8 @@ fills its infohashes and name alone.
 One textarea, one item a line (blank lines skipped, line numbers counting them), and torrent files
 opened (`pickFiles(".torrent,application/x-bittorrent", true)`) or dropped, each up to 64 MiB, read
 one after another ("Reading 3 of 40…"); files opened or dropped while others are read join the end
-of the queue, and the trash button empties the lines, the files and the queue. Up to 10,000 lines and 500
+of the queue, and the trash button empties the lines, the files and the queue, with Undo for the
+lines and the files read. Up to 10,000 lines and 500
 files are converted; the rest are refused with a count ("1,200 lines over the limit were not
 read."). Output is chosen in a `.ui-seg`: **Link**, **Minimal link**, **v1 hex**, **v1 Base32**,
 **v2 hex**. The result is a read-only textarea of the items that converted, lines first and then

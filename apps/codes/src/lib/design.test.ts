@@ -3,6 +3,7 @@ import { encodeQr } from "./qr.js";
 import { encodeBarcode } from "./barcode.js";
 import {
   DEFAULT_DESIGN,
+  EXAMPLE,
   EYE_BALLS,
   EYE_FRAMES,
   FRAMES,
@@ -151,6 +152,8 @@ test("barcodes take the colours, and keep their quiet zones", () => {
 
 test("colour warnings for contrast, light on dark and transparency", () => {
   expect(colourWarnings(DEFAULT_DESIGN, true)).toEqual([]);
+  // What a new tab opens on does not warn about itself.
+  expect(colourWarnings(EXAMPLE.design, true)).toEqual([]);
   expect(colourWarnings({ ...DEFAULT_DESIGN, foreground: "#999999" }, true)[0]).toContain(
     "Low contrast"
   );

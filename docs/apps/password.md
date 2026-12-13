@@ -20,7 +20,8 @@ and Help are both wired by `bindToolHelp("password")`, which calls `bindThemeTog
 app makes no second call. The page is one column, at most about 720px wide, on every screen:
 
 1. **Results** card (`.ui-card`): heading row (`.ui-row`) with "Results", the strength (bits and
-   label, as `.ui-note`) and a **Generate** text button; a strength bar under it; then the list.
+   label, as `.ui-note`) and a **Generate** button, the page's
+   primary one; a strength bar under it; then the list.
 2. **Options** card for the current mode.
 
 Results come first in the DOM and on screen, so a phone opens on something to copy and the
@@ -63,7 +64,7 @@ the count of valid passwords is never 0.
 Symbols has an editable field holding the symbol set, default all 32 ASCII punctuation characters
 ``!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~``. It accepts printable ASCII other than letters, digits and
 space; anything else is ignored and the note beside it says so ("é and space ignored"), and
-duplicates count once. The note gives the count ("32 symbols"). **Reset** beside the field puts
+duplicates count once. The note gives the count ("32 symbols"). **Reset symbols** (`reset` icon) beside the field puts
 the 32 back; it is disabled while the field holds them, and leaves the focus in the field. Look-alikes are `0 O o 1 I l |`;
 with the switch on they are filtered out of every set when generating. The symbol field's text is
 left alone; its note says what was left out ("31 symbols (| left out as a look-alike)").
@@ -148,6 +149,9 @@ one click selects it whole), a copy button (`copy` icon, `copyText`), a **Spell*
 own small message element. Results are never form fields, so password managers do not offer to
 save them. Generate draws a fresh set, and so does changing the count; the page draws one on every
 load.
+
+Copy says "Copied" for a second over the end of the text beside it, so the row never changes height;
+"Copy blocked: the text is selected" stays until the next copy or new results.
 
 Pressing **Generate** rolls: about twenty other sets, drawn by the same generator, flash by in the
 rows over a little more than a second, slowly at first, then fast, then slowly again, and stop at the

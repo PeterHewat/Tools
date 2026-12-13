@@ -8,7 +8,7 @@ import { cleanTag, sameTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
 /** The name of the project the first visit opens, and that deleting the last project leaves. */
-export const FIRST_PROJECT_NAME = "Tasks";
+export const FIRST_PROJECT_NAME = "My tasks";
 
 export const emptyProject = (id: string): Project => ({ id, name: FIRST_PROJECT_NAME, tasks: [] });
 

@@ -5,7 +5,7 @@ import { createHmac, createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import jsQR from "jsqr";
 import zxing from "@zxing/library";
-import { findApp } from "../../packages/catalog/src/index.js";
+import { findApp, listedApps } from "../../packages/catalog/src/index.js";
 
 // A CommonJS package whose exports Node cannot list for named imports: read from its default.
 const {
@@ -970,7 +970,7 @@ for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet", "certs
   });
 }
 
-test("catalog links, install shortcuts and offline cache contain every developer tool", async ({
+test("catalog links and the offline cache hold every developer tool, and the first ten are shortcuts", async ({
   page,
   context,
 }) => {
@@ -981,10 +981,12 @@ test("catalog links, install shortcuts and offline cache contain every developer
   for (const slug of ["jwt", "codec", "codes", "digests", "time", "certs"])
     await expect(page.locator(`a[href="/Tools/${slug}/"]`)).toBeVisible();
   const manifest = await (await page.request.get("/Tools/manifest.webmanifest")).json();
-  for (const slug of ["jwt", "codec", "codes", "digests", "time", "certs"])
-    expect(
-      manifest.shortcuts.some((shortcut: { url: string }) => shortcut.url === `${slug}/`)
-    ).toBe(true);
+  // As many as Chrome reads: the first ten listed.
+  expect(manifest.shortcuts.map((shortcut: { url: string }) => shortcut.url)).toEqual(
+    listedApps()
+      .slice(0, 10)
+      .map(({ slug }) => `${slug}/`)
+  );
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     await new Promise<void>((resolve) => {

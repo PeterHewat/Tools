@@ -5,6 +5,7 @@
 /* The docked panels (Document, Help) and the zoom menu, as in every Tools app. */
 @import "@tools/ui/panels.css";
 @import "@tools/ui/color-picker.css";
+@import "@tools/ui/dialogs.css";
 
 *,
 *::before,

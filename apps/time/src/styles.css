@@ -362,6 +362,16 @@
 }
 /* Two lines: the days, with the remove button in the corner, then the hours. A date's window has
    no days: its hours and the button share one line. */
+.time-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+.time .time-subhead h3 {
+  margin: 0;
+}
 .time-window {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -412,9 +422,18 @@
 }
 .time-exception-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-bottom: 6px;
+}
+.time-exception-head [data-action="add-exception-window"] {
+  margin-left: auto;
+}
+/* On a line of its own: between the date and the buttons it has no room on a phone. */
+.time-exception-head .ui-note {
+  order: 1;
+  flex: 1 0 100%;
 }
 .time-person-foot {
   display: flex;

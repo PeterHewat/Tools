@@ -225,3 +225,44 @@
   padding-top: 0;
   border-top: 0;
 }
+
+/* The undo bar (undo-bar.ts): what was just removed, at the bottom of the page over its content. */
+.ui-undo {
+  position: fixed;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow);
+  font-size: 14px;
+  transform: translateX(-50%);
+}
+
+.ui-undo-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-undo > .ui-btn {
+  flex: none;
+}
+
+.ui-undo > .ui-icon-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+
+.ui-undo > .ui-icon-btn > svg {
+  width: 16px;
+  height: 16px;
+}

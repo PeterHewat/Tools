@@ -55,8 +55,8 @@ test("Tasks builds a chain by typing, and a tick unlocks the next step once the 
   page,
 }) => {
   await page.goto("/Tools/tasks/");
-  // The first visit opens an empty project called "Tasks".
-  await expect(page.locator("#project-name")).toHaveText("Tasks");
+  // The first visit opens an empty project called "My tasks".
+  await expect(page.locator("#project-name")).toHaveText("My tasks");
   await expect(page.locator(".tasks-empty")).toHaveText("No tasks yet. Add one below.");
 
   await addTasks(page, "Buy paint");
@@ -738,7 +738,7 @@ test("a reload keeps projects and the view; export then import adds numbered cop
 
   // All projects shows what is ready everywhere, under each project's name.
   await menu(page, "All projects");
-  await expect(page.locator(".tasks-group-name")).toHaveText(["Home", "Tasks"]);
+  await expect(page.locator(".tasks-group-name")).toHaveText(["Home", "My tasks"]);
   await expect(page.locator("#add-form")).toBeHidden();
 
   await page.locator("#project-button").click();
@@ -755,14 +755,14 @@ test("a reload keeps projects and the view; export then import adds numbered cop
   await menu(page, "Import…");
   await (await choosing).setFiles(file);
   // The import opens the first project it added; names already taken are numbered.
-  await expect(page.locator("#project-name")).toHaveText(/^(Home|Tasks) \(2\)$/);
+  await expect(page.locator("#project-name")).toHaveText(/^(Home|My tasks) \(2\)$/);
   await page.locator("#project-button").click();
   await expect(page.locator("#project-menu .tasks-menu-text")).toContainText([
     "All projects",
     "Home",
     "Home (2)",
-    "Tasks",
-    "Tasks (2)",
+    "My tasks",
+    "My tasks (2)",
   ]);
   await page.keyboard.press("Escape");
 });
@@ -987,6 +987,6 @@ test("Tasks has no automated WCAG A/AA violations in either theme", async ({ pag
   await menu(page, "New project…");
   await page.getByRole("button", { name: "Create" }).click();
   await menu(page, "All projects");
-  await expect(page.locator(".tasks-group-name")).toHaveText(["Tasks"]);
+  await expect(page.locator(".tasks-group-name")).toHaveText(["My tasks"]);
   await scan("All projects");
 });
