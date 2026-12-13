@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { findApp } from "@tools/catalog";
 import { SITE, appBase, siteBase } from "@tools/catalog/site";
 import { THEME_BOOT_SCRIPT, THEME_KEY } from "./theme.js";
+import { HOME_LINK_SCRIPT } from "./home-link.js";
 import {
   cfBeaconTag,
   COMPACT_HEADER,
@@ -48,6 +49,13 @@ describe("page head", () => {
     expect(tags.find((t) => t.tag === "title")?.children).toBe("SVG — Tools");
     expect(attr(tags, "name", "description")?.attrs?.content).toBe(svg.description!);
     expect(attr(tags, "rel", "manifest")).toBeDefined();
+  });
+
+  test("an app's home link goes back to the index it came from; the index has no home link", () => {
+    const script = (tags: ReturnType<typeof headTags>) =>
+      tags.some((t) => t.tag === "script" && t.children === HOME_LINK_SCRIPT);
+    expect(script(headTags(svg))).toBe(true);
+    expect(script(headTags(null))).toBe(false);
   });
 
   test('each app\'s header reduces to "‹" at the width its catalog entry gives, first in the head', () => {

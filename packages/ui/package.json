@@ -9,6 +9,7 @@
     "./vite": "./src/vite.ts",
     "./site-worker": "./src/site-worker.ts",
     "./theme": "./src/theme.ts",
+    "./home-link": "./src/home-link.ts",
     "./icons": "./src/icons.ts",
     "./base.css": "./base.css",
     "./header.css": "./header.css",

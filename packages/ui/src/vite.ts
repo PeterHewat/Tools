@@ -19,6 +19,7 @@ import { SITE, appBase, siteBase } from "@tools/catalog/site";
 // By package name, not "./theme.js": Node loads this file for the Vite config, and it does not
 // map a .js specifier onto the .ts file beside it the way the bundler does.
 import { THEME_BOOT_SCRIPT } from "@tools/ui/theme";
+import { HOME_LINK_SCRIPT } from "@tools/ui/home-link";
 import { withIcons } from "@tools/ui/icons";
 
 /** Served in dev instead of the real worker: it removes itself, so hot reload never sees a cache. */
@@ -236,7 +237,7 @@ export function headTags(
     // Absolute: a page reached at a deeper path must still find the files beside its index.
     { tag: "link", attrs: { rel: "icon", href: `${base}${ICON}`, type: "image/svg+xml" } },
   ];
-  if (app) tags.push(compactHeaderTag(app));
+  if (app) tags.push(compactHeaderTag(app), { tag: "script", children: HOME_LINK_SCRIPT });
   // Every page names the one manifest, so installing from any of them installs the whole site.
   tags.push({ tag: "link", attrs: { rel: "manifest", href: `${siteBase()}${MANIFEST}` } });
   const beacon = cfBeaconTag(env);
