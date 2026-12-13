@@ -358,7 +358,7 @@ test("almost JSON is compared, and its heading says so", async ({ page }) => {
 
 test("the header folds into ⋯ by level, one row with no sideways scroll", async ({ page }) => {
   await page.goto("/Tools/diff/");
-  for (const width of [1280, 900, 665, 664, 627, 626, 586, 585, 482, 481, 390, 360, 320]) {
+  for (const width of [1280, 900, 666, 665, 628, 627, 588, 587, 482, 481, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 700 });
     const fit = await page.evaluate(() => {
       const header = document.querySelector<HTMLElement>("[data-tools-header]")!;
@@ -379,11 +379,11 @@ test("the header folds into ⋯ by level, one row with no sideways scroll", asyn
     expect(fit, `at ${width}px`).toEqual({
       page: true,
       header: true,
-      tools: width >= 665,
-      name: width >= 627,
-      view: width >= 586,
+      tools: width >= 666,
+      name: width >= 628,
+      view: width >= 588,
       modes: width >= 482,
-      more: width < 586,
+      more: width < 588,
     });
     await expect(page.locator("#theme-toggle")).toBeVisible();
     await expect(page.locator("#help-toggle")).toBeVisible();

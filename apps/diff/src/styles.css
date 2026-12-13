@@ -93,7 +93,7 @@ body {
 }
 
 /* Second level: View and Swap fold into "⋯" (FOLD_VIEW in lib/header.ts). */
-@media (width < 586px) {
+@media (width < 588px) {
   .diff-view-btn,
   .diff-swap {
     display: none;
