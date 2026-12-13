@@ -190,7 +190,7 @@ noreferrer"`; a `#fragment` link scrolls the preview to `user-content-<fragment>
 - **Task lists** render as checkboxes labelled (`aria-label`) by their item's first line, or
   "Task". A box ticked while the preview is behind the text (within its pause after typing or
   another tab's change, or a note too long to render as it is typed) only brings the preview up to
-  the text: nothing is written, and the box is ticked again on what the preview now shows.
+  the text: nothing is written, and the person ticks the box again on what the preview now shows.
   Otherwise the text at the item's offset is checked to be `[ ]`, `[x]` or `[X]`; if it is, it
   changes to `[x]` (or back to `[ ]`) as one undo step and saves; if not, nothing is written.
 - **Code** blocks are shown as written, without syntax colours. The first word of a fence's info
@@ -457,35 +457,35 @@ The zip code stays in Notes until a second app needs it.
 Pure logic, under `bun test` (happy-dom for `preview.ts`): the app's own cases for each Markdown
 feature supported and each deviation, not a vendored copy of the CommonMark or GFM spec examples
 (those are CC BY-SA 4.0; the repo is MIT); tight and loose lists; task boxes, their labels and
-offsets; front matter closed only by `---`; heading IDs with the prefix, repeats and `#frag`
-links; autolinks with trailing punctuation and email; addresses inside link text and alt text;
-`safeHref` over `java&#115;cript:`, `<javascript:x>`, `JAVASCRIPT:`, `https:x`, backslashes,
-leading spaces and control characters, and `data:` links; one-pass decoding; `<script>` and event
-attributes shown as text, quotes in titles, image sources with the switch on and off; the DOM
-built with exactly the model's attributes, and a scan for HTML-parsing APIs; task ticks against
-stale and changed text, and a tick on a preview behind the text dropped; Copy formatted's HTML; `decodeRecords` and fail-closed; `applySave` over
-matching, stale and missing revisions and each `force`; prefs and the draft from missing, wrong and
-unknown fields, and the draft over its limit; `restoreOpen` over every draft a crash can leave;
-`syncOpen`, copy titles and the bars' order; file names (reserved names, repeats, the code-point
-and byte cuts with emoji and surrogate pairs); zip write then read, stored and deflated, with data
-descriptors, DOS times and code page 437 names, refusing zip64, other methods, encryption, CRC
-mismatches, deflate without `DecompressionStream` and oversized content even when the sizes lie,
-and unwanted entries never inflated; import of manifests (unlisted files, unknown versions,
-missing files, bad dates, files Import does not read), CRLF, BOM and non-UTF-8 text, and the
-summary; search across accents and Hangul with offsets mapped back; list titles and row lines;
+offsets; front matter closed only by `---`; heading IDs with the prefix, repeats and `#frag` links;
+autolinks with trailing punctuation and email; addresses inside link text and alt text; `safeHref`
+over `java&#115;cript:`, `<javascript:x>`, `JAVASCRIPT:`, `https:x`, backslashes, leading spaces and
+control characters, and `data:` links; one-pass decoding; `<script>` and event attributes shown as
+text, quotes in titles, image sources with the switch on and off; the DOM built with exactly the
+model's attributes, and a scan for HTML-parsing APIs; task ticks against stale and changed text, and
+a tick on a preview behind the text dropped; Copy formatted's HTML; `decodeRecords` and fail-closed;
+`applySave` over matching, stale and missing revisions and each `force`; prefs and the draft from
+missing, wrong and unknown fields, and the draft over its limit; `restoreOpen` over every draft a
+crash can leave; `syncOpen`, copy titles and the bars' order; file names (reserved names, repeats,
+the code-point and byte cuts with emoji and surrogate pairs); zip write then read, stored and
+deflated, with data descriptors, DOS times and code page 437 names, refusing zip64, other methods,
+encryption, CRC mismatches, deflate without `DecompressionStream` and oversized content even when
+the sizes lie, and unwanted entries never inflated; import of manifests (unlisted files, unknown
+versions, missing files, bad dates, files Import does not read), CRLF, BOM and non-UTF-8 text, and
+the summary; search across accents and Hangul with offsets mapped back; list titles and row lines;
 word counts; Mod-Alt-N against AltGr and Mac's Option; styles.css against `lib/layout.ts`. In
 `@tools/ui`, the moved modules' tests, and `openStore` with Tasks' name and versions; in
 `@tools/editor`, the Markdown keys, front matter and the prose options.
 
 Browser (`tests/browser/notes.spec.ts`, Playwright): a new note saved, listed and reopened after a
 reload; text typed just before a reload; renaming; Delete and Undo; Export all and importing it
-back, and Export all rescuing a first note the store refused; two tabs following each other, the conflict bar and each choice, a note deleted in another
-tab kept or closed, focus after each bar button pressed from the keyboard, and a third tab's
-Keep it turning the bar into a conflict; the drawer between 600 and
-760px and its focus; Split by the note area's width; the phone layout at 320px, Back from a note,
-and a refused New note there; search marks; the three views and Mod-E; Split's scroll following;
-scripts and unsafe links shown as text; ticking a task; images and Show images; Mod-Alt-N; the two
-copies; axe in both themes.
+back, and Export all rescuing a first note the store refused; two tabs following each other, the
+conflict bar and each choice, a note deleted in another tab kept or closed, focus after each bar
+button pressed from the keyboard, and a third tab's Keep it turning the bar into a conflict; the
+drawer between 600 and 760px and its focus; Split by the note area's width; the phone layout at
+320px, Back from a note, and a refused New note there; search marks; the three views and Mod-E;
+Split's scroll following; scripts and unsafe links shown as text; ticking a task; images and Show
+images; Mod-Alt-N; the two copies; axe in both themes.
 
 ## Decisions
 
