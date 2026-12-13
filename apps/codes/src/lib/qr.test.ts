@@ -34,7 +34,8 @@ test("an independent decoder reads Unicode across correction levels and all mask
 test("all 40 versions decode, including version information and unequal block lengths", () => {
   for (let version = 1; version <= 40; version++) decode(`Version ${version}`, "M", version);
   for (const level of ["L", "M", "Q", "H"] as const) decode("x".repeat(800), level);
-});
+  // Decoding forty pictures takes about five seconds, Bun's limit, on a busy CI machine.
+}, 30_000);
 test("capacity boundaries and SVG quiet zone", () => {
   expect(encodeQr("a".repeat(16), "L").version).toBe(1);
   expect(encodeQr("a".repeat(17), "L").version).toBe(2);
