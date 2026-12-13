@@ -15,7 +15,8 @@ compact as it is pasted.
 HS256, HS384 and HS512 use a shared secret, as UTF-8 text, Base64url, Base64, hex or an oct JWK.
 Signing needs at least 32, 48 or 64 bytes. RS, PS, ES and EdDSA verify with the public key and sign
 with the private key, each as PEM or JWK. Generate key makes a fresh secret or key pair for the
-algorithm.
+algorithm. Under each key a line says whether it fits the algorithm; its room is kept while it is empty, so
+the buttons below do not move under a press when the check comes in.
 
 A valid token is three Base64url parts, with a strict JSON header and payload and an `alg`. A
 verified signature means the key matches; it does not mean the claims should be trusted. `alg`

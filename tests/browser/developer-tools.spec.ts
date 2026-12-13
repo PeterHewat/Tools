@@ -213,11 +213,34 @@ test("JWT cleans pasted tokens, keeps unreadable headers, and guards keys and en
   await expect(page.locator("#signature-state")).toHaveText("Signature verified");
 });
 
+test("JWT's buttons stay put when the checks under the keys appear, so a press is not lost", async ({
+  page,
+}) => {
+  await page.goto("/Tools/jwt/");
+  await expect(page.locator("#signature-state")).toHaveText("Signature verified");
+  // Every place the button takes once the key is in, frame by frame, until its check shows.
+  const places = await page.evaluate(async () => {
+    const get = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    const algorithm = get("#algorithm") as HTMLSelectElement;
+    algorithm.value = "RS256";
+    algorithm.dispatchEvent(new Event("change", { bubbles: true }));
+    const seen = new Set<number>();
+    while (!get("#private-check").textContent) {
+      await new Promise(requestAnimationFrame);
+      if ((get("#private-key") as HTMLTextAreaElement).value)
+        seen.add(Math.round(get("#generate-key").getBoundingClientRect().y + scrollY));
+    }
+    return [...seen];
+  });
+  expect(places).toHaveLength(1);
+});
+
 for (const edit of ["key", "algorithm"] as const) {
   test(`JWT discards pending key generation after editing the ${edit}`, async ({ page }) => {
     await page.goto("/Tools/jwt/");
     await page.locator("#algorithm").selectOption("RS256");
-    await expect(page.locator("#private-key")).toHaveValue(/BEGIN PRIVATE KEY/);
+    // The new pair's own check: "Signature verified" already stood for the sample token.
+    await expect(page.locator("#private-check")).toHaveText("Valid private key");
     await expect(page.locator("#signature-state")).toHaveText("Signature verified");
     await page.evaluate(() => {
       const original = crypto.subtle.generateKey.bind(crypto.subtle);
@@ -1012,56 +1035,80 @@ async function homeGoesBack(page: Page, card: Awaited<ReturnType<typeof cardInVi
   return length;
 }
 
-test("‹ Tools goes back to the index where it was left, and is a plain link from anywhere else", async ({
+test("‹ Tools goes back to the index where it was left, whatever was opened since", async ({
   page,
 }) => {
-  const length = await homeGoesBack(page, await cardInView(page));
-
-  // Opened from somewhere else, the link opens the index at the top.
-  await page.goto("/Tools/codec/");
-  await page.locator(".ui-home").click();
-  await page.waitForURL("/Tools/");
-  expect(await page.evaluate(() => scrollY)).toBe(0);
-  expect(await page.evaluate(() => history.length)).toBe(length + 2);
-});
-
-test("‹ Tools without the Navigation API goes back only when the index opened the page in this tab", async ({
-  page,
-  context,
-}) => {
-  // A browser without the Navigation API (older Safari) falls back to the referrer, read at load.
-  await context.addInitScript(() =>
-    Object.defineProperty(window, "navigation", { value: undefined, configurable: true })
-  );
   const card = await cardInView(page);
-  expect(
-    await page.evaluate(() => (window as { navigation?: unknown }).navigation)
-  ).toBeUndefined();
-  await homeGoesBack(page, card);
+  const length = await homeGoesBack(page, card);
 
-  // A same-document entry after load: the page before is the app itself, so the link is plain.
-  await page.evaluate(() => (location.hash = "moved"));
+  // From another app opened after the first one, and after a history entry of its own.
+  await page.goto("/Tools/codec/");
+  await page.evaluate(() => history.pushState({ own: true }, ""));
+  await page.locator(".ui-home").click();
+  await page.waitForURL("/Tools/");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  // Three entries back, not a new page.
+  expect(await page.evaluate(() => history.length)).toBe(length + 2);
+
+  // Any other link to the index brings it back as it was too: here, the one in Help.
+  await page.goForward();
+  await page.waitForURL(card.href);
+  await page.locator("#help-toggle").click();
+  await page.locator('#help a[href="../"]').click();
+  await page.waitForURL("/Tools/");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+
+  // Typed in the address bar, it opens at the top, as any page does.
+  await page.goto("/Tools/codec/");
+  await page.goto("/Tools/");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("‹ Tools is a plain link when the index was not open in this tab", async ({ page }) => {
+  await page.goto("/Tools/codec/");
+  const length = await page.evaluate(() => history.length);
   await page.locator(".ui-home").click();
   await page.waitForURL("/Tools/");
   expect(await page.evaluate(() => scrollY)).toBe(0);
-
-  // Opened from the index in a new tab, the app is the tab's first entry even after another page
-  // and Back: the referrer is the index, but going back would do nothing.
-  await page.mouse.wheel(0, 900);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
-  const [tab] = await Promise.all([
-    context.waitForEvent("page"),
-    page
-      .locator("a.card")
-      .nth(card.index)
-      .click({ modifiers: ["ControlOrMeta"] }),
-  ]);
-  await tab.waitForURL(card.href);
-  expect(await tab.evaluate(() => [history.length, document.referrer])).toEqual([1, page.url()]);
-  await tab.goto("/Tools/codec/");
-  await tab.goBack();
-  await tab.waitForURL(card.href);
-  await tab.locator(".ui-home").click();
-  await tab.waitForURL("/Tools/");
-  expect(await tab.evaluate(() => scrollY)).toBe(0);
+  expect(await page.evaluate(() => history.length)).toBe(length + 1);
 });
+
+for (const api of [true, false])
+  test(`‹ Tools from an open note on a phone brings the index back where it was left, ${api ? "with" : "without"} the Navigation API`, async ({
+    page,
+    context,
+  }) => {
+    // A browser without it (older Safari) follows the link; the index puts its own scroll back.
+    if (!api)
+      await context.addInitScript(() =>
+        Object.defineProperty(window, "navigation", { value: undefined, configurable: true })
+      );
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto("/Tools/");
+    const card = page.locator('a.card[href$="/notes/"]');
+    await card.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+    const left = await page.evaluate(() => scrollY);
+    expect(left).toBeGreaterThan(300);
+    const backAtIndex = async () => {
+      await page.locator(".ui-home").click();
+      await page.waitForURL("/Tools/");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(left);
+    };
+    await card.click();
+    await page.waitForURL("**/notes/");
+    await page.locator("#new-button").click();
+    await page.locator("#note-title").fill("Shopping");
+    await expect(page.locator("body")).toHaveAttribute("data-screen", "note");
+    await backAtIndex();
+
+    // Into the list, then the note, then back to the list first.
+    await card.click();
+    await page.locator(".notes-row", { hasText: "Shopping" }).click();
+    await expect(page.locator("#note-pane")).toBeVisible();
+    await backAtIndex();
+    await card.click();
+    await page.locator(".notes-row", { hasText: "Shopping" }).click();
+    await page.locator("#list-button").click();
+    await expect(page.locator("#list-pane")).toBeVisible();
+    await backAtIndex();
+  });

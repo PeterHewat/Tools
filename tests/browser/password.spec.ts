@@ -68,6 +68,88 @@ test("Password draws five passwords at the defaults, with their exact strength",
   await expect(page.locator("#results-status")).toHaveText("");
 });
 
+/** Records every text the first result shows from now on, with when it did. */
+const watchRoll = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { roll: [number, string][] };
+    const first = () => document.querySelector("#results .password-value")?.textContent ?? "";
+    w.roll = [];
+    new MutationObserver(() => {
+      if (first() !== w.roll.at(-1)?.[1]) w.roll.push([performance.now(), first()]);
+    }).observe(document.querySelector("#results")!, { childList: true, subtree: true });
+  });
+const rolled = (page: Page) =>
+  page.evaluate(() => (window as unknown as { roll: [number, string][] }).roll);
+
+test("Generate rolls through passwords, slow, fast, then slow, and settles at a press", async ({
+  page,
+}) => {
+  await fakeClipboard(page);
+  await page.goto("/Tools/password/");
+  const height = (await page.locator("#results").boundingBox())!.height;
+  await watchRoll(page);
+  await page.locator("#generate").click();
+  await expect(page.locator("#results-status")).toHaveText("5 new passwords");
+  const roll = await rolled(page);
+  expect(roll.length).toBeGreaterThan(10);
+  // Each one is a whole password at the same options, and they differ.
+  for (const [, text] of roll) expect(text).toHaveLength(20);
+  expect(new Set(roll.map(([, text]) => text)).size).toBeGreaterThan(10);
+  const gaps = roll.slice(1).map(([at], i) => at - roll[i][0]);
+  const middle = gaps.slice(Math.floor(gaps.length / 2) - 2, Math.floor(gaps.length / 2) + 2);
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+  expect(mean(gaps.slice(-2))).toBeGreaterThan(1.5 * mean(middle));
+  // It has stopped, on what Copy gives.
+  const shown = await values(page);
+  await page.waitForTimeout(300);
+  expect(await values(page)).toEqual(shown);
+  expect((await page.locator("#results").boundingBox())!.height).toBe(height);
+
+  // Copy in the middle of a roll settles it: what is copied is what stays.
+  await page.locator("#generate").click();
+  await page.getByRole("button", { name: "Copy result 1" }).click();
+  await expect(page.locator(".password-row-message").first()).toHaveText("Copied");
+  const copied = await page.evaluate(() => (window as Copied).copied);
+  expect((await values(page))[0]).toBe(copied);
+  await page.waitForTimeout(1600);
+  expect((await values(page))[0]).toBe(copied);
+
+  // An option changed in the middle of one ends it too, and does not start another.
+  await page.locator("#generate").click();
+  await page.locator("#length-range").fill("8");
+  const short = await values(page);
+  for (const value of short) expect(value).toHaveLength(8);
+  await page.waitForTimeout(300);
+  expect(await values(page)).toEqual(short);
+});
+
+test("a roll of passphrases moves nothing below it, and reduced motion has none", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto("/Tools/password/");
+  await page.locator("#mode-select").selectOption("passphrase");
+  await expect(page.locator("#results .password-item")).toHaveCount(5);
+  // Passphrases differ in length and wrap: the list is as tall as its last set throughout.
+  const heights = await page.evaluate(async () => {
+    document.getElementById("generate")!.click();
+    const seen = new Set<number>();
+    while (!document.getElementById("results-status")!.textContent) {
+      seen.add(Math.round(document.getElementById("results")!.getBoundingClientRect().height));
+      await new Promise(requestAnimationFrame);
+    }
+    seen.add(Math.round(document.getElementById("results")!.getBoundingClientRect().height));
+    return [...seen];
+  });
+  expect(heights).toHaveLength(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await watchRoll(page);
+  await page.locator("#generate").click();
+  await expect(page.locator("#results-status")).toHaveText("5 new passphrases");
+  expect(await rolled(page)).toHaveLength(1);
+});
+
 test("length follows the slider; the field applies only in range and settles on change", async ({
   page,
 }) => {

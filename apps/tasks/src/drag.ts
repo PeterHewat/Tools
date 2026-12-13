@@ -2,7 +2,8 @@
  * Dragging a ready task by its handle within a project's Ready list. Pointer
  * events, so a mouse, a pen and a finger work alike; only the handle is `touch-action: none`, so
  * the list still scrolls under a finger anywhere else. The other rows make room as the row passes
- * them, and the list scrolls when the row is held near the top or bottom of the screen. Where it
+ * them, and the list scrolls when the row is held near the top or bottom of the screen. An open
+ * task folds to its title while it is dragged (styles.css), so it moves as a closed one does. Where it
  * lands is worked out in `drop.ts`; what the drop does is the app's.
  */
 import { gapIndex } from "./drop.js";
@@ -103,6 +104,10 @@ export function bindDrag(root: HTMLElement, hooks: DragHooks): Drag {
     if (!handle || !row || !list?.hasAttribute("data-drag") || row.hasAttribute("data-done"))
       return;
     e.preventDefault();
+    // Read first: folding an open task can shorten the page and scroll it.
+    const startY = pageY(e.clientY);
+    row.dataset.dragging = "";
+    list.dataset.dragList = "";
     const rows = [...list.querySelectorAll<HTMLElement>(":scope > [data-row]")];
     const others = rows.filter((r) => r !== row);
     const mid = (r: HTMLElement) => {
@@ -120,14 +125,13 @@ export function bindDrag(root: HTMLElement, hooks: DragHooks): Drag {
       mids: others.map(mid),
       height: box.height,
       center: mid(row),
-      startY: pageY(e.clientY),
+      startY,
       clientY: e.clientY,
       gap: rows.indexOf(row),
       frame: 0,
     };
     handle.setPointerCapture(e.pointerId);
-    row.dataset.dragging = "";
-    list.dataset.dragList = "";
+    place();
     held.frame = requestAnimationFrame(scroll);
   });
 
@@ -147,9 +151,17 @@ export function bindDrag(root: HTMLElement, hooks: DragHooks): Drag {
   root.addEventListener("pointercancel", cancel);
   root.addEventListener("lostpointercapture", cancel);
   window.addEventListener("blur", () => end(false));
-  window.addEventListener("keydown", (e) => {
-    if (held && e.key === "Escape") end(false);
-  });
+  // Before the page sees it: Escape also closes the open task, which may be the one dragged.
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!held || e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      end(false);
+    },
+    true
+  );
 
   return { active: () => held !== null };
 }

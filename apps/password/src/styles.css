@@ -98,6 +98,10 @@
   -webkit-user-select: all;
   user-select: all;
 }
+/* Mid-roll, a row's height is held (main.ts): a longer passphrase is cut off, not let out. */
+.password-list[data-rolling] .password-value {
+  overflow: hidden;
+}
 .password-digit {
   color: var(--accent);
 }

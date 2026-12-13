@@ -6,8 +6,9 @@
  * redrawn.
  *
  * The title, the notes, the tags, what the task needs and what it unlocks are each a line of text
- * with a line under it. The close button takes the place of the row's Delete. The title field is a textarea kept to one paragraph, so
- * a pasted line break becomes a space. The note and the tags open below the title.
+ * with a line under it. The title field takes the place of the row's title; it is a textarea kept
+ * to one paragraph, so a pasted line break becomes a space. The rest opens below it. The row
+ * (`list.ts`) has the chevron that closes the editor, and the app closes it on Escape.
  */
 import { composing, debounce, iconSvg, type IconName } from "@tools/ui";
 import { createChipField, type ChipOption } from "./chip-field.js";
@@ -21,8 +22,6 @@ const NOTE_PAUSE = 600;
 export interface EditorHooks {
   /** Saves the title (trimmed, never empty) and note; settles once saved or not. */
   save(taskId: string, title: string, note: string): Promise<unknown>;
-  /** Close button and Escape. */
-  close(): void;
   addNextStep(taskId: string): void;
   moveToTop(taskId: string): void;
   remove(taskId: string): void;
@@ -102,8 +101,6 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
 
   // ---- Title and note ----
 
-  const top = document.createElement("div");
-  top.className = "tasks-editor-top";
   const title = document.createElement("textarea");
   title.className = "tasks-editor-title";
   title.rows = 1;
@@ -112,9 +109,6 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   title.enterKeyHint = "done";
   title.dataset.focus = "edit-title";
   title.setAttribute("aria-label", "Title");
-  const close = iconButton("close", "Close editor", "edit-close", "tasks-editor-close");
-  close.addEventListener("click", () => hooks.close());
-  top.append(title, close);
 
   const note = document.createElement("textarea");
   note.className = "tasks-editor-note";
@@ -329,7 +323,7 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   message.setAttribute("role", "status");
 
   element.append(
-    top,
+    title,
     note,
     tags.element,
     needsField.element,
@@ -337,13 +331,6 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
     actions,
     message
   );
-
-  element.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.defaultPrevented && !composing(e)) {
-      e.preventDefault();
-      hooks.close();
-    }
-  });
 
   return {
     taskId: id,

@@ -4,7 +4,15 @@
  * once it is saved; a save that fails leaves the screen as stored and says so. The task editor
  * (`editor.ts`) and dragging (`drag.ts`) report what the person did; this decides what it does.
  */
-import { askText, byId, confirmAction, downloadText, pickFiles, showProblems } from "@tools/ui";
+import {
+  askText,
+  byId,
+  composing,
+  confirmAction,
+  downloadText,
+  pickFiles,
+  showProblems,
+} from "@tools/ui";
 import { bindDrag } from "./drag.js";
 import { dropTarget } from "./drop.js";
 import { createEditor, type Editor, type EditorHooks } from "./editor.js";
@@ -160,8 +168,8 @@ export function startApp(
   const main = byId("app");
   // A redraw replaces the rows. One that lands between a press and its release (the open task
   // saved as focus leaves its title, a change from another tab) would take the button pressed
-  // out from under the pointer and lose the click: a tap on a title, a tick box or Delete would
-  // do nothing. So it waits until just after the click, as it waits for a drag.
+  // out from under the pointer and lose the click: a tap on a title, a tick box or a chevron
+  // would do nothing. So it waits until just after the click, as it waits for a drag.
   main.addEventListener(
     "pointerdown",
     (e) => {
@@ -416,7 +424,7 @@ export function startApp(
 
   /**
    * Saves what is typed, closes the editor and settles once the saves before it are done.
-   * `focusRow` puts focus back on the task's title.
+   * `focusRow` puts focus back on the task's title; without it, focus stays where it is.
    */
   function closeEditor(focusRow = true) {
     if (!editor) return;
@@ -431,7 +439,7 @@ export function startApp(
   }
 
   // A tap outside the open task saves and closes it. The tick on that task stays, and a tap on
-  // another title opens that one (its own click) instead of only closing. The path is read here
+  // another title or chevron opens that one (its own click) instead of only closing. The path is read here
   // because a suggestion removes itself during the click, before this runs.
   document.addEventListener("click", (e) => {
     if (!editor) return;
@@ -440,8 +448,16 @@ export function startApp(
       (node) => node instanceof Element && node.matches("[data-editing], dialog")
     );
     if (inOpenTask) return;
-    if (path.some((node) => node instanceof Element && node.matches(".tasks-title"))) return;
+    if (path.some((node) => node instanceof Element && node.matches(".tasks-title, .tasks-open")))
+      return;
     closeEditor(false);
+  });
+  // Escape closes it from anywhere in its row.
+  main.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || composing(e)) return;
+    if (!editor || !(e.target as Element).closest("[data-editing]")) return;
+    e.preventDefault();
+    closeEditor();
   });
 
   /** Commits a change to the open project; a failure is said in the alert line. */
@@ -495,9 +511,9 @@ export function startApp(
     render();
   }
 
-  /** Delete, from a row (in a project or All projects) or the editor: asks first. */
-  async function removeTask(projectId: string, taskId: string) {
-    const project = find(projectId);
+  /** The editor's Delete: asks first. */
+  async function removeTask(taskId: string) {
+    const project = current();
     const task = project?.tasks.find((t) => t.id === taskId);
     if (!project || !task) return;
     const passes =
@@ -518,7 +534,7 @@ export function startApp(
     let done = null;
     try {
       done = await commit(
-        projectId,
+        project.id,
         (p) => (has(p, taskId) ? deleteTask(p, taskId) : null),
         () => {
           if (editor?.taskId === taskId) editor = null;
@@ -535,7 +551,6 @@ export function startApp(
   const editorHooks: EditorHooks = {
     save: (taskId, title, note) =>
       change("The task", (p) => (has(p, taskId) ? editTask(p, taskId, title, note) : null)),
-    close: () => closeEditor(),
     addNextStep(taskId) {
       closeEditor(false);
       setTag(taskId);
@@ -545,10 +560,7 @@ export function startApp(
       const stopped = await move(taskId, (p) => moveToTop(p, taskId, shown));
       editor?.say(stopped ? `Needs ${stopped}` : null);
     },
-    remove(taskId) {
-      const project = current();
-      if (project) void removeTask(project.id, taskId);
-    },
+    remove: (taskId) => void removeTask(taskId),
     async link(taskId, afterId) {
       let loop = false;
       await change("The link", (p) => {
@@ -613,6 +625,7 @@ export function startApp(
       setView({ kind: "ready", projectId });
       openEditor(taskId, { ready, blocked: [], done: [] });
     },
+    close: () => closeEditor(false),
     fold(section: "ready" | "blocked" | "done", open: boolean) {
       const project = current();
       if (!project) return;
@@ -629,7 +642,6 @@ export function startApp(
       const by = how === "up" ? moveUp : moveDown;
       void moveInList(taskId, (p) => by(p, taskId, shown));
     },
-    remove: (projectId: string, taskId: string) => void removeTask(projectId, taskId),
   };
 
   // ---- Quick-add ----

@@ -43,6 +43,9 @@ async function openEditor(page: Page, title: string) {
   await expect(page.locator(".tasks-editor")).toBeVisible();
 }
 
+/** Closes the open editor with its row's chevron. */
+const closeEditor = (page: Page) => page.locator("[data-editing] .tasks-open").click();
+
 async function menu(page: Page, item: string) {
   await page.locator("#project-button").click();
   await page.locator("#project-menu .ui-menu-item", { hasText: item }).click();
@@ -177,7 +180,7 @@ test("Needs and Unlocks hold links as chips, mark what matches, refuse a loop an
   await expect(next.locator(".tasks-tag-chip")).toHaveText(["Paint walls", "Fill cracks"]);
   await page.getByRole("button", { name: "Remove: unlocks Fill cracks" }).click();
   await expect(next.locator(".tasks-tag-chip")).toHaveText(["Paint walls"]);
-  await page.getByRole("button", { name: "Close editor" }).click();
+  await closeEditor(page);
   // Linking it moved Buy sandpaper above Sand walls, and it stays there. Fill cracks, unlinked,
   // is ready, below Sand walls (Paint walls, between them, is blocked).
   await expect(titles(list(page, "To do"))).toHaveText([
@@ -251,7 +254,7 @@ test('"unlocks …" names only what ticking the task would make ready, and holds
     "Tape edges",
   ]);
   expect(await title.evaluate((el) => el.getBoundingClientRect().top)).toBe(opened);
-  await page.getByRole("button", { name: "Close editor" }).click();
+  await closeEditor(page);
   await expect(row(page, "Buy tape").locator(".tasks-unlocks")).toHaveText("unlocks Tape edges");
 });
 
@@ -365,12 +368,12 @@ for (const width of [375, 1024])
         expect(Math.abs(open.label[key] - closed.label[key]), `${at}: label ${key}`).toBeLessThan(
           0.5
         );
-      await page.getByRole("button", { name: "Close editor" }).click();
+      await closeEditor(page);
       await expect(page.locator(".tasks-editor")).toHaveCount(0);
     }
   });
 
-test("a row is its handle, tick box, title and ✕; ✕ asks, then deletes, here and in All projects", async ({
+test("a row is its handle, tick box, title and chevron, which opens and closes it in place", async ({
   page,
 }) => {
   await page.goto("/Tools/tasks/");
@@ -385,50 +388,76 @@ test("a row is its handle, tick box, title and ✕; ✕ asks, then deletes, here
   }).toPass();
   await expect(titles(list(page, "Blocked"))).toHaveText(["Bravo"]);
   // The handle starts a ready row; on a blocked row its place is kept, so the tick boxes line up.
-  const parts = (title: string) =>
-    row(page, title).evaluate((li) =>
-      [...li.children].map((c) => c.className + ("off" in (c as HTMLElement).dataset ? " off" : ""))
+  const parts = (li: Locator) =>
+    li.evaluate((e) =>
+      [...e.children].map((c) => c.className + ("off" in (c as HTMLElement).dataset ? " off" : ""))
     );
-  expect(await parts("Alpha")).toEqual([
-    "tasks-handle",
-    "tasks-tick",
-    "tasks-title",
-    "tasks-delete",
-  ]);
-  expect(await parts("Bravo")).toEqual([
-    "tasks-handle off",
-    "tasks-tick",
-    "tasks-title",
-    "tasks-delete",
-  ]);
+  const closed = ["tasks-handle", "tasks-tick", "tasks-title", "tasks-open"];
+  expect(await parts(row(page, "Alpha"))).toEqual(closed);
+  expect(await parts(row(page, "Bravo"))).toEqual(["tasks-handle off", ...closed.slice(1)]);
   const blocked = page.locator(".tasks-fold", { hasText: "Blocked" });
   if ((await blocked.getAttribute("aria-expanded")) === "false") await blocked.click();
   const left = async (title: string) => (await tick(page, title).boundingBox())!.x;
   expect(await left("Bravo")).toBe(await left("Alpha"));
 
-  // Cancel keeps the task.
-  await row(page, "Charlie").getByRole("button", { name: "Delete Charlie" }).click();
-  await expect(page.locator("dialog")).toContainText("Delete “Charlie”? This cannot be undone.");
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(row(page, "Charlie")).toHaveCount(1);
+  // Opening keeps every part where it was. The chevron turns over and does not move, so a second
+  // press on the same spot closes the task again. "Alpha" has a second line, "Charlie" does not.
+  const editing = page.locator("[data-editing]");
+  for (const title of ["Alpha", "Charlie", "Bravo"]) {
+    const chevron = page.getByRole("button", { name: `Edit ${title}`, exact: true });
+    await expect(chevron).toHaveAttribute("aria-expanded", "false");
+    const places = () =>
+      chevron.evaluate((button) => {
+        const box = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          return [r.x, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
+        };
+        const li = button.closest(".tasks-row")!;
+        return [".tasks-handle", ".tasks-tick", ".tasks-open", ".tasks-open > svg"].map((part) =>
+          box(li.querySelector(part)!)
+        );
+      });
+    const turned = () => chevron.locator("svg").evaluate((svg) => getComputedStyle(svg).transform);
+    const before = await places();
+    expect(await turned()).toBe("none");
+    const at = (await chevron.boundingBox())!;
+    const press = () => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await press();
+    await expect(page.locator(".tasks-editor-title")).toHaveValue(title);
+    await expect(chevron).toHaveAttribute("aria-expanded", "true");
+    expect(await places(), title).toEqual(before);
+    expect(await turned()).toContain("matrix(-1");
+    expect(await parts(editing)).toEqual([
+      title === "Bravo" ? "tasks-handle off" : "tasks-handle",
+      "tasks-tick",
+      "tasks-editor",
+      "tasks-open",
+    ]);
+    await press();
+    await expect(page.locator(".tasks-editor")).toHaveCount(0);
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    expect(await places(), title).toEqual(before);
+  }
 
-  // Deleting frees what waited on it, and focus goes to the row below.
-  await row(page, "Alpha").getByRole("button", { name: "Delete Alpha" }).click();
-  await expect(page.locator("dialog")).toContainText("Delete “Alpha”?");
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(row(page, "Alpha")).toHaveCount(0);
-  await expect(titles(list(page, "To do"))).toHaveText(["Bravo", "Charlie"]);
-  await expect(row(page, "Charlie").locator(".tasks-title")).toBeFocused();
+  // From the keyboard, focus stays on the chevron that closed the task; Escape closes from it too.
+  const alpha = page.getByRole("button", { name: "Edit Alpha", exact: true });
+  await alpha.press("Enter");
+  await expect(page.locator(".tasks-editor-title")).toBeFocused();
+  await alpha.press("Enter");
+  await expect(page.locator(".tasks-editor")).toHaveCount(0);
+  await expect(alpha).toBeFocused();
+  await alpha.press("Enter");
+  await expect(page.locator(".tasks-editor-title")).toBeFocused();
+  await alpha.press("Escape");
+  await expect(page.locator(".tasks-editor")).toHaveCount(0);
 
-  // An open editor on another task is saved and closed by the tap, not deleted with it. The
-  // save lands while the button is still held, and the redraw it brings waits for the release,
-  // so the tap is not lost with the button it pressed.
-  await openEditor(page, "Bravo");
-  await page.locator(".tasks-editor-title").fill("Bravo two");
-  const x = (await row(page, "Charlie")
-    .getByRole("button", { name: "Delete Charlie" })
-    .boundingBox())!;
-  await page.mouse.move(x.x + x.width / 2, x.y + x.height / 2);
+  // Another row's chevron opens that task, saving the open one. The save lands while the button
+  // is still held, and the redraw it brings waits for the release, so the tap is not lost with
+  // the button it pressed.
+  await openEditor(page, "Alpha");
+  await page.locator(".tasks-editor-title").fill("Alpha two");
+  const other = (await page.getByRole("button", { name: "Edit Charlie" }).boundingBox())!;
+  await page.mouse.move(other.x + other.width / 2, other.y + other.height / 2);
   await page.mouse.down();
   await expect
     .poll(() =>
@@ -445,27 +474,82 @@ test("a row is its handle, tick box, title and ✕; ✕ asks, then deletes, here
           })
       )
     )
-    .toContain("Bravo two");
+    .toContain("Alpha two");
   // The redraw comes once the save resolves, a moment after it is stored.
   await page.waitForTimeout(200);
   await page.mouse.up();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(row(page, "Charlie")).toHaveCount(0);
-  await expect(page.locator(".tasks-editor")).toHaveCount(0);
-  await expect(titles(list(page, "To do"))).toHaveText(["Bravo two"]);
+  await expect(page.locator(".tasks-editor-title")).toHaveValue("Charlie");
+  await expect(row(page, "Alpha two")).toHaveCount(1);
 
-  // All projects deletes from the project the row belongs to.
-  await menu(page, "New project…");
-  await page.locator("dialog textarea").fill("Home");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.locator("#project-name")).toHaveText("Home");
-  await addTasks(page, "Order tiles");
-  await menu(page, "All projects");
-  await row(page, "Bravo two").getByRole("button", { name: "Delete Bravo two" }).click();
+  // Only the editor's own Delete deletes, after asking; focus then goes to the row beside it.
+  await page.getByRole("button", { name: "Delete task" }).click();
+  await expect(page.locator("dialog")).toContainText("Delete “Charlie”? This cannot be undone.");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".tasks-editor-title")).toHaveValue("Charlie");
+  await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(row(page, "Bravo two")).toHaveCount(0);
-  await page.reload();
-  await expect(titles(page.locator("main"))).toHaveText(["Order tiles"]);
+  await expect(titles(list(page, "To do"))).toHaveText(["Alpha two"]);
+  await expect(row(page, "Alpha two").locator(".tasks-title")).toBeFocused();
+});
+
+test("an open task is dragged by its handle, folded to its title, and stays open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/Tools/tasks/");
+  await addTasks(page, "Alpha", "Bravo", "Charlie", "Delta");
+  const order = () =>
+    list(page, "To do")
+      .locator(".tasks-row")
+      .evaluateAll((rows) =>
+        rows.map(
+          (r) =>
+            r.querySelector<HTMLTextAreaElement>(".tasks-editor-title")?.value ??
+            r.querySelector(".tasks-text")!.textContent
+        )
+      );
+  const editing = page.locator("[data-editing]");
+  const handle = page.getByRole("button", { name: "Move Bravo" });
+  /** Presses the open task's handle and moves it by so many closed rows. */
+  const dragBy = async (rows: number) => {
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // Folded, it passes the others a row at a time, however tall its editor is.
+    await expect(editing.locator(".tasks-editor-note")).toBeHidden();
+    expect((await editing.boundingBox())!.height).toBeLessThan(60);
+    // A little past the last one's middle, which is where it gives way.
+    await page.mouse.move(x, y + rows * 48 + Math.sign(rows) * 12, { steps: 8 });
+  };
+
+  await openEditor(page, "Bravo");
+  await page.locator(".tasks-editor-title").fill("Bravo two");
+  await dragBy(1);
+  await page.mouse.up();
+  await expect.poll(order).toEqual(["Alpha", "Charlie", "Bravo two", "Delta"]);
+  await expect(editing.locator(".tasks-editor-note")).toBeVisible();
+
+  await dragBy(-2);
+  await page.mouse.up();
+  await expect.poll(order).toEqual(["Bravo two", "Alpha", "Charlie", "Delta"]);
+
+  // Escape puts it back, and only that: the task stays open.
+  await dragBy(2);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(editing.locator(".tasks-editor-note")).toBeVisible();
+  await expect.poll(order).toEqual(["Bravo two", "Alpha", "Charlie", "Delta"]);
+
+  // The arrow keys move it too.
+  await handle.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(order).toEqual(["Alpha", "Bravo two", "Charlie", "Delta"]);
+  await expect(handle).toBeFocused();
+
+  await closeEditor(page);
+  await expect(titles(list(page, "To do"))).toHaveText(["Alpha", "Bravo two", "Charlie", "Delta"]);
 });
 
 test('a title is centred on its tick box, alone or over "needs …" or "unlocks …", and stays put when opened', async ({
@@ -720,7 +804,7 @@ test("tags filter with AND, including Done, and suggest tags already used", asyn
   expect(after.field.height).toBe(before.field.height);
   expect(after.field.y).toBe(before.field.y);
   expect(after.row.y).toBe(before.row.y);
-  await page.getByRole("button", { name: "Close editor" }).click();
+  await closeEditor(page);
   await expect(row(page, "Run circuits").locator(".tasks-row-tag")).toHaveText([
     "electrical",
     "cellar",
@@ -754,7 +838,7 @@ test("tags filter with AND, including Done, and suggest tags already used", asyn
   await expect(page.locator(".tasks-editor-tags .tasks-editor-link-name")).toHaveText([
     "electrical",
   ]);
-  await page.getByRole("button", { name: "Close editor" }).click();
+  await closeEditor(page);
 
   // Leaving the field keeps the tag that was typed, and a tap outside closes the editor.
   await openEditor(page, "Hang the door");

@@ -26,6 +26,7 @@ import {
 } from "./lib/passphrase.js";
 import { generatePassword, generatePin, passwordEntropy, pinEntropy } from "./lib/password.js";
 import { createSource } from "./lib/random.js";
+import { rollDelays } from "./lib/roll.js";
 import { spellChars, spellPassphrase } from "./lib/spell.js";
 import { COUNTS, LIMITS, MODES, readPrefs, writePrefs, type Mode } from "./prefs.js";
 
@@ -131,42 +132,87 @@ function showMessage(text: string | undefined, canRetry = false): void {
   retry.hidden = !canRetry;
 }
 
-/** Draws a fresh set of results for the current mode and options. */
-function generate(): void {
-  results = [];
-  status.textContent = "";
-  showMessage(undefined);
+/** A fresh set for the current mode and options; empty when nothing can be drawn (yet). */
+function draw(): Result[] {
+  const set = (one: () => Result) => Array.from({ length: prefs.count }, one);
+  const plain = (text: string): Result => ({ text, spelt: spellChars(text) });
+  if (prefs.mode === "pin") return set(() => plain(generatePin(prefs.pinLength, source)));
   if (prefs.mode === "password") {
     const sets = chosenSets(prefs).map((s) => s.chars);
-    if (!sets.length) showMessage("Choose at least one character set");
-    else
-      for (let i = 0; i < prefs.count; i++) {
-        const text = generatePassword(sets, prefs.length, prefs.eachSet, source);
-        results.push({ text, spelt: spellChars(text) });
-      }
-  } else if (prefs.mode === "passphrase") {
-    if (words) {
-      for (let i = 0; i < prefs.count; i++) {
-        const drawn = generatePassphrase(words, prefs, source);
-        results.push({
-          text: drawn.join(prefs.separator),
-          spelt: spellPassphrase(drawn, prefs.separator),
-        });
-      }
-    } else if (wordsState === "failed") {
-      showMessage("The word list could not be loaded.", true);
-    } else {
+    return sets.length
+      ? set(() => plain(generatePassword(sets, prefs.length, prefs.eachSet, source)))
+      : [];
+  }
+  const list = words;
+  if (!list) return [];
+  return set(() => {
+    const drawn = generatePassphrase(list, prefs, source);
+    return {
+      text: drawn.join(prefs.separator),
+      spelt: spellPassphrase(drawn, prefs.separator),
+    };
+  });
+}
+
+/** Draws and shows a fresh set of results, or says why there is none. */
+function generate(): void {
+  endRoll();
+  results = draw();
+  status.textContent = "";
+  showMessage(undefined);
+  if (prefs.mode === "password" && !results.length)
+    showMessage("Choose at least one character set");
+  else if (prefs.mode === "passphrase" && !words) {
+    if (wordsState === "failed") showMessage("The word list could not be loaded.", true);
+    else {
       showMessage("Loading word list…");
       loadWords();
-    }
-  } else {
-    for (let i = 0; i < prefs.count; i++) {
-      const text = generatePin(prefs.pinLength, source);
-      results.push({ text, spelt: spellChars(text) });
     }
   }
   renderResults();
 }
+
+// ---------- The roll after Generate ----------
+
+/** Ends the roll under way, if any, on the results it was going to stop at. */
+let endRoll = (): void => {};
+
+/**
+ * Generate's flourish: other sets, drawn the same way, flash by in the rows, slow, then fast,
+ * then slow again, and stop at the results. Only the text on show changes: `results` is the final
+ * set from the start, so anything pressed meanwhile acts on it (see `settleOnPress`). Each row
+ * keeps its final height throughout, since passphrases differ in length. `done` runs once the
+ * roll has stopped by itself, at once when the system asks for reduced motion.
+ */
+function roll(done: () => void): void {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  const codes = [...list.querySelectorAll<HTMLElement>(".password-value")];
+  const heights = codes.map((code) => code.getBoundingClientRect().height);
+  codes.forEach((code, i) => (code.style.height = `${heights[i]}px`));
+  list.dataset.rolling = "";
+  const show = (set: Result[]) => codes.forEach((code, i) => colourText(code, set[i].text));
+  const delays = rollDelays();
+  let timer = 0;
+  endRoll = () => {
+    clearTimeout(timer);
+    endRoll = () => {};
+    show(results);
+    for (const code of codes) code.style.height = "";
+    delete list.dataset.rolling;
+  };
+  const step = (i: number) => {
+    if (i === delays.length) {
+      endRoll();
+      return done();
+    }
+    show(draw());
+    timer = window.setTimeout(step, delays[i], i + 1);
+  };
+  step(0);
+}
+// A press on a row stops the roll first, so Copy, Spell and a selection act on what is shown.
+const settleOnPress = () => endRoll();
+for (const type of ["pointerdown", "click"]) list.addEventListener(type, settleOnPress, true);
 
 /** Digits and symbols in their own colours, letters as they are. */
 function colourText(code: HTMLElement, text: string): void {
@@ -276,10 +322,9 @@ byId("generate").addEventListener("click", () => {
   generate();
   if (!results.length) return;
   const [one, many] = NOUNS[prefs.mode];
-  // Written a moment after the clearing, so pressing again announces it again.
-  setTimeout(() => {
-    status.textContent = `${results.length} new ${results.length === 1 ? one : many}`;
-  }, 50);
+  const said = `${results.length} new ${results.length === 1 ? one : many}`;
+  // Once the roll stops, and a moment after the clearing, so pressing again announces it again.
+  roll(() => setTimeout(() => (status.textContent = said), 50));
 });
 retry.addEventListener("click", () => {
   wordsState = "idle";
