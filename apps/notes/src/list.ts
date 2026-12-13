@@ -261,7 +261,8 @@ export function createList(options: ListOptions): NoteList {
 
 export interface BarAction {
   label: string;
-  run(): void;
+  /** What the button does; a promise when it finishes later, so focus is settled after it. */
+  run(): unknown;
   /** An icon before the label. */
   icon?: Parameters<typeof iconSvg>[0];
 }
@@ -279,8 +280,12 @@ export interface Bars {
  * The bar at the bottom of the page: one message at a time, each staying until acted on or
  * replaced. Several can wait; the most pressing shows (`topBar`): another tab's change, the
  * open note deleted elsewhere, the last Undo or import summary, then the no-storage message.
+ *
+ * A button pressed from the keyboard often goes with its message. Once its action is done, focus
+ * left on nothing goes to the next message's first button, or to `refocus` (the note, or the
+ * list) when the bar is empty or has no button, rather than back to the top of the page.
  */
-export function createBars(): Bars {
+export function createBars(refocus: () => void): Bars {
   const bar = byId("bar");
   const waiting: Partial<Record<BarKind, { message: string; actions: readonly BarAction[] }>> = {};
   let showing: { message: string; actions: readonly BarAction[] } | undefined;
@@ -304,11 +309,28 @@ export function createBars(): Bars {
       b.className = "ui-btn ui-btn--small";
       if (a.icon) b.append(iconSvg(a.icon));
       b.append(a.label);
-      b.addEventListener("click", () => a.run());
+      b.addEventListener("click", () => void press(a));
       return b;
     });
     bar.replaceChildren(text, ...buttons);
     bar.hidden = false;
+  }
+
+  const firstButton = () => (bar.hidden ? null : bar.querySelector<HTMLButtonElement>("button"));
+
+  async function press(action: BarAction) {
+    const held = bar.contains(document.activeElement);
+    try {
+      await action.run();
+    } finally {
+      // Lost with its button, and not moved on by the action or the person meanwhile.
+      const now = document.activeElement;
+      if (held && (now === null || now === document.body)) {
+        const next = firstButton();
+        if (next) next.focus();
+        else refocus();
+      }
+    }
   }
 
   return {
@@ -322,7 +344,7 @@ export function createBars(): Bars {
     },
     has: (kind) => waiting[kind] !== undefined,
     focus() {
-      bar.querySelector<HTMLButtonElement>("button")?.focus();
+      firstButton()?.focus();
     },
   };
 }

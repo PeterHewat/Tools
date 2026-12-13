@@ -257,7 +257,10 @@ The bar shows one message at a time, each staying until acted on or replaced, th
 first: changed in another tab, deleted in another tab, then the last Undo or import summary (one
 slot, so an import replaces Undo), then the no-storage message. Delete while "Changed in another
 tab" waits focuses the bar instead, since that choice comes first; on "Deleted in another tab" it
-is Close.
+is Close. A button pressed from the keyboard does not strand focus when its message goes: once its
+action is done, focus moves to the next message's first button, or else to the note when it is on
+the screen (the editor, or the preview in Preview), else to the list (its open or first row, or
+List when the list is hidden).
 
 `tools.notes.prefs` in localStorage keeps, read field by field with a default for anything missing
 or unknown: `sort` (`"changed"`, `"created"`, `"title"`; default `"changed"`), `view` (`"edit"`,
@@ -475,7 +478,8 @@ word counts; Mod-Alt-N against AltGr and Mac's Option; styles.css against `lib/l
 Browser (`tests/browser/notes.spec.ts`, Playwright): a new note saved, listed and reopened after a
 reload; text typed just before a reload; renaming; Delete and Undo; Export all and importing it
 back; two tabs following each other, the conflict bar and each choice, a note deleted in another
-tab kept, and a third tab's Keep it turning the bar into a conflict; the drawer between 600 and
+tab kept or closed, focus after each bar button pressed from the keyboard, and a third tab's
+Keep it turning the bar into a conflict; the drawer between 600 and
 760px and its focus; Split by the note area's width; the phone layout at 320px, Back from a note,
 and a refused New note there; search marks; the three views and Mod-E; Split's scroll following;
 scripts and unsafe links shown as text; ticking a task; images and Show images; Mod-Alt-N; the two

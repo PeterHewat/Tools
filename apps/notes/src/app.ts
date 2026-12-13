@@ -66,7 +66,12 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
   const listButton = byId<HTMLButtonElement>("list-button");
   const newButton = byId<HTMLButtonElement>("new-button");
 
-  const bars = createBars();
+  // After a bar's button goes with its message: the note when it is on the screen, else the list.
+  const bars = createBars(() => {
+    if (session.openId && noteShown()) pane.focusNote();
+    else if (layout() === "phone" || state.prefs.list) list.focusRow();
+    else listButton.focus();
+  });
 
   const list = createList({
     onOpen: (id) => void openFromList(id),

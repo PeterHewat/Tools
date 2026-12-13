@@ -354,14 +354,14 @@ export function createSession(o: SessionOptions): NoteSession {
     showSave({ kind: "refused" });
     if (kind === "conflict")
       bars.set("conflict", said, [
-        { label: "Keep mine", run: () => void keepMine(s) },
-        { label: "Use theirs", run: () => void useTheirs(s) },
-        { label: "Save mine as a copy", run: () => void saveCopy(s) },
+        { label: "Keep mine", run: () => keepMine(s) },
+        { label: "Use theirs", run: () => useTheirs(s) },
+        { label: "Save mine as a copy", run: () => saveCopy(s) },
       ]);
     else
       bars.set("deleted", said, [
-        { label: "Keep it", run: () => void keepIt(s) },
-        { label: "Close", run: () => void closeDeleted(s) },
+        { label: "Keep it", run: () => keepIt(s) },
+        { label: "Close", run: () => closeDeleted(s) },
       ]);
   }
 
@@ -564,9 +564,7 @@ export function createSession(o: SessionOptions): NoteSession {
 
   function undoBar(note: NoteRecord, problem?: string) {
     const name = displayTitle(note).text;
-    bars.set("info", problem ?? `Deleted “${name}”`, [
-      { label: "Undo", run: () => void undo(note) },
-    ]);
+    bars.set("info", problem ?? `Deleted “${name}”`, [{ label: "Undo", run: () => undo(note) }]);
   }
 
   /**

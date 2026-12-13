@@ -118,8 +118,11 @@ test("Delete moves to the next note, and Undo puts the same note back", async ({
   await expect(page.locator("#note-title")).toHaveValue("Errands");
   expect((await storedNotes(page)).map((n) => n.title)).toEqual(["Errands"]);
 
-  await page.locator("#bar").getByRole("button", { name: "Undo" }).click();
+  // From the keyboard: focus goes on to the note put back, not to the page.
+  await page.locator("#bar").getByRole("button", { name: "Undo" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.locator("#bar")).toBeHidden();
+  await expect(noteText(page, "Shopping")).toBeFocused();
   // Its dates came back too, so it sorts below the note changed since.
   await expect(rowTitles(page)).toHaveText(["Errands", "Shopping"]);
   await expect(page.locator("#note-title")).toHaveValue("Shopping");
@@ -200,14 +203,18 @@ test("two tabs on one note: following, then the conflict bar and each choice", a
   await expect(bar).toContainText("Changed in another tab");
   await expect(rowTitles(other)).toHaveText(["Plan"]);
   expect((await storedNotes(page)).map((n) => n.text)).toEqual(["base!A1"]);
-  await bar.getByRole("button", { name: "Keep mine" }).click();
+  // Pressed from the keyboard, the button goes with its bar and focus goes on to the note.
+  await other.keyboard.press("Enter");
   await expect(bar).toBeHidden();
+  await expect(noteText(other, "Plan")).toBeFocused();
   await expect(other.locator("#save-state")).toHaveText("Saved");
   await expect(noteText(page, "Plan")).toHaveText("base!B1");
 
   await clash("A2", "B2");
-  await bar.getByRole("button", { name: "Use theirs" }).click();
+  await bar.getByRole("button", { name: "Use theirs" }).focus();
+  await other.keyboard.press("Enter");
   await expect(bar).toBeHidden();
+  await expect(noteText(other, "Plan")).toBeFocused();
   await expect(noteText(other, "Plan")).toHaveText("base!B1A2");
   await expect(other.locator("#save-state")).toHaveText("Saved");
 
@@ -238,11 +245,39 @@ test("a note deleted in another tab can be kept", async ({ page, context }) => {
 
   const bar = other.locator("#bar");
   await expect(bar).toContainText("Deleted in another tab");
-  await bar.getByRole("button", { name: "Keep it" }).click();
+  await bar.getByRole("button", { name: "Keep it" }).focus();
+  await other.keyboard.press("Enter");
   await expect(bar).toBeHidden();
+  await expect(noteText(other, "Gone")).toBeFocused();
   await expect(other.locator("#save-state")).toHaveText("Saved");
   await expect(rowTitles(page)).toHaveText(["Gone"]);
   expect((await storedNotes(page)).map((n) => n.text)).toEqual(["still here"]);
+  await other.close();
+});
+
+test("Close on a note deleted in another tab leaves focus on the list", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Other", "text");
+  await addNote(page, "Gone", "base");
+
+  const other = await context.newPage();
+  await other.setViewportSize({ width: 1280, height: 800 });
+  await other.goto("/Tools/notes/");
+  await expect(noteText(other, "Gone")).toHaveText("base");
+
+  await page.locator("#note-menu-button").click();
+  await page.locator("#delete-item").click();
+  const bar = other.locator("#bar");
+  await expect(bar).toContainText("Deleted in another tab");
+  await bar.getByRole("button", { name: "Close" }).focus();
+  await other.keyboard.press("Enter");
+  await expect(bar).toBeHidden();
+  await expect(other.locator("#note-none")).toBeVisible();
+  await expect(other.locator(".notes-row", { hasText: "Other" })).toBeFocused();
   await other.close();
 });
 
@@ -551,9 +586,10 @@ test("on a phone, New note refused by the open note's bar leaves the list as it 
   await expect(phone.locator("#preview-toggle")).toHaveAttribute("aria-pressed", "true");
   expect(await phone.evaluate(() => history.length)).toBe(entries);
 
-  // Kept, New note goes ahead, in Edit.
-  await bar.getByRole("button", { name: "Keep it" }).click();
+  // Kept, focus back on its row (the note is not on the screen), and New note goes ahead, in Edit.
+  await phone.keyboard.press("Enter");
   await expect(bar).toBeHidden();
+  await expect(phone.locator(".notes-row", { hasText: "Gone" })).toBeFocused();
   await phone.locator("#new-button").click();
   await expect(phone.locator("#note-title")).toBeFocused();
   await expect(phone.locator("#preview-toggle")).toHaveAttribute("aria-pressed", "false");
