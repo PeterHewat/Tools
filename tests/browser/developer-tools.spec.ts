@@ -973,3 +973,38 @@ test("catalog links, install shortcuts and offline cache contain every developer
     await expect(page.locator("main")).toBeVisible();
   }
 });
+
+test("‹ Tools goes back to the index where it was left, and is a plain link from anywhere else", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.goto("/Tools/");
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  // A card in view, opened as a person would: a click where it is, with no scrolling first.
+  const card = await page.evaluate(() => {
+    const a = [...document.querySelectorAll<HTMLAnchorElement>("a.card")].find((c) => {
+      const r = c.getBoundingClientRect();
+      return r.top + r.height / 2 > 0 && r.top + r.height / 2 < innerHeight;
+    })!;
+    const r = a.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, href: a.href };
+  });
+  await page.mouse.click(card.x, card.y);
+  await page.waitForURL(card.href);
+  const length = await page.evaluate(() => history.length);
+  await page.locator(".ui-home").click();
+  await page.waitForURL("/Tools/");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  // Back, not a new page: forward returns to the app.
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.goForward();
+  await page.waitForURL(card.href);
+
+  // Opened from somewhere else, the link opens the index at the top.
+  await page.goto("/Tools/codec/");
+  await page.locator(".ui-home").click();
+  await page.waitForURL("/Tools/");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await page.evaluate(() => history.length)).toBe(length + 2);
+});
