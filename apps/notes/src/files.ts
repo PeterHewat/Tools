@@ -88,7 +88,7 @@ export function createFiles(o: FileOptions) {
   }
 
   async function exportAllNotes() {
-    if (!state.storage || state.notes.length === 0) return;
+    if (!state.storage || (state.notes.length === 0 && !session.unstored())) return;
     // What was typed last is in the export: saved first, or as typed when the store refuses it.
     const notes = (await session.saveNow())
       ? state.notes

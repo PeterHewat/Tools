@@ -31,6 +31,8 @@ export interface ListState {
   words: readonly string[];
   /** How many notes there are, searched or not. */
   total: number;
+  /** The open note has something typed but was never stored: Export all can still take it. */
+  unstored: boolean;
   lastExport: string | null;
   /** False when the browser keeps nothing: New note, Import and Export all are off. */
   storage: boolean;
@@ -233,7 +235,7 @@ export function createList(options: ListOptions): NoteList {
       emptyNew.disabled = !state.storage;
       emptyImport.disabled = !state.storage;
       importItem.disabled = !state.storage;
-      exportItem.disabled = !state.storage || state.total === 0;
+      exportItem.disabled = !state.storage || (state.total === 0 && !state.unstored);
       footer.textContent = exportLine(state.lastExport);
     },
     showTitle(id, note) {

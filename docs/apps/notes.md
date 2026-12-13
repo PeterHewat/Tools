@@ -326,6 +326,8 @@ Private windows that do give IndexedDB lose it on closing, and the page cannot t
   otherwise or where the browser has none, with UTF-8 names (flag bit 11) and the note's changed
   time as its DOS time. It sets `lastExport`. When the store refuses the open note's save (storage
   full), the export holds that note as typed, so a backup made to rescue it has the latest text.
+  Export all is off while there is nothing to export, but a first note the store never took, with
+  a title or text, counts: it is exported alone.
 
 - **File names** come from the title (or its first line, or "Untitled"): whitespace to one space,
   characters `/ \ : * ? " < > |`, control characters and lone surrogates removed, leading and
@@ -477,7 +479,7 @@ word counts; Mod-Alt-N against AltGr and Mac's Option; styles.css against `lib/l
 
 Browser (`tests/browser/notes.spec.ts`, Playwright): a new note saved, listed and reopened after a
 reload; text typed just before a reload; renaming; Delete and Undo; Export all and importing it
-back; two tabs following each other, the conflict bar and each choice, a note deleted in another
+back, and Export all rescuing a first note the store refused; two tabs following each other, the conflict bar and each choice, a note deleted in another
 tab kept or closed, focus after each bar button pressed from the keyboard, and a third tab's
 Keep it turning the bar into a conflict; the drawer between 600 and
 760px and its focus; Split by the note area's width; the phone layout at 320px, Back from a note,

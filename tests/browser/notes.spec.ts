@@ -157,6 +157,33 @@ test("Export all downloads a zip, and importing it adds copies", async ({ page }
   await expect(page.locator("#note-title")).toHaveValue(/^(Shopping|Errands)$/);
 });
 
+test("Export all rescues a first note the store refused", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // The store takes nothing, as when storage is full.
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("Storage is full", "QuotaExceededError");
+    };
+  });
+  await page.goto("/Tools/notes/");
+  await page.locator("#new-button").click();
+  await expect(page.locator("#note-title")).toBeFocused();
+  await page.keyboard.type("Rescue");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("only here");
+  await expect(page.locator("#save-error")).toContainText("Not saved — Storage is full");
+  expect(await storedNotes(page)).toEqual([]);
+
+  await page.locator("#notes-menu-button").click();
+  await expect(page.locator("#export-item")).toBeEnabled();
+  const downloading = page.waitForEvent("download");
+  await page.locator("#export-item").click();
+  const buffer = await readFile(await (await downloading).path());
+  // Short entries are stored, not deflated: the name and the text are in the zip as written.
+  expect(buffer.includes("Rescue.md")).toBe(true);
+  expect(buffer.includes("only here")).toBe(true);
+});
+
 test("two tabs on one note: following, then the conflict bar and each choice", async ({
   page,
   context,

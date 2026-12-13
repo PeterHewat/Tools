@@ -81,6 +81,8 @@ export interface NoteSession {
   tick(at: number, checked: boolean): void;
   /** The open note as it is in the pane, or null. */
   current(): NoteRecord | null;
+  /** The open note has a title or text but was never stored (its first save refused). */
+  unstored(): boolean;
   /** Reads the store again and follows what other tabs changed. */
   sync(): Promise<unknown>;
   /** The page is going (`pagehide`); `persisted` when it may come back from the cache. */
@@ -194,6 +196,8 @@ export function createSession(o: SessionOptions): NoteSession {
     } catch (error) {
       s.dirty = true;
       showSave({ kind: "failed", reason: saveFailureReason(error) });
+      // Export all follows: it can still take a note never stored.
+      o.renderList();
       return false;
     }
     if (outcome.kind !== "saved") {
@@ -637,6 +641,7 @@ export function createSession(o: SessionOptions): NoteSession {
     deleteOpen,
     tick,
     current,
+    unstored: () => session !== null && session.rev === 0 && !isEmpty(),
     sync,
     pageHide,
     start,

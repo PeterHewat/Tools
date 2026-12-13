@@ -130,6 +130,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
       openId: session.openId,
       words: state.words,
       total: state.notes.length,
+      unstored: session.unstored(),
       lastExport: state.prefs.lastExport,
       storage,
     });
