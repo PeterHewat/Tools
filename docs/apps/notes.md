@@ -8,7 +8,7 @@ moves it in and out as plain `.md` files. It is local notes, not a knowledge bas
 links between notes, sync or attachments.
 
 Catalog entry: slug `notes`, name "Notes", the blurb above, tags `notes`, `markdown`, `writing`,
-`preview`, `offline`, `art: true` (`apps/notes/public/art.svg`), `status: "beta"` and
+`preview`, `offline`, `art: true` (`apps/notes/public/art.svg`), `status: "stable"` and
 `listed: true`. `compactHeader: 599` is measured on the built app ([Widths](#widths)) and
 `jsBudget` is set from the measured build ([Build](#build)).
 
@@ -39,8 +39,8 @@ the view remembered for the next tab.
 
 ### Widths
 
-The header was measured on the built app, with the beta badge in place, in Chromium and WebKit.
-With "‹ Tools Notes" in full it needs 500px beside the list and 467px with the drawer, so it never
+The header was measured on the built app in Chromium and WebKit, as the shared header test
+measures. With "‹ Tools Notes" in full it needs 454px beside the list and 421px with the drawer, so it never
 forces the 760 and 600 breakpoints: those are the room the note needs, beside a 280px list and
 under the drawer. The phone bar needs 296px on a note and 216px on the list. `lib/layout.ts` names
 the widths (`PHONE` 600, `DRAWER` 760, `SPLIT` 760), and a test keeps styles.css in step with it.
@@ -270,9 +270,8 @@ sort.
 
 **Saved format.** The store fails closed on a record whose `v` is not `STORED_VERSION`, or that
 does not read as a note. The manifest is only read by Import, so a manifest of an unknown version
-is a named import problem, not a store failure. Until Notes is released there is no migration: the
-failure screen tells the person to clear the app's storage. Once released, it follows Tasks: a
-change to a note's shape bumps `STORED_VERSION` (`lib/records.ts`, read in `decodeRecords`) and
+is a named import problem, not a store failure. Notes is released, so it follows Tasks (AGENTS.md's
+saved formats): a change to a note's shape bumps `STORED_VERSION` (`lib/records.ts`, read in `decodeRecords`) and
 `FILE_VERSION` for the manifest (`lib/transfer.ts`, read in `parseImport`), each reading the
 previous one; a newer version is refused.
 
@@ -614,8 +613,9 @@ copies; axe in both themes.
   make typing stall.
 - **A phone opens a note in its last view.** Someone reading on the phone keeps reading; a new
   note has nothing to preview, so it opens in Edit.
-- **Catalog: `art: true`, `status: "beta"`, `listed: true`.** It is listed from the start as a
-  beta, and its budget comes from the measured build.
+- **Catalog: `art: true`, `status: "stable"`, `listed: true`.** It was listed from the start as a
+  beta, and left beta once reviewed; its budget comes from the measured build. Stable, its stored
+  notes are a saved format: they must keep opening across versions.
 
 ## Scope boundaries
 

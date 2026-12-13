@@ -185,7 +185,7 @@ export const APPS: readonly ToolsApp[] = [
     art: true,
     compactHeader: 599,
     jsBudget: { entryGzip: 169, totalGzip: 169 },
-    status: "beta",
+    status: "stable",
     listed: true,
   },
 ];

@@ -5,7 +5,10 @@
 import { readNote } from "./format.js";
 import type { NoteRecord } from "./types.js";
 
-/** The version of a stored record's format. Notes is unreleased: no migration, fail closed. */
+/**
+ * The version of a stored record's format. Notes is released: a change to a note's shape bumps it
+ * and reads the previous version in `decodeRecords`; a record from a newer version is refused.
+ */
 export const STORED_VERSION = 1;
 
 export interface StoredRecord {

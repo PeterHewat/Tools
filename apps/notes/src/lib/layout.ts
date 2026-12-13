@@ -1,6 +1,6 @@
 /**
  * The page's layouts by width, and the view the note shows in each. The widths are measured on
- * the built app with the beta badge in place (docs/apps/notes.md, "Widths"); styles.css holds the
+ * the built app (docs/apps/notes.md, "Widths"); styles.css holds the
  * same numbers in its media and container queries (a test keeps them together), so the first
  * paint is already right.
  */
