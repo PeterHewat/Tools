@@ -16,6 +16,16 @@
         "vite": "^8.4.2",
       },
     },
+    "apps/certs": {
+      "name": "@tools/certs",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tools/bytes": "workspace:*",
+        "@tools/catalog": "workspace:*",
+        "@tools/editor": "workspace:*",
+        "@tools/ui": "workspace:*",
+      },
+    },
     "apps/codec": {
       "name": "@tools/codec",
       "version": "0.0.0",
@@ -312,6 +322,8 @@
     "@tools/bytes": ["@tools/bytes@workspace:packages/bytes"],
 
     "@tools/catalog": ["@tools/catalog@workspace:packages/catalog"],
+
+    "@tools/certs": ["@tools/certs@workspace:apps/certs"],
 
     "@tools/codec": ["@tools/codec@workspace:apps/codec"],
 

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="ui-header" data-tools-header>
+      <div class="ui-header-end">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="settings-toggle"
+          title="Settings"
+          aria-label="Settings"
+        >
+          <svg data-ui-icon="settings" aria-hidden="true"></svg>
+        </button>
+        <div class="ui-menu" id="settings" aria-label="Settings">
+          <div class="ui-menu-label">Dates</div>
+          <div class="ui-menu-row">
+            <span>Zone</span>
+            <div class="ui-seg equal" role="group" aria-label="Zone">
+              <button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-zone="utc"
+                aria-pressed="true"
+              >
+                UTC</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-zone="local"
+                aria-pressed="false"
+              >
+                Local
+              </button>
+            </div>
+          </div>
+          <div class="ui-menu-label">Fingerprints</div>
+          <div class="ui-menu-row">
+            <div class="ui-seg equal" role="group" aria-label="Fingerprint format">
+              <button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-fingerprints="colons"
+                aria-pressed="true"
+              >
+                AB:CD</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-fingerprints="hex"
+                aria-pressed="false"
+              >
+                hex</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-fingerprints="base64"
+                aria-pressed="false"
+              >
+                Base64
+              </button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button
+        ><button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="help-toggle"
+          aria-label="Help"
+          aria-controls="help"
+        >
+          <svg data-ui-icon="help"></svg>
+        </button>
+      </div>
+    </header>
+    <main class="ui-workbench certs">
+      <p class="ui-message" id="draft-status" role="status" hidden></p>
+      <div class="certs-grid">
+        <section class="ui-card certs-input" aria-labelledby="input-title">
+          <div class="ui-row">
+            <h2 id="input-title">Input</h2>
+            <span class="ui-note" id="input-note" role="status"></span>
+            <button type="button" class="ui-btn ui-btn--small certs-action" id="open">
+              <svg data-ui-icon="import"></svg>Open</button
+            ><button type="button" class="ui-btn ui-btn--small" id="example">Example</button
+            ><button type="button" class="ui-btn ui-icon-btn" id="clear" aria-label="Clear input">
+              <svg data-ui-icon="trash"></svg>
+            </button>
+          </div>
+          <div class="certs-alert" id="private-key" hidden>
+            <span>Not kept in this tab while it holds a private key.</span>
+            <button type="button" class="ui-btn ui-btn--small" id="remove-key">
+              Remove private key
+            </button>
+          </div>
+          <div class="ui-editor ui-data" id="input"></div>
+        </section>
+        <div class="certs-results">
+          <section class="ui-card" aria-labelledby="chain-title">
+            <div class="ui-row">
+              <h2 id="chain-title">Chain</h2>
+              <span class="ui-note" id="chain-note"></span>
+              <button type="button" class="ui-btn ui-btn--small certs-action" id="copy-all" hidden>
+                <svg data-ui-icon="copy"></svg>Copy all
+              </button>
+            </div>
+            <div id="chain"></div>
+          </section>
+          <section class="ui-card" id="checks-card" aria-labelledby="checks-title" hidden>
+            <div class="ui-row">
+              <h2 id="checks-title">Checks</h2>
+              <span class="ui-note" id="checks-note"></span>
+            </div>
+            <div class="certs-fields">
+              <label class="certs-field certs-host"
+                ><span>Hostname</span
+                ><input
+                  class="ui-input"
+                  id="hostname"
+                  placeholder="www.example.com"
+                  autocomplete="off"
+                  spellcheck="false"
+              /></label>
+              <div class="certs-field certs-at" role="group" aria-labelledby="at-label">
+                <span id="at-label">Check at</span>
+                <div class="certs-at-inputs">
+                  <input
+                    class="ui-input ui-date"
+                    id="at-date"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="YYYY-MM-DD"
+                    maxlength="10"
+                    aria-label="Check at date"
+                  /><input
+                    class="ui-input ui-clock"
+                    id="at-time"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="HH:MM"
+                    maxlength="8"
+                    aria-label="Check at time"
+                  />
+                </div>
+              </div>
+              <label class="certs-field certs-expected"
+                ><span>Expected fingerprint</span
+                ><input
+                  class="ui-input"
+                  id="expected"
+                  placeholder="SHA-256 or SHA-1, hex or Base64"
+                  autocomplete="off"
+                  spellcheck="false"
+              /></label>
+            </div>
+            <ul class="certs-checks" id="checks"></ul>
+          </section>
+          <section class="ui-card" id="details-card" aria-labelledby="details-title" hidden>
+            <div class="ui-row">
+              <h2 id="details-title">Details</h2>
+              <button type="button" class="ui-btn ui-btn--small certs-action" id="copy-pem">
+                <svg data-ui-icon="copy"></svg>Copy PEM</button
+              ><button type="button" class="ui-btn ui-btn--small certs-action" id="download">
+                <svg data-ui-icon="export"></svg>Download</button
+              ><a class="ui-btn ui-btn--small certs-action" id="to-codec" href="../codec/"
+                ><svg data-ui-icon="convert"></svg>Codec</a
+              >
+            </div>
+            <div class="ui-menu" id="download-menu" aria-label="Download">
+              <button type="button" class="ui-menu-item" data-format="pem">PEM (.pem)</button>
+              <button type="button" class="ui-menu-item" data-format="der">DER (.der)</button>
+            </div>
+            <p class="ui-note certs-status" id="details-note" role="status"></p>
+            <div id="details"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <aside class="ui-dock help" id="help" aria-label="Help" hidden>
+      <div class="ui-dock-head">
+        <h2 class="ui-dock-title">Help</h2>
+      </div>
+      <div class="ui-dock-body ui-help">
+        <div data-tools-about></div>
+        <ul>
+          <li>
+            Nothing is sent anywhere: certificates are read and signatures checked in this page,
+            with the browser's Web Crypto. No address in a certificate is ever requested.
+          </li>
+          <li>
+            The input and fields are kept only for this tab, up to 2 MB, and never while the input
+            holds a private key. Reloading restores them; a new tab starts empty. Light / dark
+            applies to every tool.
+          </li>
+        </ul>
+        <h3>Input</h3>
+        <ul>
+          <li>
+            Paste PEM certificates (<code>CERTIFICATE</code>) and signing requests (<code
+              >CERTIFICATE REQUEST</code
+            >), as many as you like. Text around them is ignored, so an
+            <code>openssl s_client -showcerts</code> transcript works as it is.
+          </li>
+          <li>
+            Base64 without armour (as <code>x5c</code> gives it) is read when there is no PEM and no
+            JSON. JSON is read as an array of Base64 strings, an object with an
+            <code>x5c</code> array, or a JWK Set.
+          </li>
+          <li>
+            Open, or drop anywhere on the page: <code>.pem</code>, <code>.crt</code>,
+            <code>.cer</code>, <code>.der</code>, <code>.csr</code>, <code>.req</code>, up to 1 MiB
+            each. A DER file is added as PEM. PKCS #12 (<code>.p12</code>, <code>.pfx</code>) is
+            refused: it is password-protected and holds private keys.
+          </li>
+          <li>
+            Other PEM blocks (public keys, CRLs, PKCS #7) are named and skipped. A private key is
+            never read; Remove private key deletes it from the input.
+          </li>
+          <li>Example loads a chain made for this tool, valid until 2049.</li>
+        </ul>
+        <h3>Chain</h3>
+        <ul>
+          <li>
+            Each certificate is a row, in input order. "Signed by #2" means #2's key verified its
+            signature; names and key identifiers only suggest which certificate to try. Self-signed
+            means its own key verified it.
+          </li>
+          <li>
+            Linked certificates are grouped. When a group is a simple path out of order, Copy in
+            chain order gives it leaf first, as servers send it.
+          </li>
+          <li>Up to 200 certificates are shown.</li>
+        </ul>
+        <h3>Checks</h3>
+        <ul>
+          <li>
+            Each check is its own line: Pass, Warning, Fail or Not checked. No line sums up the
+            others.
+          </li>
+          <li>
+            Hostname is matched against the subject alternative names as RFC 9525 defines: a
+            wildcard stands for one whole leftmost label, and the common name is ignored. A URL or
+            <code>host:port</code> may be pasted.
+          </li>
+          <li>
+            Check at tests validity at another date and time, in the zone chosen in Settings; empty
+            means now.
+          </li>
+          <li>
+            Expected fingerprint compares a SHA-256 or SHA-1 fingerprint, or an SPKI SHA-256 pin, in
+            hex or Base64, with every certificate here.
+          </li>
+          <li>
+            Trust and Revocation are never checked: Certs has no root store and no network. A pass
+            here is not a browser's decision.
+          </li>
+        </ul>
+        <h3>Details</h3>
+        <ul>
+          <li>
+            Every field of the selected certificate or request, each with a copy button. Dates are
+            in UTC unless Settings says local.
+          </li>
+          <li>
+            Time opens the Time app on the validity period. Codec opens the DER as Base64. Copy
+            public key gives the PEM JWT's public-key field reads.
+          </li>
+        </ul>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

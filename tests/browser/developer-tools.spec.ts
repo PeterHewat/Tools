@@ -848,7 +848,7 @@ for (const [slug, field, value, result] of [
   });
 }
 
-for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet"]) {
+for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet", "certs"]) {
   test(`${slug} fits narrow headers, shares theme and has accessible controls`, async ({
     page,
   }) => {
@@ -917,7 +917,9 @@ for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet"]) {
       );
     }
     if (compactHeader === false) {
-      for (const width of [274, 240, 217]) {
+      // The narrowest width each header fits with some of its title: Certs has three buttons.
+      const narrowest = slug === "certs" ? 240 : 217;
+      for (const width of new Set([274, 240, 217, narrowest].filter((w) => w >= narrowest))) {
         await page.setViewportSize({ width, height: 900 });
         await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
         await expect(page.locator(".ui-app-title")).not.toHaveCSS("position", "absolute");
@@ -953,10 +955,10 @@ test("catalog links, install shortcuts and offline cache contain every developer
   await page.setViewportSize({ width: 1440, height: 1000 });
   expect((await page.locator(".grid").boundingBox())!.width).toBeGreaterThan(1300);
   await page.screenshot({ path: "test-results/home-desktop.png", fullPage: true });
-  for (const slug of ["jwt", "codec", "codes", "digests", "time"])
+  for (const slug of ["jwt", "codec", "codes", "digests", "time", "certs"])
     await expect(page.locator(`a[href="/Tools/${slug}/"]`)).toBeVisible();
   const manifest = await (await page.request.get("/Tools/manifest.webmanifest")).json();
-  for (const slug of ["jwt", "codec", "codes", "digests", "time"])
+  for (const slug of ["jwt", "codec", "codes", "digests", "time", "certs"])
     expect(
       manifest.shortcuts.some((shortcut: { url: string }) => shortcut.url === `${slug}/`)
     ).toBe(true);
@@ -971,7 +973,7 @@ test("catalog links, install shortcuts and offline cache contain every developer
     });
   });
   await context.setOffline(true);
-  for (const slug of ["jwt", "codec", "codes", "digests", "time"]) {
+  for (const slug of ["jwt", "codec", "codes", "digests", "time", "certs"]) {
     await page.goto(`/Tools/${slug}/`);
     await expect(page.locator(".ui-app-name")).toHaveText(findApp(slug)!.name);
     await expect(page.locator("main")).toBeVisible();

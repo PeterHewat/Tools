@@ -3,6 +3,7 @@ import {
   bindToolHelp,
   byId,
   debounce,
+  press,
   readDraft,
   registerServiceWorker,
   showMessage,
@@ -11,7 +12,6 @@ import {
 import type { App, View } from "./app.js";
 import { convertView } from "./convert.js";
 import { durationView } from "./duration-view.js";
-import { press } from "./dom.js";
 import { meetView, SHARE_PREFIX } from "./meet.js";
 import { readPrefs, writePrefs } from "./prefs.js";
 

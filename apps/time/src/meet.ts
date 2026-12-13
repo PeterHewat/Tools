@@ -8,6 +8,7 @@ import {
   DATE_FIELD,
   debounce,
   formatClock,
+  h,
   iconSvg,
   parseClock,
   readStored,
@@ -51,7 +52,6 @@ import type { Plan } from "./lib/plan.js";
 import { canonicalZone, instantOf, localZone, offsetAt, wallAt } from "./lib/zone.js";
 import { text } from "./app.js";
 import type { App, View } from "./app.js";
-import { h } from "./dom.js";
 import { bindZoneField } from "./zone-field.js";
 
 const PLAN_KEY = "tools.time.plan";

@@ -1,6 +1,16 @@
 /** Convert: a timestamp or date to every form and zone; several lines to a table. */
 
-import { byId, copyText, formatClock, iconSvg, parseClock, showMessage } from "@tools/ui";
+import {
+  byId,
+  copyButton,
+  copyText,
+  formatClock,
+  h,
+  iconSvg,
+  parseClock,
+  press,
+  showMessage,
+} from "@tools/ui";
 import { formatDate, parseDate } from "./lib/civil.js";
 import type { WallTime } from "./lib/civil.js";
 import {
@@ -17,7 +27,6 @@ import { localZone, offsetAt, resolveWall, UTC, wallAt } from "./lib/zone.js";
 import { MAX_PINNED } from "./prefs.js";
 import { text } from "./app.js";
 import type { App, View } from "./app.js";
-import { copyButton, h, press } from "./dom.js";
 import { resolveShown } from "./resolution.js";
 import type { Choice } from "./resolution.js";
 import { bindZoneField } from "./zone-field.js";

@@ -6,7 +6,9 @@
 
 The package exposes text, selection, marks, folds, errors, JSON and XML structure, read-only mode,
 line wrapping and a theme taken from the site's colours. What a document means stays in the app:
-the JSON app's parser decides what is valid, and the editor shows it.
+the JSON app's parser decides what is valid, and the editor shows it. The text carries
+`tabindex="0"` besides being editable, so an accessibility checker sees a scrolling editor as
+reachable from the keyboard.
 
 Each consuming app exposes applicable preferences through its Settings menu. The package supplies
 the editor behaviour. The app keeps its own preferences and their saved-format handling.
