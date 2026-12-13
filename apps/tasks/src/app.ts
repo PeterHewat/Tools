@@ -468,8 +468,9 @@ export function startApp(
     render();
   }
 
-  async function removeTask(taskId: string) {
-    const project = current();
+  /** Delete, from a row (in a project or All projects) or the editor: asks first. */
+  async function removeTask(projectId: string, taskId: string) {
+    const project = find(projectId);
     const task = project?.tasks.find((t) => t.id === taskId);
     if (!project || !task) return;
     const passes =
@@ -487,13 +488,18 @@ export function startApp(
     const near = [row?.nextElementSibling, row?.previousElementSibling]
       .map((e) => (e as HTMLElement | null)?.dataset.row)
       .find((id) => id !== undefined);
-    const done = await change(
-      "Deleting the task",
-      (p) => (has(p, taskId) ? deleteTask(p, taskId) : null),
-      () => {
-        editor = null;
-      }
-    );
+    let done = null;
+    try {
+      done = await commit(
+        projectId,
+        (p) => (has(p, taskId) ? deleteTask(p, taskId) : null),
+        () => {
+          if (editor?.taskId === taskId) editor = null;
+        }
+      );
+    } catch (error) {
+      failed("Deleting the task", error);
+    }
     if (!done) return;
     timer.settleNow();
     if (near) focusOn(`title:${near}`);
@@ -512,7 +518,10 @@ export function startApp(
       const stopped = await move(taskId, (p) => moveToTop(p, taskId, shown));
       editor?.say(stopped ? `Needs ${stopped}` : null);
     },
-    remove: (taskId) => void removeTask(taskId),
+    remove(taskId) {
+      const project = current();
+      if (project) void removeTask(project.id, taskId);
+    },
     async link(taskId, afterId) {
       let loop = false;
       await change("The link", (p) => {
@@ -593,6 +602,7 @@ export function startApp(
       const by = how === "up" ? moveUp : moveDown;
       void moveInList(taskId, (p) => by(p, taskId, shown));
     },
+    remove: (projectId: string, taskId: string) => void removeTask(projectId, taskId),
   };
 
   // ---- Quick-add ----

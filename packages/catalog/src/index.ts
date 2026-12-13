@@ -158,7 +158,7 @@ export const APPS: readonly ToolsApp[] = [
     tags: ["tasks", "to-do", "projects", "dependencies", "checklist", "offline"],
     art: true,
     compactHeader: 425,
-    jsBudget: { entryGzip: 22, totalGzip: 22 },
+    jsBudget: { entryGzip: 23, totalGzip: 23 },
     status: "stable",
     listed: true,
   },

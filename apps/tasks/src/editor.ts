@@ -5,9 +5,8 @@
  * save or another tab's change. Only the parts drawn from the project (links, Move to top) are
  * redrawn.
  *
- * The title, the notes, the tags, what the task needs and what it unlocks are each a line of text with a
- * line under it. The close
- * button takes the drag handle's place. The title field is a textarea kept to one paragraph, so
+ * The title, the notes, the tags, what the task needs and what it unlocks are each a line of text
+ * with a line under it. The close button takes the place of the row's Delete. The title field is a textarea kept to one paragraph, so
  * a pasted line break becomes a space. The note and the tags open below the title.
  */
 import { composing, debounce, iconSvg, type IconName } from "@tools/ui";
