@@ -169,10 +169,10 @@ export const APPS: readonly ToolsApp[] = [
     icon: "M8 7V3h8l4 4v10h-4M4 7h12v14H4zM7.5 12h5M10 9.5v5M7.5 17h5",
     tags: ["diff", "compare", "text", "json", "developer"],
     art: true,
-    compactHeader: 668,
-    compactHome: 705,
+    compactHeader: 626,
+    compactHome: 664,
     jsBudget: { entryGzip: 155, totalGzip: 155 },
-    status: "beta",
+    status: "stable",
     listed: true,
   },
 ];

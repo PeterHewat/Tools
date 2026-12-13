@@ -4,8 +4,7 @@
  * The header is one row. As it narrows, after the build's own step ("‹ Tools Diff" to "‹", at the
  * catalog's `compactHeader`), View and Swap fold into "⋯" below `FOLD_VIEW`, and below `PHONE`
  * Text / JSON and the Settings cog fold into it too, leaving "‹", Previous, the counter, Next,
- * "⋯", the theme switch and Help. The widths are measured on the built app with the beta badge in
- * place; styles.css holds the same numbers in its media queries (a test keeps them together), so
+ * "⋯", the theme switch and Help. The widths are measured on the built app; styles.css holds the same numbers in its media queries (a test keeps them together), so
  * the first paint is already right. "⋯" holds every section; CSS shows those whose controls have
  * left the bar.
  */

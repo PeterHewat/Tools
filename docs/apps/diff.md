@@ -8,9 +8,9 @@ week, a paragraph someone rewrote. Both sides are pasted, typed, opened or dropp
 and the comparison follows every edit. Nothing leaves the page, and it works offline.
 
 Catalog entry: slug `diff`, name "Diff", no `title` (the name is not an abbreviation), tags
-`diff`, `compare`, `text`, `json`, `developer`, `status: "beta"`, `listed: true` and `art: true`.
+`diff`, `compare`, `text`, `json`, `developer`, `status: "stable"`, `listed: true` and `art: true`.
 The blurb is the roadmap's purpose line. The icon is a 24 × 24 path of two offset documents.
-`compactHome: 705` and `compactHeader: 668` are measured on the built app ([Screen](#screen)), and
+`compactHome: 664` and `compactHeader: 626` are measured on the built app ([Screen](#screen)), and
 `jsBudget` is set from the measured build ([Size and speed](#size-and-speed)).
 
 ## Sides
@@ -195,7 +195,7 @@ the page scrolls.
 
 ## Screen
 
-The header is one row: the build's "‹ Tools Diff" and its beta badge, then **Text | JSON** (a
+The header is one row: the build's "‹ Tools Diff", then **Text | JSON** (a
 `.ui-seg`), the View menu (`.ui-menu`), **Swap**, then Previous, the counter and Next as one
 `.ui-seg`. In `.ui-header-end`: the Settings cog (`.ui-menu`), "⋯" once something has folded into
 it, the theme switch and Help (`.ui-dock`), both wired by `bindToolHelp("diff")`.
@@ -204,13 +204,13 @@ Settings holds Fold unchanged and Wrap long lines (on by default), each a `.ui-s
 path style as two items, JavaScript and JSON Pointer, marked with `aria-checked`.
 
 The header collapses in levels, each at the width where the one before stops fitting, measured on
-the built app with the beta badge in place:
+the built app as the shared header test measures (the parts of the bar, their gaps and padding):
 
 | Width        | Header                                                                        |
 | ------------ | ----------------------------------------------------------------------------- |
-| 706px and up | "‹ Tools Diff BETA", everything in the bar (needs 702px)                      |
-| 669–705px    | "‹ Diff BETA" (`compactHome: 705`; needs 665px)                               |
-| 586–668px    | "‹" (`compactHeader: 668`; needs 582px)                                       |
+| 665px and up | "‹ Tools Diff", everything in the bar (needs 663.3px)                         |
+| 627–664px    | "‹ Diff" (`compactHome: 664`; needs 625.6px)                                  |
+| 586–626px    | "‹" (`compactHeader: 626`; needs 582px)                                       |
 | 482–585px    | View and Swap fold into "⋯" (`FOLD_VIEW` in `lib/header.ts`; needs 479px)     |
 | below 482px  | the phone row: Text / JSON and Settings fold in too (`PHONE`; 315px at 320px) |
 
@@ -448,7 +448,7 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
 - **Paths written by `@tools/json-core`.** A second app writes paths, so they move to the shared
   package; locating nodes stays in the JSON app, which alone needs it.
 - **Settings fold on a phone.** The cog goes into "⋯" so navigation, the theme switch and Help fit
-  one row; widths are measured on the built app with the beta badge in place, not guessed.
+  one row; widths are measured on the built app, not guessed.
 - **A narrower counter on a phone.** At 11.5ch the phone row needed 330px; at 9ch, with "No
   changes" on two lines, it is 315px and fits 320px without shrinking a button or a gap.
 - **"⋯" built once.** Its sections are in the page and shown by the same media queries that hide
