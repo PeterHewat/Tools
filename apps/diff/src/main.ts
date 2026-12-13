@@ -193,7 +193,7 @@ function showSide(side: Side): void {
       }
     }
   }
-  if (toJson && jsonTooLarge(editor.text)) {
+  if (toJson && tooLargeForJson[side]) {
     parts.push("Too large to open in JSON; download it instead");
     toJson = false;
   }
@@ -350,6 +350,7 @@ function setMode(next: Mode): void {
   if (mode === "json") runJson();
   else {
     parsedSides = { before: null, after: null };
+    tooLargeForJson = { before: false, after: false };
     for (const side of SIDES) {
       editors[side].setHighlights([]);
       editors[side].setError(null);
@@ -507,6 +508,8 @@ compareJsonBtn.addEventListener("click", () => setMode("json"));
 // ---------- JSON mode ----------
 
 let parsedSides: Record<Side, ParseResult | null> = { before: null, after: null };
+/** A side that does not parse and is too large for the JSON app: decided once per parse. */
+let tooLargeForJson: Record<Side, boolean> = { before: false, after: false };
 
 /**
  * The last few texts parsed and what parsing found: the status line and JSON mode both parse
@@ -526,7 +529,12 @@ let jsonApproximate = false;
 
 function runJson(): void {
   compareSoon.cancel();
-  parsedSides = { before: parsedText(editors.before.text), after: parsedText(editors.after.text) };
+  for (const side of SIDES) {
+    const text = editors[side].text;
+    const parsed = parsedText(text);
+    parsedSides[side] = parsed;
+    tooLargeForJson[side] = !parsed.ok && jsonTooLarge(text);
+  }
   const a = parsedSides.before;
   const b = parsedSides.after;
   if (a?.ok && b?.ok) {

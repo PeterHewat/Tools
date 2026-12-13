@@ -301,6 +301,41 @@ test("invalid JSON shows its error, and Open in JSON opens the JSON app on it", 
   await expect(page.getByRole("textbox", { name: "JSON" })).toHaveText('{"a": }');
 });
 
+test("a side too large for the JSON app says so, decided once per parse, not per key", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Counts the stringifying of large texts: what deciding "too large for JSON" costs.
+  await page.addInitScript(() => {
+    const stringify = JSON.stringify;
+    const w = window as unknown as { bigStringify: number };
+    w.bigStringify = 0;
+    JSON.stringify = ((...args: Parameters<typeof stringify>) => {
+      const out = stringify(...args);
+      if (typeof out === "string" && out.length > 1_000_000) w.bigStringify++;
+      return out;
+    }) as typeof stringify;
+  });
+  await openWith(page, { before: "", after: "{}", mode: "json" });
+  // 2.4 MB that does not parse: past what the JSON app keeps.
+  await drop(page, "#before-editor", [
+    { name: "big.json", text: '{"a": [\n' + "1,\n".repeat(800_000) },
+  ]);
+  await expect(page.locator("#before-note")).toContainText("Not JSON");
+  await expect(page.locator("#before-note")).toContainText("Too large to open in JSON");
+  await expect(page.locator("#before-to-json")).toBeHidden();
+  const count = () =>
+    page.evaluate(() => (window as unknown as { bigStringify: number }).bigStringify);
+  const start = await count();
+  await side(page, "Before").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("12345");
+  await page.waitForTimeout(800);
+  await expect(page.locator("#before-note")).toContainText("Too large to open in JSON");
+  // One parse after the pause, not one per key.
+  expect((await count()) - start).toBeLessThanOrEqual(1);
+});
+
 test("almost JSON is compared, and its heading says so", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openWith(page, {
