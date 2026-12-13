@@ -9,11 +9,14 @@ export type Cause = "bom" | "lineEndings" | "finalBreak" | "trailing" | "normali
 
 const ORDER: readonly Cause[] = ["bom", "lineEndings", "finalBreak", "trailing", "normalisation"];
 
-/** Each cause set aside, applied in this order. */
+/**
+ * Each cause set aside, applied in this order. Trailing whitespace leaves out U+FEFF, which `\s`
+ * holds: a BOM before a line break is the BOM cause, not trailing whitespace.
+ */
 const SET_ASIDE: Record<Cause, (text: string) => string> = {
   bom: (t) => t.replace(/^﻿/, ""),
   lineEndings: (t) => t.replace(/\r\n?/g, "\n"),
-  trailing: (t) => t.replace(/[^\S\r\n]+(?=\r\n|\r|\n|$)/g, ""),
+  trailing: (t) => t.replace(/[^\S\r\n\uFEFF]+(?=\r\n|\r|\n|$)/g, ""),
   finalBreak: (t) => t.replace(/(?:\r\n|\r|\n)$/, ""),
   normalisation: (t) => t.normalize("NFC"),
 };
@@ -68,7 +71,7 @@ function describe(text: string, applying: readonly Cause[], forms: boolean): str
     if (cause === "lineEndings") said.push(lineEndings(text));
     if (cause === "finalBreak" && /[\r\n]$/.test(text)) said.push("ends with a line break");
     if (cause === "trailing") {
-      const lines = text.match(/[^\S\r\n]+(?:\r\n|\r|\n|$)/g)?.length ?? 0;
+      const lines = text.match(/[^\S\r\n\uFEFF]+(?:\r\n|\r|\n|$)/g)?.length ?? 0;
       if (lines) said.push(`has trailing whitespace on ${plural(lines, "line")}`);
     }
     if (cause === "normalisation" && forms) said.push(`is ${form(text)}`);

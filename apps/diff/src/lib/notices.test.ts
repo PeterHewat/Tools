@@ -48,6 +48,16 @@ describe("notice", () => {
     );
   });
 
+  test("a BOM before a line break or alone is not taken for trailing whitespace", () => {
+    expect(notice("﻿\nabc", "\nabc")).toBe(
+      "Only the byte-order mark differs: Before starts with a BOM."
+    );
+    expect(notice("﻿", "")).toBe("Only the byte-order mark differs: Before starts with a BOM.");
+    expect(notice("﻿ \n", "\n")).toBe(
+      "Only the byte-order mark and trailing whitespace differ: Before starts with a BOM and has trailing whitespace on 1 line."
+    );
+  });
+
   test("mixed line endings", () => {
     expect(notice("a\r\nb\nc\n", "a\nb\nc\n")).toBe(
       "Only the line endings differ: Before has mixed line endings, After uses LF."
