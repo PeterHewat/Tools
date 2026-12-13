@@ -83,13 +83,13 @@ export const EXAMPLE = {
   logo: "link",
   design: {
     ...DEFAULT_DESIGN,
-    foreground: "#4f86e8",
-    gradient: { to: "#8a5cf0", kind: "radial" },
+    foreground: "#356fda",
+    gradient: { to: "#7f4fee", kind: "radial" },
     modules: "rounded",
     eyeFrame: "leaf",
     eyeBall: "leaf",
     frame: "below",
-    frameColor: "#5b6fe6",
+    frameColor: "#4a5fe0",
   },
 } as const satisfies { link: string; logo: string; design: Design };
 

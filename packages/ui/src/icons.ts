@@ -24,14 +24,17 @@ export const ICONS = {
     dot(12, 18.4, 1.3)
   ),
   search: line('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/>'),
-  import: line('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
-  export: line('<path d="M12 15V3M7 8l5-5 5 5M5 21h14"/>'),
+  /** Open a file or Import: up, into the app. Download or Export: down, to this device. */
+  import: line('<path d="M12 15V3M7 8l5-5 5 5M5 21h14"/>'),
+  export: line('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
   copy: line(
     '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>'
   ),
   trash: line(
     '<path d="M3 6h18M5 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>'
   ),
+  /** Back to how it started (Codes' design, Password's symbols), where nothing is deleted. */
+  reset: line('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4M3.5 3.5v4.9h4.9"/>'),
   plus: line('<path d="M12 5v14M5 12h14"/>'),
   close: line('<path d="M6 6l12 12M18 6 6 18"/>'),
   settings: line(

@@ -55,8 +55,8 @@ test("Tasks builds a chain by typing, and a tick unlocks the next step once the 
   page,
 }) => {
   await page.goto("/Tools/tasks/");
-  // The first visit opens an empty project called "Tasks".
-  await expect(page.locator("#project-name")).toHaveText("Tasks");
+  // The first visit opens an empty project called "My tasks".
+  await expect(page.locator("#project-name")).toHaveText("My tasks");
   await expect(page.locator(".tasks-empty")).toHaveText("No tasks yet. Add one below.");
 
   await addTasks(page, "Buy paint");
@@ -191,12 +191,12 @@ test("Needs and Unlocks hold links as chips, mark what matches, refuse a loop an
   ]);
 });
 
-test('"unlocks …" names only what ticking the task would make ready, and holds until the view settles', async ({
+test('"unlocks …" names every task that needs this one, as its editor does, and holds until the view settles', async ({
   page,
 }) => {
   await page.goto("/Tools/tasks/");
   await addTasks(page, "Buy paint", "Buy brushes", "Paint walls", "Buy tape");
-  // Paint walls needs both purchases: neither alone unlocks it.
+  // Paint walls needs both purchases, so both say they unlock it.
   await openEditor(page, "Paint walls");
   const field = page.getByRole("combobox", { name: "Needs" });
   for (const name of ["Buy paint", "Buy brushes"]) {
@@ -211,8 +211,9 @@ test('"unlocks …" names only what ticking the task would make ready, and holds
   await expect(row(page, "Paint walls").locator(".tasks-needs")).toHaveText(
     "needs Buy paint, Buy brushes"
   );
-  await expect(row(page, "Buy paint").locator(".tasks-links")).toHaveCount(0);
-  await expect(row(page, "Buy brushes").locator(".tasks-links")).toHaveCount(0);
+  for (const name of ["Buy paint", "Buy brushes"])
+    await expect(row(page, name).locator(".tasks-unlocks")).toHaveText("unlocks Paint walls");
+  await expect(row(page, "Buy tape").locator(".tasks-links")).toHaveCount(0);
 
   // Like "needs …", the line holds until the view settles, so no title moves under the finger.
   const top = (title: string) =>
@@ -223,10 +224,9 @@ test('"unlocks …" names only what ticking the task would make ready, and holds
   await tick(page, "Buy paint").click();
   // Drawn ticked: the redraw is done, so the rows measured are the ones shown.
   await expect(tick(page, "Buy paint")).toHaveAttribute("aria-checked", "true");
+  // Nothing is ready yet: the status line still says only what a tick did make ready.
   await expect(page.locator("#status")).toHaveText("");
-  await expect(row(page, "Buy brushes").locator(".tasks-links")).toHaveCount(0);
   expect(await top("Buy brushes")).toBe(brushes);
-  // Once it settles, with the paint bought, the brushes are all Paint walls waits on.
   await page.clock.runFor(3500);
   await expect(titles(list(page, "To do"))).toHaveText(["Buy brushes", "Buy tape"]);
   await expect(row(page, "Buy brushes").locator(".tasks-unlocks")).toHaveText(
@@ -738,7 +738,7 @@ test("a reload keeps projects and the view; export then import adds numbered cop
 
   // All projects shows what is ready everywhere, under each project's name.
   await menu(page, "All projects");
-  await expect(page.locator(".tasks-group-name")).toHaveText(["Home", "Tasks"]);
+  await expect(page.locator(".tasks-group-name")).toHaveText(["Home", "My tasks"]);
   await expect(page.locator("#add-form")).toBeHidden();
 
   await page.locator("#project-button").click();
@@ -755,14 +755,14 @@ test("a reload keeps projects and the view; export then import adds numbered cop
   await menu(page, "Import…");
   await (await choosing).setFiles(file);
   // The import opens the first project it added; names already taken are numbered.
-  await expect(page.locator("#project-name")).toHaveText(/^(Home|Tasks) \(2\)$/);
+  await expect(page.locator("#project-name")).toHaveText(/^(Home|My tasks) \(2\)$/);
   await page.locator("#project-button").click();
   await expect(page.locator("#project-menu .tasks-menu-text")).toContainText([
     "All projects",
     "Home",
     "Home (2)",
-    "Tasks",
-    "Tasks (2)",
+    "My tasks",
+    "My tasks (2)",
   ]);
   await page.keyboard.press("Escape");
 });
@@ -987,6 +987,6 @@ test("Tasks has no automated WCAG A/AA violations in either theme", async ({ pag
   await menu(page, "New project…");
   await page.getByRole("button", { name: "Create" }).click();
   await menu(page, "All projects");
-  await expect(page.locator(".tasks-group-name")).toHaveText(["Tasks"]);
+  await expect(page.locator(".tasks-group-name")).toHaveText(["My tasks"]);
   await scan("All projects");
 });

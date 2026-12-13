@@ -196,6 +196,13 @@ describe("manifest", () => {
     ]);
   });
 
+  test("no more shortcuts than Chrome reads: it warns past ten", () => {
+    const apps = Array.from({ length: 13 }, (_, i) => ({ ...svg, slug: `app-${i}` }));
+    const { shortcuts } = manifestFor(apps);
+    expect(shortcuts).toHaveLength(10);
+    expect(shortcuts[0].url).toBe("app-0/");
+  });
+
   test("the pages learn the site root, to register its worker", () => {
     for (const config of [toolsApp("svg"), toolsHome()]) {
       expect(config.define?.["import.meta.env.TOOLS_SITE_BASE"]).toBe(JSON.stringify(siteBase()));

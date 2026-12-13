@@ -22,7 +22,7 @@ export interface Sections {
 export interface Frozen extends Sections {
   /** For each blocked row, the tasks it waited on then, in the order of its links. */
   waits: Record<string, string[]>;
-  /** For each ready row, the tasks ticking it would have made ready then, in the project's order. */
+  /** For each ready row, the tasks not done that needed it then, in the project's order. */
   unlocks: Record<string, string[]>;
 }
 
@@ -120,9 +120,9 @@ export function waitsOf(frozen: Frozen, project: Project, taskId: string): strin
 }
 
 /**
- * The tasks a To do row names in its "unlocks …": for a row frozen in Ready, what ticking it would
- * have made ready at the last settle, so the row keeps its second line (or its lack of one) as it
- * and others are ticked and reopened; otherwise what ticking it would make ready now.
+ * The tasks a To do row names in its "unlocks …": for a row frozen in Ready, those that needed it at
+ * the last settle, so the row keeps its second line (or its lack of one) as it and others are
+ * ticked and reopened; otherwise those that need it now.
  */
 export function unlocksOf(frozen: Frozen, project: Project, taskId: string): string[] {
   const byId = lookup(project);

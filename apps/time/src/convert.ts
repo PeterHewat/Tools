@@ -10,6 +10,8 @@ import {
   parseClock,
   press,
   showMessage,
+  showUndo,
+  dropUndo,
 } from "@tools/ui";
 import { formatDate, parseDate } from "./lib/civil.js";
 import type { WallTime } from "./lib/civil.js";
@@ -92,7 +94,12 @@ export function convertView(app: App): View {
     if (pinned) {
       const unpin = h(
         "button",
-        { type: "button", class: "ui-btn ui-icon-btn", "aria-label": `Unpin ${zone}` },
+        {
+          type: "button",
+          class: "ui-btn ui-icon-btn",
+          "aria-label": `Unpin ${zone}`,
+          title: `Unpin ${zone}`,
+        },
         iconSvg("close")
       );
       unpin.addEventListener("click", () => {
@@ -323,6 +330,7 @@ export function convertView(app: App): View {
   }
 
   input.addEventListener("input", () => {
+    dropUndo();
     choice = undefined;
     update();
   });
@@ -353,6 +361,7 @@ export function convertView(app: App): View {
     if (!date) return;
     const clock = pickTime.value.trim() ? parseClock(pickTime.value) : { minutes: 0, second: 0 };
     if (!clock) return;
+    dropUndo();
     input.value = `${formatDate(date)}T${formatClock(clock.minutes, clock.second)}`;
     choice = undefined;
     update();
@@ -362,14 +371,22 @@ export function convertView(app: App): View {
   pickTime.addEventListener("input", fromPicker);
   byId("now").addEventListener("click", () => {
     // In the unit chosen: Unix seconds unless milliseconds were asked for.
+    dropUndo();
     input.value = String(unit === "ms" ? Date.now() : Math.floor(Date.now() / 1000));
     choice = undefined;
     update();
   });
   byId("input-clear").addEventListener("click", () => {
+    const cleared = input.value;
     input.value = "";
     update();
     input.focus();
+    if (cleared.trim())
+      showUndo("Cleared", () => {
+        input.value = cleared;
+        update();
+        input.focus();
+      });
   });
   byId("batch-copy").addEventListener("click", async (event) => {
     const button = event.currentTarget as HTMLElement;

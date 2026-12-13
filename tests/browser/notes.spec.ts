@@ -529,7 +529,7 @@ test("on a phone: one screen at a time, Back from a note, and the bar on one row
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("#editor")).toBeVisible();
   expect(await fit()).toEqual({ header: true, page: true });
-  // The bar's order: ‹, List, New note, Preview, ⋯, theme, Help.
+  // The bar's order: ‹, New note (where it is on the list's screen too), List, Preview, ⋯, theme, Help.
   const order = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("[data-tools-header] :is(a, button)")]
       .filter((el) => el.getBoundingClientRect().width > 0 && !el.closest(".ui-menu"))
@@ -538,8 +538,8 @@ test("on a phone: one screen at a time, Back from a note, and the bar on one row
   );
   expect(order).toEqual([
     "ui-home",
-    "list-button",
     "new-button",
+    "list-button",
     "preview-toggle",
     "more-button",
     "theme-toggle",

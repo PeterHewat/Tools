@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { formatClock, formatIsoDate, parseClock, parseIsoDate } from "./time-fields.js";
+import {
+  formatClock,
+  formatIsoDate,
+  formatLocalTime,
+  parseClock,
+  parseIsoDate,
+} from "./time-fields.js";
 
 describe("time fields", () => {
   test("times of day are read on the 24-hour clock, however they are typed", () => {
@@ -43,5 +49,11 @@ describe("time fields", () => {
       expect(parseIsoDate(wrong)).toBeUndefined();
     expect(formatIsoDate(day)).toBe("2026-10-05");
     expect(formatIsoDate({ year: 33, month: 1, day: 1 })).toBe("0033-01-01");
+  });
+
+  test("a moment is written on this device's clock, whatever its language", () => {
+    const time = new Date(2026, 0, 5, 9, 3, 7);
+    expect(formatLocalTime(time)).toBe("2026-01-05 09:03");
+    expect(formatLocalTime(time, true)).toBe("2026-01-05 09:03:07");
   });
 });

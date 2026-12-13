@@ -109,6 +109,7 @@
   color: var(--violet);
 }
 .password-actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--ui-group-gap);
@@ -117,18 +118,23 @@
   width: 16px;
   height: 16px;
 }
+/* Over the end of the text, not beside it: the row must not grow while it shows. */
 .password-row-message {
-  order: -1;
+  position: absolute;
+  right: calc(100% + 4px);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--panel);
   color: var(--ok);
   font-size: 12px;
   white-space: nowrap;
+  pointer-events: none;
 }
 .password-row-message:empty {
   display: none;
 }
 .password-row-message[data-error="true"] {
   color: var(--danger);
-  white-space: normal;
 }
 .password-spell {
   grid-column: 1 / -1;

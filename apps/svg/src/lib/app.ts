@@ -393,6 +393,8 @@ async function dropFiles(files: readonly File[]): Promise<void> {
 
 window.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
+  // A question over the page has the keyboard: Space presses its button, Delete does nothing.
+  if (t.closest?.("dialog")) return;
   const isToggle = t.matches?.(
     "input[type=checkbox], input[type=radio], input[type=range], [role=switch]"
   );

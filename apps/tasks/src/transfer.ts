@@ -7,7 +7,7 @@
  * adds gets new IDs, so importing a file twice gives two copies.
  *
  * The first visit's project is replaced by an import while the existing set is exactly one
- * project named "Tasks" with no tasks. That is the simplest rule that never loses anything:
+ * project named "My tasks" with no tasks. That is the simplest rule that never loses anything:
  * whether it was renamed and named back, or emptied by hand, replacing it removes nothing that
  * was there. No extra flag is stored for it.
  */

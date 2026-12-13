@@ -13,6 +13,8 @@ import {
   registerServiceWorker,
   setOn,
   showMessage,
+  showUndo,
+  dropUndo,
   writeDraft,
   writeStored,
 } from "@tools/ui";
@@ -236,6 +238,7 @@ function showLink(empty: boolean): void {
     copy.type = "button";
     copy.className = "ui-btn ui-icon-btn";
     copy.setAttribute("aria-label", "Copy " + form.label);
+    copy.title = "Copy " + form.label;
     copy.append(copyIcon());
     copy.addEventListener("click", () => void copy_(form.value, copy));
     row.append(label, code, copy);
@@ -269,11 +272,27 @@ input.addEventListener("input", () => {
   readSoon();
 });
 byId("input-clear").addEventListener("click", () => {
+  readSoon.flush();
+  const was = { input: input.value, fields: fields(), torrent, torrentName, note: inputNote };
   input.value = "";
   readSoon.cancel();
   readInput();
   input.focus();
+  if (!was.input.trim() && isEmpty(was.fields)) return;
+  showUndo("Cleared", () => {
+    // A torrent opened since may still be being read.
+    linkReading++;
+    input.value = was.input;
+    ({ torrent, torrentName } = was);
+    fillFields(was.fields);
+    setInputNote(was.note.text, was.note.error);
+    update();
+    showTorrent();
+    input.focus();
+  });
 });
+// What is typed into the link's fields after a clear is not replaced by Undo: it goes away.
+byId("view-link").addEventListener("input", dropUndo);
 
 for (const key of FIELD_KEYS) {
   const element = field(key);
@@ -327,6 +346,8 @@ toCodes.addEventListener("click", (event) => {
 let linkReading = 0;
 
 async function openTorrent(file: File, others: number): Promise<void> {
+  // What is opened now is not replaced by a clear's Undo.
+  dropUndo();
   const version = ++linkReading;
   const extra = others ? ` · ${others + 1} files: use Batch for several` : "";
   if (file.size > MAX_TORRENT_BYTES) return setInputNote(TOO_LARGE + extra, true);
@@ -593,6 +614,7 @@ byId("batch-open").addEventListener("click", async () => {
   if (files.length) addBatchFiles(files);
 });
 byId("batch-clear").addEventListener("click", () => {
+  const was = { input: batchInput.value, files: batchFiles, over: batchFilesOver };
   batchInput.value = "";
   batchFiles = [];
   batchFilesOver = 0;
@@ -604,7 +626,19 @@ byId("batch-clear").addEventListener("click", () => {
   updateBatch();
   save();
   batchInput.focus();
+  if (!was.input.trim() && !was.files.length) return;
+  showUndo("Cleared", () => {
+    batchInput.value = was.input;
+    // Files opened since join those put back, within the limit.
+    const files = [...was.files, ...batchFiles];
+    batchFiles = files.slice(0, MAX_FILES);
+    batchFilesOver += was.over + files.length - batchFiles.length;
+    updateBatch();
+    save();
+    batchInput.focus();
+  });
 });
+byId("view-batch").addEventListener("input", dropUndo);
 for (const button of document.querySelectorAll<HTMLElement>("[data-output]"))
   button.addEventListener("click", () => {
     batchOutput = button.dataset.output as BatchOutput;

@@ -87,7 +87,7 @@ export type Loaded =
       ok: true;
       /** Never empty, in name order. */
       projects: Project[];
-      /** The store was empty, so the first visit's empty "Tasks" was made and saved. */
+      /** The store was empty, so the first visit's empty "My tasks" was made and saved. */
       created: boolean;
     }
   | StoreFailure;
@@ -109,7 +109,7 @@ const { writing, request, announce, onChange } = openStore({
 export const onStoreChange = onChange;
 
 /**
- * Every project, in name order. An empty store (the first visit) gets the empty "Tasks" project,
+ * Every project, in name order. An empty store (the first visit) gets the empty "My tasks" project,
  * saved in the same transaction as the read, so two tabs opening at once make only one.
  * Rejects only when the database cannot be used at all.
  */
@@ -187,7 +187,7 @@ export async function saveProjects(projects: readonly Project[], replace: string
 }
 
 /**
- * Deletes a project. Deleting the last one leaves a new, empty "Tasks" in its place, made in the
+ * Deletes a project. Deleting the last one leaves a new, empty "My tasks" in its place, made in the
  * same transaction and returned; otherwise null.
  */
 export async function deleteProject(id: string, newId: () => string): Promise<Project | null> {

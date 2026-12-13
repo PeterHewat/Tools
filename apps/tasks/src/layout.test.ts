@@ -115,13 +115,20 @@ describe("unlocksOf", () => {
     expect(unlocksOf(settle(now), now, "A")).toEqual([]);
   });
 
-  test("a frozen To do row gains nothing when another tick leaves it the last step", () => {
-    // B waits on A and C: neither unlocks it until the other is done, and then only once settled.
+  test("each task another needs names it, and goes on naming it as the others are ticked", () => {
     const p = make("A", "C", "B:A,C");
     const frozen = settle(p);
+    expect(unlocksOf(frozen, p, "A")).toEqual(["B"]);
+    expect(unlocksOf(frozen, p, "C")).toEqual(["B"]);
     const now = tick(p, "A", 3);
-    expect(unlocksOf(frozen, now, "C")).toEqual([]);
     expect(unlocksOf(settle(now), now, "C")).toEqual(["B"]);
+  });
+
+  test("a frozen To do row gains nothing from a link made since, until the view settles", () => {
+    const frozen = settle(make("A", "B"));
+    const now = make("A", "B:A");
+    expect(unlocksOf(frozen, now, "A")).toEqual([]);
+    expect(unlocksOf(settle(now), now, "A")).toEqual(["B"]);
   });
 
   test("a row not frozen names what it unlocks now; a task gone since is dropped", () => {
@@ -144,8 +151,8 @@ describe("All projects", () => {
     const p = make("A", "B:A", "C", "D:C,A");
     const frozen = settleAll([p]);
     const now = tick(p, "A", 2);
-    expect(unlocksOf(frozen[p.id], now, "A")).toEqual(["B"]);
-    expect(unlocksOf(frozen[p.id], now, "C")).toEqual([]);
+    expect(unlocksOf(frozen[p.id], now, "A")).toEqual(["B", "D"]);
+    expect(unlocksOf(frozen[p.id], now, "C")).toEqual(["D"]);
   });
 });
 

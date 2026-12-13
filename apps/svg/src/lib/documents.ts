@@ -36,8 +36,10 @@ import {
 import { escapeAttr, uid } from "./utils.js";
 import {
   byId,
+  confirmAction,
   downloadText,
   formatBytes,
+  formatLocalTime,
   pickFiles,
   readStored,
   registerServiceWorker,
@@ -147,12 +149,7 @@ function renderDocList(): void {
     li.dataset.docId = d.id;
     const open = expandedDocs.has(d.id);
     li.className = `acc-item doc-row${isCurrent ? " current" : ""}${open ? " expanded" : ""}`;
-    // On the 24-hour clock whatever the language, as across the site.
-    const when = new Date(d.updated).toLocaleString([], {
-      dateStyle: "short",
-      timeStyle: "short",
-      hourCycle: "h23",
-    });
+    const when = formatLocalTime(new Date(d.updated));
     li.title = isCurrent ? `Open since ${when}` : `Open (last saved ${when})`;
     li.innerHTML = `<div class="acc-header-row">
         <button type="button" class="acc-expand-btn" data-doc-expand aria-expanded="${open}" aria-label="Tags and details" title="Tags and details">
@@ -213,11 +210,7 @@ async function fillStats(li: HTMLElement, d: DocumentMeta): Promise<void> {
   const content = li.querySelector<HTMLElement>(".doc-stats-content");
   const file = li.querySelector<HTMLElement>(".doc-stats-file");
   if (!content || !file) return;
-  const when = new Date(d.updated).toLocaleString([], {
-    dateStyle: "medium",
-    timeStyle: "short",
-    hourCycle: "h23",
-  });
+  const when = formatLocalTime(new Date(d.updated));
   let details: Details;
   if (d.id === currentDoc.id) {
     details = detailsOf(getState());
@@ -466,7 +459,9 @@ async function confirmDelete(id: string): Promise<boolean> {
   } catch {
     empty = false;
   }
-  return empty || window.confirm(`Delete "${name}"? This cannot be undone.`);
+  return (
+    empty || confirmAction("Delete document", `Delete “${name}”? This cannot be undone.`, "Delete")
+  );
 }
 
 /** Moves a document one place up (-1) or down (+1) the list. */

@@ -8,7 +8,7 @@ tab, up to 2 MB.
 Editing the encoded token updates the header and payload. Editing the header or payload rebuilds
 the token and signs it again when a key that can sign is present. The algorithm is the header's
 `alg`; choosing another rewrites the header and signs again. Known header parameters and claims are
-explained at the end of their line, with `exp`, `nbf` and `iat` as local dates. Those notes are not
+explained at the end of their line, with `exp`, `nbf` and `iat` as local dates (`2026-10-13 14:30:15 GMT+2`). Those notes are not
 part of the JSON; Time opens on those claims to see them in every zone. A token pasted with a `Bearer` prefix, or wrapped over several lines, is made
 compact as it is pasted.
 

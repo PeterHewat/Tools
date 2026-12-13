@@ -102,17 +102,12 @@ export function blockedBy(project: Project, taskId: string): Task[] {
 }
 
 /**
- * What ticking `taskId` alone would make ready: the tasks not done for which it is the last task
- * not done that they come after, in the project's order. The same tasks the status line names
- * as unlocked once it is ticked.
+ * The tasks not done that need `taskId`, in the project's order: those its editor's Unlocks field
+ * holds, whether or not they need another task too. None once it is done.
  */
 export function unlocks(project: Project, taskId: string): Task[] {
-  const byId = lookup(project.tasks);
-  if (byId.get(taskId)?.doneAt !== null) return [];
-  return project.tasks.filter((t) => {
-    if (t.doneAt !== null || !t.after.includes(taskId)) return false;
-    return t.after.every((id) => id === taskId || byId.get(id)?.doneAt !== null);
-  });
+  if (project.tasks.find((t) => t.id === taskId)?.doneAt !== null) return [];
+  return project.tasks.filter((t) => t.doneAt === null && t.after.includes(taskId));
 }
 
 // ---- Links ----

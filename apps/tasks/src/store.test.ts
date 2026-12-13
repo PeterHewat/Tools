@@ -39,7 +39,7 @@ describe("stored records", () => {
 
   test("an empty store decodes to no projects (load then makes the first one)", () => {
     expect(decodeRecords([])).toEqual({ ok: true, projects: [] });
-    expect(emptyProject("x")).toEqual({ id: "x", name: "Tasks", tasks: [] });
+    expect(emptyProject("x")).toEqual({ id: "x", name: "My tasks", tasks: [] });
   });
 
   test("an import replaces the first project only while it is still untouched", () => {
@@ -47,7 +47,7 @@ describe("stored records", () => {
     // Deleted in another tab meanwhile: nothing to lose.
     expect(isReplaceable(undefined)).toBe(true);
     const task = { id: "a", title: "A", note: "", doneAt: null, after: [], tags: [] };
-    expect(isReplaceable(encodeRecord(project("t", "Tasks", [task])))).toBe(false);
+    expect(isReplaceable(encodeRecord(project("t", "My tasks", [task])))).toBe(false);
     expect(isReplaceable(encodeRecord(project("t", "Home")))).toBe(false);
     expect(isReplaceable({ v: 99, project: emptyProject("t") })).toBe(false);
   });

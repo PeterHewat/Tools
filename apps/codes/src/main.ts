@@ -24,6 +24,8 @@ import {
   bindSwitch,
   setOn,
   setPressed,
+  showUndo,
+  dropUndo,
   showMessage,
   splitAlpha,
   toHex,
@@ -760,11 +762,24 @@ onFileDrop(document.querySelector("main")!, (files) => {
 });
 
 byId("clear").addEventListener("click", () => {
-  for (const field of textFields(type())) field.value = "";
-  if (type() === "wifi") setOn(byId("hidden-network"), false);
+  const kind = type();
+  const cleared = textFields(kind).map((field) => [field, field.value] as const);
+  const hidden = checked("hidden-network");
+  for (const [field] of cleared) field.value = "";
+  if (kind === "wifi") setOn(byId("hidden-network"), false);
   update();
-  textFields(type())[0]?.focus();
+  cleared[0]?.[0].focus();
+  if (cleared.some(([, was]) => was.trim()))
+    showUndo("Content cleared", () => {
+      for (const [field, was] of cleared) field.value = was;
+      if (kind === "wifi") setOn(byId("hidden-network"), hidden);
+      input("type").value = kind;
+      update();
+      cleared[0][0].focus();
+    });
 });
+// Typed since a clear: Undo would write over it.
+for (const field of TYPES.flatMap(textFields)) field.addEventListener("input", dropUndo);
 byId("reset-design").addEventListener("click", () => {
   showDesign(DESIGN_DEFAULTS);
   drawLogos();

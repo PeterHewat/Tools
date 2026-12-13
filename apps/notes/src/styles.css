@@ -389,7 +389,7 @@ body.dragging::after {
 }
 
 /* A phone: one screen at a time, the list first (body[data-screen], set by app.ts). The bar reads
-   ‹, List, New note, Preview, "⋯", the theme switch and Help; Settings are in "⋯". */
+   ‹, New note, List, Preview, "⋯", the theme switch and Help; Settings are in "⋯". */
 @media (width < 600px) {
   .notes-views,
   .notes-settings-button {
@@ -399,6 +399,16 @@ body.dragging::after {
   .notes-preview-toggle,
   .notes-more-button {
     display: inline-flex;
+  }
+
+  /* New note first: the list's screen has no List button, and one that took New note's place as
+     the screen changed would be pressed by the second tap of a double tap. */
+  .notes-header > * {
+    order: 1;
+  }
+
+  .notes-header > :is(.ui-home, #new-button) {
+    order: 0;
   }
 
   .notes-list-pane {

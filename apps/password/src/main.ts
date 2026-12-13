@@ -262,7 +262,7 @@ function renderResults(): void {
 
       const spell = document.createElement("button");
       spell.type = "button";
-      spell.className = "ui-btn ui-btn--small password-spell-button";
+      spell.className = "ui-btn password-spell-button";
       spell.textContent = "Spell";
       spell.setAttribute("aria-expanded", "false");
       spell.setAttribute("aria-label", `Spell result ${i + 1}`);
@@ -284,6 +284,7 @@ function renderResults(): void {
       note.className = "password-row-message";
       note.setAttribute("role", "status");
 
+      let clearing = 0;
       copy.addEventListener("click", async () => {
         const copied = await copyText(result.text, copy);
         if (!copied) getSelection()?.selectAllChildren(code);
@@ -293,6 +294,9 @@ function renderResults(): void {
           note.dataset.error = String(!copied);
           note.textContent = copied ? "Copied" : "Copy blocked: the text is selected";
         }, 50);
+        // Over the text beside it, so it does not stay: as long as the button's own flash.
+        clearTimeout(clearing);
+        if (copied) clearing = window.setTimeout(() => (note.textContent = ""), 1000);
       });
       spell.addEventListener("click", () => {
         const open = spell.getAttribute("aria-expanded") !== "true";

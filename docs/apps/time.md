@@ -27,9 +27,12 @@ overlap, unavailable wins over preferred, and preferred over acceptable. A windo
 after its start runs past midnight; one that ends where it starts is the whole day. Weekly windows
 apply on the weekdays ticked; a date exception replaces the windows that start on that date, and
 with none the person is unavailable that day. A window is two lines: its days, with the button
-that removes it in the corner, then its hours and level. A person's card folds to their name and
-zone with the chevron at the end of its row; the red bin beside the chevron removes them, folded
-or not. A new person keeps business hours, preferred from 09:00 to 17:00 on weekdays; the first
+that removes it in the corner, then its hours and level. The button that adds a window or a date is
+in the heading over the list it adds to, so it stays in place as the list grows. A person's card
+folds to their name and zone with the chevron at the end of its row; the red bin beside the chevron
+removes them, folded or not. Removing a person, a window or a date shows the undo bar
+(`showUndo`), which puts it back where it was, and a second press within half a second removes
+nothing: the next row has moved up under the pointer. A new person keeps business hours, preferred from 09:00 to 17:00 on weekdays; the first
 visit opens on two such people, Alex in Paris and Sam in New York, who overlap for two hours.
 
 The search covers up to 31 days, from midnight to midnight in the zone the results are shown in,

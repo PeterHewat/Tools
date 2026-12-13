@@ -46,6 +46,7 @@
           type="button"
           class="ui-btn ui-icon-btn"
           id="help-toggle"
+          title="Help"
           aria-label="Help"
           aria-controls="help"
         >
@@ -74,7 +75,13 @@
             <h2 id="input-title"><label for="input">Time</label></h2>
             <span class="ui-note" id="input-note" role="status"></span>
             <button type="button" class="ui-btn ui-btn--small" id="now">Now</button>
-            <button type="button" class="ui-btn ui-icon-btn" id="input-clear" aria-label="Clear">
+            <button
+              type="button"
+              class="ui-btn ui-icon-btn"
+              id="input-clear"
+              title="Clear"
+              aria-label="Clear"
+            >
               <svg data-ui-icon="trash"></svg>
             </button>
           </div>
@@ -305,6 +312,7 @@
                   type="button"
                   class="ui-btn ui-icon-btn"
                   id="day-prev"
+                  title="Previous day"
                   aria-label="Previous day"
                 >
                   <svg data-ui-icon="chevron-right" class="time-flip"></svg></button
@@ -312,6 +320,7 @@
                   type="button"
                   class="ui-btn ui-icon-btn"
                   id="day-next"
+                  title="Next day"
                   aria-label="Next day"
                 >
                   <svg data-ui-icon="chevron-right"></svg>
@@ -474,6 +483,7 @@
               type="button"
               class="ui-btn ui-icon-btn"
               id="span-copy"
+              title="Copy calendar duration"
               aria-label="Copy calendar duration"
               disabled
             >
@@ -553,7 +563,8 @@
           <li>
             Weekly windows apply on the days ticked. A date exception replaces the windows that
             start on that date; with no windows, the person is unavailable that day. The chevron
-            beside a name folds or opens that person; the red bin removes them.
+            beside a name folds or opens that person; the red bin removes them, and Undo at the
+            bottom of the page puts them back.
           </li>
           <li>
             The whole call must fit, within the dates searched and from now on. On a night the

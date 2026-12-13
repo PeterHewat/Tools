@@ -47,6 +47,7 @@
           type="button"
           class="ui-btn ui-icon-btn"
           id="help-toggle"
+          title="Help"
           aria-label="Help"
           aria-controls="help"
         >
@@ -113,7 +114,9 @@
             <span id="strength-shown" aria-hidden="true"></span
             ><span class="password-sr" id="strength-said"></span>
           </p>
-          <button type="button" class="ui-btn ui-btn--small" id="generate">Generate</button>
+          <button type="button" class="ui-btn ui-btn--small ui-btn--primary" id="generate">
+            Generate
+          </button>
         </div>
         <div class="password-meter" id="meter" aria-hidden="true"><span></span></div>
         <p class="password-sr" id="results-status" role="status"></p>
@@ -214,7 +217,15 @@
               spellcheck="false"
               aria-describedby="symbol-note"
             />
-            <button type="button" class="ui-btn ui-btn--small" id="symbol-reset">Reset</button>
+            <button
+              type="button"
+              class="ui-btn ui-icon-btn"
+              id="symbol-reset"
+              title="Reset symbols"
+              aria-label="Reset symbols"
+            >
+              <svg data-ui-icon="reset" aria-hidden="true"></svg>
+            </button>
           </div>
           <span class="ui-note" id="symbol-note"></span>
         </div>
@@ -385,8 +396,8 @@
           <li>
             <b>Password</b> draws each character at random from the sets switched on. Symbols are
             yours to edit, for sites that refuse some: letters, digits and spaces typed there are
-            ignored, and each symbol counts once; <b>Reset</b> brings back all 32.
-            <b>Avoid look-alikes</b> leaves out <code>0 O o 1 I l |</code> from every set.
+            ignored, and each symbol counts once; <b>Reset symbols</b>, the round arrow, brings back
+            all 32. <b>Avoid look-alikes</b> leaves out <code>0 O o 1 I l |</code> from every set.
             <b>At least one of each</b> throws away a password missing any set and draws again, so
             every password allowed is equally likely. The last set left cannot be switched off.
           </li>

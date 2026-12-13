@@ -7,6 +7,7 @@ import {
   debounce,
   readDraft,
   registerServiceWorker,
+  formatLocalTime,
   showMessage,
   writeDraft,
 } from "@tools/ui";
@@ -242,26 +243,21 @@ function readJson(editor: Editor): InspectedPart {
   }
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  // On the 24-hour clock whatever the language, as across the site.
-  hourCycle: "h23",
-  timeZoneName: "short",
-});
+/** "GMT+1": the zone a claim's date is shown in, as it is at that moment. */
+const zoneName = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" });
+function claimDate(seconds: number): string {
+  const time = new Date(seconds * 1000);
+  const zone = zoneName.formatToParts(time).find((part) => part.type === "timeZoneName")?.value;
+  return `${formatLocalTime(time, true)} ${zone ?? ""}`.trim();
+}
 /** Says beside each known member what it means, with time claims as local dates. */
 function annotate(): void {
-  const format = (seconds: number) => dateFormat.format(new Date(seconds * 1000));
   for (const [editor, part] of [
     [header, "header"],
     [payload, "payload"],
   ] as const)
     editor.setNotes(
-      memberNotes(editor.text, part, format).map((member) => ({
+      memberNotes(editor.text, part, claimDate).map((member) => ({
         at: member.at,
         text: member.text,
         ...(member.problem ? { class: "cm-note-warn" } : {}),
