@@ -158,6 +158,8 @@ test("SVG asks in the site's own dialog before deleting a document", async ({ pa
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(count);
   await rows.nth(1).locator("[data-doc-delete]").click();
+  // The dialog opens once the document has been read.
+  await expect(dialog.getByRole("button", { name: "Delete" })).toBeFocused();
   // The drawing's own shortcuts are off meanwhile: Space presses the button.
   await page.keyboard.press("Space");
   await expect(dialog).toHaveCount(0);
