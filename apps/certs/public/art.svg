@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <style>
+    .ok { fill: #5fbf7f } .okl { stroke: #5fbf7f } .warn { fill: #d9a032 } .warnl { stroke: #d9a032 }
+    @media (prefers-color-scheme: light) {
+      .ok { fill: #237641 } .okl { stroke: #237641 } .warn { fill: #94650a } .warnl { stroke: #94650a }
+    }
+  </style>
+  <defs>
+    <linearGradient id="backdrop" x2="0" y2="1">
+      <stop stop-color="#5b8def" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#5b8def" stop-opacity=".04"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="320" fill="url(#backdrop)"/>
+  <g font-family="system-ui, sans-serif">
+    <!-- The chain: leaf, intermediate, root, each signed by the next. -->
+    <rect x="16.5" y="16.5" width="287" height="137" rx="9" fill="#8a93a8" fill-opacity=".10" stroke="#8a93a8" stroke-opacity=".35"/>
+    <text x="28" y="39" font-size="12" font-weight="600" fill="#8a90a0">Chain</text>
+    <path d="M17 49h286" stroke="#8a93a8" stroke-opacity=".3"/>
+    <g font-size="11">
+      <text x="28" y="72" fill="#4f86e8" font-weight="600">#1</text>
+      <text x="50" y="72" fill="#8a90a0">example.test</text>
+      <text x="292" y="72" fill="#8a90a0" text-anchor="end">signed by #2</text>
+      <text x="28" y="102" fill="#4f86e8" font-weight="600">#2</text>
+      <text x="50" y="102" fill="#8a90a0">Intermediate CA</text>
+      <text x="292" y="102" fill="#8a90a0" text-anchor="end">signed by #3</text>
+      <text x="28" y="132" fill="#4f86e8" font-weight="600">#3</text>
+      <text x="50" y="132" fill="#8a90a0">Root CA</text>
+      <text x="292" y="132" fill="#8a90a0" text-anchor="end">self-signed</text>
+      <path d="M36 78v14M36 108v14" stroke="#4f86e8" stroke-opacity=".6" stroke-width="1.5"/>
+    </g>
+    <!-- Checks, one a line, each with its state as a word. -->
+    <rect x="16.5" y="165.5" width="287" height="138" rx="9" fill="#8a93a8" fill-opacity=".10" stroke="#8a93a8" stroke-opacity=".35"/>
+    <text x="28" y="188" font-size="12" font-weight="600" fill="#8a90a0">Checks</text>
+    <path d="M17 198h286" stroke="#8a93a8" stroke-opacity=".3"/>
+    <g font-size="10" font-weight="600">
+      <rect x="28.5" y="209.5" width="44" height="17" rx="8.5" class="ok okl" fill-opacity=".12" stroke-opacity=".6"/>
+      <text x="50.5" y="221.5" class="ok" text-anchor="middle">Pass</text>
+      <rect x="28.5" y="239.5" width="44" height="17" rx="8.5" class="ok okl" fill-opacity=".12" stroke-opacity=".6"/>
+      <text x="50.5" y="251.5" class="ok" text-anchor="middle">Pass</text>
+      <rect x="28.5" y="269.5" width="60" height="17" rx="8.5" class="warn warnl" fill-opacity=".12" stroke-opacity=".6"/>
+      <text x="58.5" y="281.5" class="warn" text-anchor="middle">Warning</text>
+    </g>
+    <g font-size="11" fill="#8a90a0">
+      <text x="84" y="222">Signed by #2</text>
+      <text x="84" y="252">Valid until 2049-12-31</text>
+      <text x="100" y="282">SHA-1 signature</text>
+    </g>
+  </g>
+</svg>

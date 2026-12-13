@@ -4,12 +4,11 @@
  * chooses which before anything is shown. Convert and Duration both ask this.
  */
 
-import { formatClock } from "@tools/ui";
+import { formatClock, h } from "@tools/ui";
 import { formatDate } from "./lib/civil.js";
 import type { WallTime } from "./lib/civil.js";
 import { clockTime, formatMinutes, utcOffset } from "./lib/format.js";
 import { offsetAt, resolveWall } from "./lib/zone.js";
-import { h } from "./dom.js";
 
 export type Choice = "earlier" | "later";
 

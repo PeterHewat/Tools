@@ -1,6 +1,17 @@
 /** Duration: calendar age and elapsed time between two dates, either of which can be now. */
 
-import { bindSwitch, byId, copyText, isOn, parseClock, setOn, showMessage } from "@tools/ui";
+import {
+  bindSwitch,
+  byId,
+  copyButton,
+  copyText,
+  h,
+  isOn,
+  parseClock,
+  press,
+  setOn,
+  showMessage,
+} from "@tools/ui";
 import { dayNumber, parseDate } from "./lib/civil.js";
 import type { WallTime } from "./lib/civil.js";
 import { calendarSpan, describeSpan, nextAnniversary, totalIn } from "./lib/duration.js";
@@ -9,7 +20,6 @@ import { formatDay, readableDate, relativeTime } from "./lib/format.js";
 import { localZone, wallAt } from "./lib/zone.js";
 import { text } from "./app.js";
 import type { App, View } from "./app.js";
-import { copyButton, h, press } from "./dom.js";
 import { resolveShown } from "./resolution.js";
 import type { Choice } from "./resolution.js";
 import { bindZoneField } from "./zone-field.js";

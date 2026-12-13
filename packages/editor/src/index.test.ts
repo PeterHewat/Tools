@@ -19,6 +19,9 @@ describe("createEditor", () => {
     expect(ed.dom.querySelector(".cm-content")?.getAttribute("aria-readonly")).toBeNull();
     expect(ed.text).toBe('{"a":1}');
   });
+  test("the text is in the tab order, so a scrolling editor can be reached from the keyboard", () => {
+    expect(make("abc").dom.querySelector(".cm-content")?.getAttribute("tabindex")).toBe("0");
+  });
   test("holds and replaces the text", () => {
     const ed = make("abc");
     expect(ed.text).toBe("abc");

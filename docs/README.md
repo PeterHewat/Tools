@@ -24,7 +24,7 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Notes](apps/notes.md)       | Stable  | Write Markdown and keep a small collection of notes in this browser, with a live preview, search and .md export.                                          |
 | [Password](apps/password.md) | Stable  | Generate strong passwords, passphrases and PINs with your choice of length, characters and words.                                                         |
 | [Magnet](apps/magnet.md)     | Stable  | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
-| [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
+| [Certs](apps/certs.md)       | Stable  | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
 
 ## Shared groundwork and boundaries
 

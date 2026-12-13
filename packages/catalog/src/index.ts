@@ -215,6 +215,21 @@ export const APPS: readonly ToolsApp[] = [
     status: "stable",
     listed: true,
   },
+  {
+    slug: "certs",
+    name: "Certs",
+    title: "X.509 Certificate Inspector",
+    blurb:
+      "Inspect X.509 certificates, chains and signing requests, with each check labelled separately.",
+    icon: "M13 17H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6M8 8h8M8 11h4M17 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM15.5 18.3 15 22l2-1 2 1-.5-3.7",
+    tags: ["x509", "certificate", "tls", "pem", "csr", "developer"],
+    art: true,
+    compactHeader: false,
+    compactHome: 421,
+    jsBudget: { entryGzip: 158, totalGzip: 158 },
+    status: "stable",
+    listed: true,
+  },
 ];
 
 export function findApp(slug: string): ToolsApp | undefined {
