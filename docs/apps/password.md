@@ -1,13 +1,11 @@
 # Password
 
-Not built yet. Status and build order are on the [roadmap](../README.md).
-
 Generate strong passwords, passphrases and PINs in the browser, with their strength shown plainly.
 
 Catalog: slug `password`, name **Password**, `title: "Password Generator"`, blurb as on the
-roadmap, an icon path, tags (`password`, `passphrase`, `pin`, `generator`, `random`, `security`),
-`art: true`, `status: "beta"`, `listed: true`. `compactHeader` and `compactHome` are measured on
-the built app. Scaffold it with `bun run new-app password "Password"`.
+roadmap, a field of three asterisks as its icon, tags (`password`, `passphrase`, `pin`,
+`generator`, `random`, `security`), `art: true`, `compactHeader: 526` (no `compactHome`),
+`status: "stable"`, `listed: true`.
 
 Generated results never leave the page. The site's page-view beacon, which every page carries,
 reports the page's address and load timings, not its content. The word list is loaded from the
@@ -26,13 +24,15 @@ app makes no second call. The page is one column, at most about 720px wide, on e
 2. **Options** card for the current mode.
 
 Results come first in the DOM and on screen, so a phone opens on something to copy and the
-reading order matches what is seen. There is no reordering by CSS.
+reading order matches what is seen. There is no reordering by CSS. A script in the head reads the
+mode from the prefs, so a reload shows that mode's button pressed and its options from the first
+paint; the options cards are shown by `<html data-password-mode>`.
 
-Phone header, in levels measured on the built page (not guessed): first "‹ Tools Password"
-reduces to "‹" at the catalog's `compactHeader` (or drops "Tools" alone first at `compactHome`,
-if the measure calls for it); then the mode buttons become a `.ui-view-picker` select, as in JSON
-and Time. Cog, theme switch and Help stay in the bar at every width; nothing else needs a "⋯"
-menu.
+Phone header, in levels measured on the built page in Chromium and WebKit on Linux, with DejaVu
+Sans, the font `system-ui` falls back to on the CI runner and wider than most desktop fonts: the
+bar fits "‹ Tools Password" from 527px, so at 526px and below (`compactHeader`) it reduces to "‹". It needs 397px with the three mode buttons and 292px with the dropdown, so below 405px the
+mode buttons become a `.ui-view-picker` select, as in JSON and Time. The header is one row that
+never wraps. Cog, theme switch and Help stay in the bar at every width; nothing needs a "⋯" menu.
 
 ## Modes
 
@@ -52,7 +52,8 @@ A **chosen set** is one whose switch is on and which is not empty after the look
 Only chosen sets enter the size `n`, the count `K` of sets, the inclusion–exclusion sum and the
 "at least one of each" rule. The last chosen set cannot be switched off: its switch carries
 `aria-disabled="true"`, ignores presses while it does, and points `aria-describedby` at a short
-visible hint ("One set must stay on"), so keyboard and screen-reader users reach the reason. With
+visible hint ("One set must stay on", a `.ui-note` beside the card's heading, so nothing in the
+card moves when it shows), so keyboard and screen-reader users reach the reason. With
 no chosen set (symbols the only set on, and emptied), the results say "Choose at least one
 character set" and no strength is computed. With **At least one of each** on, the length minimum
 is the number of chosen sets, clamped like any other limit; with at most four sets the field's
@@ -62,16 +63,22 @@ the count of valid passwords is never 0.
 Symbols has an editable field holding the symbol set, default all 32 ASCII punctuation characters
 ``!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~``. It accepts printable ASCII other than letters, digits and
 space; anything else is ignored and the note beside it says so ("é and space ignored"), and
-duplicates count once. The note gives the count ("32 symbols"). Look-alikes are `0 O o 1 I l |`;
+duplicates count once. The note gives the count ("32 symbols"). **Reset** beside the field puts
+the 32 back; it is disabled while the field holds them, and leaves the focus in the field. Look-alikes are `0 O o 1 I l |`;
 with the switch on they are filtered out of every set when generating. The symbol field's text is
 left alone; its note says what was left out ("31 symbols (| left out as a look-alike)").
 
-**Passphrase.** Words 3–12 (default 6), drawn from the EFF large word list. Separator, a `.ui-seg`:
-hyphen (default), space, period, underscore. **Capitalise** (off) writes each word with a capital
-first letter. **Add a number** (off) appends one digit to one word, the word and the digit chosen
-at random (`correct-horse7-battery`). There is no "no separator" choice: words run together can be
-read more than one way, so the bits shown would be too high. The minimum stays 3 words (38.7 bits,
-labelled Weak) for sites with length caps.
+**Passphrase.** Words 3–12 (default 6), drawn from the EFF large word list. Separator, a `.ui-seg`
+of buttons named in words: **Hyphen** (default), **Space**, **Period**, **Underscore**, **None**.
+**Capitalise** (off) writes each word with a capital first letter. **Add a digit** (off) appends
+one digit to one word, the word and the digit chosen at random (`correct-horse7-battery`); each
+switch shows a sample beside its name (`Horse`, `horse7`). **None** runs the words together and
+always capitalises them (`CorrectHorse7Battery`): list words hold no capitals, so a capital starts
+each word and the passphrase is read only one way, with the same bits as a separator. While None
+is chosen, Capitalise shows on and is locked as the last password set is, pointing at "Capitals
+mark the words" beside the card's heading; another separator gives the switch back its own
+setting. Words run together without capitals are not offered: they can be read more than one way,
+so the bits shown would be too high. The minimum stays 3 words (38.7 bits, labelled Weak) for sites with length caps.
 
 **PIN.** Digits only, length 4–12 (default 6). The options card says a PIN is only as strong as
 the attempt limit of whatever checks it; the strength label calls it weak, which is true offline.
@@ -93,7 +100,7 @@ favours some passwords over others and its entropy is hard to state. The worst c
 4, all four sets, a single symbol) keeps about 1 draw in 100, so there is no attempt limit.
 
 A passphrase is `words` independent uniform picks from the list (repeats allowed), then, with
-**Add a number**, a uniform word position and a uniform digit. A PIN is `length` uniform digits.
+**Add a digit**, a uniform word position and a uniform digit. A PIN is `length` uniform digits.
 
 ## Strength
 
@@ -112,10 +119,12 @@ always agree.
   `log2Big(0n)` throws; the UI never calls it with 0, since the count over chosen sets is never 0.
   Defaults show 130.9 bits; without the rule, `20 · log2(94)` = 131.09, shown 131.0.
 - **Passphrase**: `words · log2(7776)` (12.92 bits a word, as `log2 7776` = 12.9248; 77.5 for six).
-  Capitalise adds 0 bits — it is the same for every word. Add a number adds `log2(10 · words)`,
+  Capitalise adds 0 bits — it is the same for every word. Add a digit adds `log2(10 · words)`,
   since each position and digit gives a different string: for six words 77.549 + 5.907 = 83.456,
-  shown 83.4. A few EFF words contain a hyphen; the ambiguity that adds with the hyphen separator
-  is far below the 0.1 shown and is ignored.
+  shown 83.4. Four EFF words contain a hyphen (`drop-down`, `felt-tip`, `t-shirt`, `yo-yo`);
+  none splits into two list words, so the hyphen separator adds no ambiguity. Run together
+  (None), every word starts with a capital and holds no other, so the words are found again
+  exactly and the bits are the same.
 - **PIN**: `L · log2(10)`.
 
 Labels, for an attacker making 10^12 guesses a second offline (a few current GPUs against a fast
@@ -125,8 +134,11 @@ full search), **Fair** 50 to below 72, **Strong** 72 to below 100 (about 75 year
 `--ok`, `--ok`; the label is always written, so colour is never the only cue. Help states the
 assumption.
 
-The bits and label follow the slider at every step, but the strength note announces only once the
-slider settles (`debounce`), not at every step.
+The note reads "130.9 bits, Very strong". The bits and label follow the slider at every step,
+but the strength note announces only once the slider settles, not at every step: its visible text
+is `aria-hidden`, and a visually hidden copy inside the same `role="status"` note is written at
+once for any other change, and 500ms after the slider stops (`debounce`), whether it moves by
+pointer or by arrow keys.
 
 ## Results
 
@@ -137,23 +149,27 @@ own small message element. Results are never form fields, so password managers d
 save them. Generate draws a fresh set, and so does changing the count; the page draws one on every
 load.
 
-With **Colour characters** on (Settings, default on), digits take `--accent` and symbols
-`--violet`; letters stay `--text`. Turning it on or off re-renders the results without drawing
-new ones. Colour is an aid, not the only cue: Spell writes the result out below the row, as text a
-screen reader reads item by item. A password or PIN is spelt character by character ("capital A,
-b, seven, hash"); a passphrase word by word ("Correct, hyphen, horse, seven, …"). Spell is a toggle
-with `aria-expanded`, closed by default, and closes when the results change.
+With **Colour characters** on (Settings, default on), digits take `--accent` and symbols `--violet`;
+letters stay `--text`. Turning it on or off recolours the results in place, without drawing new ones; an open Spell and
+a row's message stay. Colour
+is an aid, not the only cue: Spell writes the result out below the row, as an `<ol>` a screen reader
+reads item by item, each item drawn as a small box. A password or PIN is spelt character by
+character ("capital A, b, seven, hash"); a passphrase word by word ("Correct, hyphen, horse, seven,
+…"). Spell is a toggle with `aria-expanded`, closed by default, and closes when the results change.
 
 The results list is not a live region: generating does not read every password aloud. Instead
-Generate announces "5 new passwords" (or passphrases, PINs) in the results' status element. The
+Generate announces "5 new passwords" (or passphrases, PINs) in the results' status element,
+visually hidden, written a moment after it is cleared so a second press is announced again. An
+option change clears it. The
 strength note is `role="status"` too.
 
-Copy writes the plain text with the Clipboard API. Its outcome goes in that row's message element
-("Copied", or, when the browser refuses, "Copy blocked: the text is selected", with the result
-selected). The message clears on the next generate; the strength note is never overwritten. The
-app does not clear the clipboard later: a page cannot clear it once closed or in the background,
-cannot tell whether the clipboard still holds its text, and clipboard managers keep their own
-history. Help says so rather than promising it.
+Copy writes the plain text with the Clipboard API. Its button is named for its row ("Copy result
+2"), and so is Spell, so a screen reader can tell the rows' buttons apart. Its outcome goes in that
+row's message element ("Copied", or, when the browser refuses, "Copy blocked: the text is selected",
+with the result selected). The message clears on the next generate; the strength note is never
+overwritten. The app does not clear the clipboard later: a page cannot clear it once closed or in
+the background, cannot tell whether the clipboard still holds its text, and clipboard managers keep
+their own history. Help says so rather than promising it.
 
 ## What is kept
 
@@ -170,7 +186,7 @@ type, and clamped to the limits above:
 | `avoidLookAlikes`                  | boolean                                   | false      |
 | `eachSet`                          | boolean                                   | true       |
 | `words`                            | integer 3–12                              | 6          |
-| `separator`                        | `"-"` \| `" "` \| `"."` \| `"_"`          | `-`        |
+| `separator`                        | `"-"` \| `" "` \| `"."` \| `"_"` \| `""`  | `-`        |
 | `capitalise` `number`              | boolean                                   | false      |
 | `pinLength`                        | integer 4–12                              | 6          |
 | `count`                            | 1 \| 5 \| 10                              | 5          |
@@ -182,24 +198,27 @@ memory. There is no draft (`writeDraft` is not used), nothing in the URL or hist
 the title, and nothing in IndexedDB or the service worker's cache, which holds only the app's
 files.
 
-`tools.password.prefs` joins the saved-formats list in AGENTS.md only when Password is released
-(stable). While it is beta it has no migration: a stored format it cannot read fails closed, and
-the person is told to clear the app's storage.
+Password is released, so `tools.password.prefs` is on AGENTS.md's saved-formats list: it is read
+field by field with defaults, so nothing in it fails to open today, and a later change that cannot
+be read that way adds a version and reads the shape before it.
 
 ## Word list
 
 The [EFF large word list](https://www.eff.org/dice) (7776 words, lowercase), © Electronic Frontier
 Foundation, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). It is checked in as
-`src/lib/eff-large.ts`, one newline-joined string with the dice numbers removed, split into an
-array at load. Its header is a `/*! … */` legal comment giving the source URL, the licence and the
-SHA-256 of the file it came from, so it survives minification; the build is checked to keep it in
-the emitted chunk. A `.ts` module rather than a `.txt` with `?raw`, so Bun's tests and Vite both
-read it unchanged. About 62 KB raw and roughly 20–25 KiB gzip.
+`src/lib/eff-large.ts`, one newline-joined string with the dice numbers removed, split into an array
+at load. Its header is a `/*! … */` legal comment giving the source URL, the licence and the SHA-256
+of the file it came from (`addd3553…903e`). Vite 8 strips legal comments when it minifies, so
+`toolsApp` in `@tools/ui/vite` keeps them for every app (`build.rolldownOptions.output.comments.legal`),
+which leaves the other apps' bundles unchanged since none of their code carries one. A `.ts` module rather than a `.txt` with `?raw`, so Bun's tests and
+Vite both read it unchanged. The chunk is 62.5 KB raw and 25.1 KiB gzip.
 
 It is loaded with `import("./lib/words.js")` the first time Passphrase is shown, so Password and
 PIN never parse it. Vite emits it as its own chunk, which the site worker precaches with every
 other file, so it works offline after one visit. While it loads, the results say "Loading word
-list…"; if it fails, they say so with a Retry button.
+list…"; if it fails, they say so with a Retry button, which moves focus to Generate as it hides.
+Generate tries the load again too. The message is `role="status"`, as is "Choose at least one
+character set".
 
 ## Help
 
@@ -214,15 +233,19 @@ licence.
 
 - `main.ts` — wiring: header, menu, Help, events, rendering.
 - `prefs.ts` — `readPrefs` / `writePrefs` for `tools.password.prefs`, over `readStored` /
-  `writeStored`.
+  `writeStored`; `parsePrefs` holds the field-by-field reading, for tests.
 - `styles.css` — the app's styles, the range slider among them.
 - `lib/random.ts` — `createSource(fill)`, the buffered reader; `randomBelow(n, source)` with the
   rejection rule.
 - `lib/charsets.ts` — the four sets, look-alikes, `parseSymbols(text)` → set plus ignored chars,
   `chosenSets(options)`.
-- `lib/password.ts` — `generatePassword`, `passwordEntropy` (inclusion–exclusion), `generatePin`,
-  `pinEntropy`.
-- `lib/passphrase.ts` — `generatePassphrase(words, options, source)`, `passphraseEntropy`.
+- `lib/password.ts` — `generatePassword(sets, length, eachSet, source)`,
+  `countPasswords(sizes, length, eachSet)` (inclusion–exclusion, in `BigInt`), `passwordEntropy`,
+  `generatePin`, `pinEntropy`.
+- `lib/passphrase.ts` — `generatePassphrase(list, options, source)`, which returns the words as
+  written (capitalised, one with its digit) for the caller to join and for Spell;
+  `passphraseEntropy(words, number)`, which needs only the list's size, so the strength shows
+  before the list has loaded.
 - `lib/entropy.ts` — `log2Big`, rounding down to 0.1, `strengthLabel(shownBits)`.
 - `lib/spell.ts` — character names and word-by-word reading for Spell.
 - `lib/words.ts` — splits `eff-large.ts` into the array; the lazy entry.
@@ -240,21 +263,28 @@ licence.
   critical value; every generated password uses only chosen, non-look-alike characters and has
   the right length.
 - `passphrase`: 7776 unique words, each `[a-z-]+`; entropy values (six words with a number shows
-  83.4); Add a number puts exactly one digit at the end of one word; separators and capitals as
-  chosen.
+  83.4); Add a digit puts exactly one digit at the end of one word; separators and capitals as
+  chosen; words run together always have their capitals and split back into the words drawn.
 - `prefs`: missing, wrong-typed and out-of-range fields read as their defaults or clamped.
 - `entropy`: `log2Big` matches `Math.log2` where both are exact, and for `2^1000`; `log2Big(0n)`
   throws; rounding down shows 120 as 120.0 and 131.09 as 131.0; labels at each threshold.
+- `spell`: characters and words named, every default symbol has a name.
 - `catalog.test.ts` like the other apps.
+- Browser (`tests/browser/password.spec.ts`, Chromium and WebKit): defaults and their strength,
+  Generate's announcement, the length field's marking and clamping, the locked last set (its hint moves nothing) and an
+  emptied symbol set, the symbol note and Reset, Passphrase (list loaded lazily, a digit, separators,
+  None and its locked capitals, Spell), a word list that fails to load and Retry, PIN, Settings, Copy and a refused
+  copy, the mode from the first paint, the header from 320px to 1280px with no sideways scroll,
+  and axe (WCAG A/AA) in both themes in every mode, with Settings and Help open and on a phone.
 
 There is no chi-square over real draws at `n` = 94 or 7776: modulo bias there is about 2^-25, far
 too small to detect, so such a test would only test `getRandomValues`.
 
 ## Budget
 
-Estimated: entry about 8 KiB gzip (no dependencies beyond `@tools/ui`), word chunk about 25 KiB.
-Set `jsBudget` to the measured sizes plus a small margin at the first build, roughly
-`{ entryGzip: 10, totalGzip: 36 }`; `totalGzip` counts the word chunk.
+Measured by the build's budget check: entry 8.7 KiB gzip (no dependencies beyond `@tools/ui`),
+word chunk 25.1 KiB, total 33.8 KiB. `jsBudget` is `{ entryGzip: 10, totalGzip: 36 }`: the budget check
+counts the word chunk in `totalGzip` only, since the page does not preload it.
 
 ## Out of scope
 
@@ -277,8 +307,13 @@ the network); checking a typed password's strength; other languages' word lists;
 - **No clipboard auto-clear**: the browser cannot keep that promise, so none is made.
 - **Symbols are editable, letters and digits are not**: sites that refuse some symbols are the
   common case; a full custom alphabet is in Later.
-- **No separator-less passphrases**, and capitals counted as 0 bits: the number shown is never
-  higher than the real one.
+- **Words run together only with capitals**, and capitals counted as 0 bits: the number shown is
+  never higher than the real one. Run together in lower case, `notable` could be `no` + `table`;
+  with a capital starting each word it can be read one way only.
+- **Lock hints beside the heading**: a hint shown under the switches moved everything below it;
+  beside the card's heading it takes room that is already there.
+- **"Add a digit", with samples**: "Add a number" did not say how much or where; one digit at the
+  end of one word, shown as `horse7`, does.
 - **Results first, one column**: the result is what is wanted; the options are a few switches.
 - **No claim of zero network requests**: every page carries the site's analytics beacon, so the
   promise is narrower and true — results never leave the page, and the beacon sees no content.
@@ -300,8 +335,10 @@ the network); checking a typed password's strength; other languages' word lists;
   read, so the reason would be hidden from keyboard and screen-reader users.
 - **Look-alikes filtered when generating**: rewriting the symbol field would lose what was typed
   when the switch is turned off again; the note says what was left out.
-- **Credit in a legal comment**: a `/*! … */` comment survives minification, so the shipped chunk
-  carries the licence notice as well as Help.
+- **Credit in a legal comment, kept site-wide**: a `/*! … */` comment kept through minification
+  means the shipped chunk carries the licence notice as well as Help. The option lives in
+  `toolsApp` rather than in a custom `vite.config.ts`, so every app's config stays the one line
+  AGENTS.md asks for.
 - **Title "Password Generator"**: Codec and Digests carry descriptive titles, and "Password" alone
   could suggest a manager or a checker.
 - **Tests that can fail for the app's own faults**: a fixed-source rejection test and a small
@@ -336,6 +373,19 @@ the network); checking a typed password's strength; other languages' word lists;
   drawing one is negligible.
 - **Word list as one string**: one newline-joined string parses faster and minifies smaller than
   an array literal of 7776 strings; it is split at load.
+- **No `compactHome`**: dropping "Tools" alone would keep the name for a band of only about 38px
+  (489–526px); one step is simpler and loses little.
+- **Prefs have no version yet**: read field by field, a field that cannot be read takes its
+  default and the rest are kept, so nothing fails to open. Released, the first change that cannot
+  be read that way adds a version and reads the unversioned shape as the one before it.
+- **Generators take the chosen sets**: the page works them out once for the count, the locks and
+  the draw; the brute-force tests pass small sets of their own.
+- **The passphrase generator returns its words**: EFF words such as `yo-yo` hold a hyphen, so
+  splitting the joined text would be ambiguous for Spell.
+- **Separators named in words**: a lone "-" or "." is hard to read on a small button, and the name
+  is what a screen reader says.
+- **Row buttons name their row**: five buttons all called "Copy" cannot be told apart by a screen
+  reader.
 
 ## Later
 

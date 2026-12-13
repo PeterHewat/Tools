@@ -92,6 +92,14 @@
         "@tools/ui": "workspace:*",
       },
     },
+    "apps/password": {
+      "name": "@tools/password",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tools/catalog": "workspace:*",
+        "@tools/ui": "workspace:*",
+      },
+    },
     "apps/svg": {
       "name": "@tools/svg",
       "version": "0.0.0",
@@ -315,6 +323,8 @@
     "@tools/jwt": ["@tools/jwt@workspace:apps/jwt"],
 
     "@tools/notes": ["@tools/notes@workspace:apps/notes"],
+
+    "@tools/password": ["@tools/password@workspace:apps/password"],
 
     "@tools/svg": ["@tools/svg@workspace:apps/svg"],
 

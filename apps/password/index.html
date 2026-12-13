@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <!-- Runs while the head is parsed, from the settings: a reload shows the mode last used, and
+         its options, from the first paint rather than a moment after. main.ts keeps it. -->
+    <script>
+      try {
+        var mode = JSON.parse(localStorage.getItem("tools.password.prefs") || "{}").mode;
+        if (mode === "passphrase" || mode === "pin")
+          document.documentElement.setAttribute("data-password-mode", mode);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <!-- "‹ Tools" and the name are written in at build time, from the catalog. -->
+    <header class="ui-header password-header" data-tools-header>
+      <div class="ui-seg password-modes" role="group" aria-label="Mode">
+        <button type="button" class="ui-btn" data-mode="password" aria-pressed="true">
+          Password</button
+        ><button type="button" class="ui-btn" data-mode="passphrase" aria-pressed="false">
+          Passphrase</button
+        ><button type="button" class="ui-btn" data-mode="pin" aria-pressed="false">PIN</button>
+      </div>
+      <!-- The same choice on a phone, where three buttons would not fit beside the others. -->
+      <div class="ui-view-picker">
+        <select class="ui-view-select" id="mode-select" aria-label="Mode">
+          <option value="password">Password</option>
+          <option value="passphrase">Passphrase</option>
+          <option value="pin">PIN</option>
+        </select>
+        <svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+      </div>
+      <div class="ui-header-end">
+        <button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="settings-button"
+          title="Settings"
+          aria-label="Settings"
+        >
+          <svg data-ui-icon="settings" aria-hidden="true"></svg></button
+        ><button type="button" class="ui-btn ui-icon-btn ui-theme-toggle" id="theme-toggle"></button
+        ><button
+          type="button"
+          class="ui-btn ui-icon-btn"
+          id="help-toggle"
+          aria-label="Help"
+          aria-controls="help"
+        >
+          <svg data-ui-icon="help"></svg>
+        </button>
+        <div class="ui-menu" id="settings" aria-label="Settings">
+          <div class="ui-menu-label">Results</div>
+          <div class="ui-menu-row">
+            <span>How many</span>
+            <div class="ui-seg equal" role="group" aria-label="How many results">
+              <button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-count="1"
+                aria-pressed="false"
+              >
+                1</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-count="5"
+                aria-pressed="true"
+              >
+                5</button
+              ><button
+                type="button"
+                class="ui-btn ui-btn--small"
+                data-count="10"
+                aria-pressed="false"
+              >
+                10
+              </button>
+            </div>
+          </div>
+          <div class="ui-menu-row">
+            <span>Colour characters</span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="colour"
+              role="switch"
+              aria-checked="true"
+              aria-label="Colour characters"
+            ></button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <!-- The mode the head chose, pressed in the header from the first paint too. -->
+    <script>
+      (function (mode) {
+        var buttons = document.querySelectorAll(".password-modes [data-mode]");
+        for (var i = 0; i < buttons.length; i++)
+          buttons[i].setAttribute("aria-pressed", String(buttons[i].dataset.mode === mode));
+        document.getElementById("mode-select").value = mode;
+      })(document.documentElement.getAttribute("data-password-mode") || "password");
+    </script>
+
+    <main class="ui-workbench password">
+      <section class="ui-card password-results" aria-labelledby="results-title">
+        <div class="ui-row">
+          <h2 id="results-title">Results</h2>
+          <p class="ui-note password-strength" id="strength" role="status">
+            <span id="strength-shown" aria-hidden="true"></span
+            ><span class="password-sr" id="strength-said"></span>
+          </p>
+          <button type="button" class="ui-btn ui-btn--small" id="generate">Generate</button>
+        </div>
+        <div class="password-meter" id="meter" aria-hidden="true"><span></span></div>
+        <p class="password-sr" id="results-status" role="status"></p>
+        <div class="password-empty" id="results-message" hidden>
+          <span id="results-message-text" role="status"></span>
+          <button type="button" class="ui-btn ui-btn--small" id="retry" hidden>Retry</button>
+        </div>
+        <ul class="password-list" id="results" aria-labelledby="results-title"></ul>
+      </section>
+
+      <section
+        class="ui-card password-options"
+        id="options-password"
+        aria-labelledby="password-options-title"
+      >
+        <div class="ui-row">
+          <h2 id="password-options-title">Password options</h2>
+          <p class="ui-note" id="set-hint" hidden>One set must stay on</p>
+        </div>
+        <div class="password-length">
+          <label for="length">Length</label>
+          <input
+            type="range"
+            id="length-range"
+            min="4"
+            max="128"
+            value="20"
+            aria-label="Length"
+            autocomplete="off"
+          />
+          <input
+            class="ui-input"
+            type="number"
+            id="length"
+            min="4"
+            max="128"
+            value="20"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="password-switches">
+          <label class="password-switch" for="set-lower"
+            ><span>Lowercase <span class="password-sample">a–z</span></span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="set-lower"
+              data-set="lower"
+              role="switch"
+              aria-checked="true"
+            ></button
+          ></label>
+          <label class="password-switch" for="set-upper"
+            ><span>Uppercase <span class="password-sample">A–Z</span></span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="set-upper"
+              data-set="upper"
+              role="switch"
+              aria-checked="true"
+            ></button
+          ></label>
+          <label class="password-switch" for="set-digits"
+            ><span>Digits <span class="password-sample">0–9</span></span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="set-digits"
+              data-set="digits"
+              role="switch"
+              aria-checked="true"
+            ></button
+          ></label>
+          <label class="password-switch" for="set-symbols"
+            ><span>Symbols</span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="set-symbols"
+              data-set="symbols"
+              role="switch"
+              aria-checked="true"
+            ></button
+          ></label>
+        </div>
+        <div class="password-symbols">
+          <label for="symbol-set">Symbols to use</label>
+          <div class="password-symbol-field">
+            <input
+              class="ui-input"
+              type="text"
+              id="symbol-set"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-describedby="symbol-note"
+            />
+            <button type="button" class="ui-btn ui-btn--small" id="symbol-reset">Reset</button>
+          </div>
+          <span class="ui-note" id="symbol-note"></span>
+        </div>
+        <div class="password-switches">
+          <label class="password-switch" for="avoid-look-alikes"
+            ><span>Avoid look-alikes <span class="password-sample">0 O o 1 I l |</span></span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="avoid-look-alikes"
+              role="switch"
+              aria-checked="false"
+            ></button
+          ></label>
+          <label class="password-switch" for="each-set"
+            ><span>At least one of each</span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="each-set"
+              role="switch"
+              aria-checked="true"
+            ></button
+          ></label>
+        </div>
+      </section>
+
+      <section
+        class="ui-card password-options"
+        id="options-passphrase"
+        aria-labelledby="passphrase-options-title"
+      >
+        <div class="ui-row">
+          <h2 id="passphrase-options-title">Passphrase options</h2>
+          <p class="ui-note" id="capitalise-hint" hidden>Capitals mark the words</p>
+        </div>
+        <div class="password-length">
+          <label for="words">Words</label>
+          <input
+            type="range"
+            id="words-range"
+            min="3"
+            max="12"
+            value="6"
+            aria-label="Words"
+            autocomplete="off"
+          />
+          <input
+            class="ui-input"
+            type="number"
+            id="words"
+            min="3"
+            max="12"
+            value="6"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="password-separator">
+          <span id="separator-label">Separator</span>
+          <div class="ui-seg" role="group" aria-labelledby="separator-label">
+            <button
+              type="button"
+              class="ui-btn ui-btn--small"
+              data-separator="-"
+              aria-pressed="true"
+            >
+              Hyphen</button
+            ><button
+              type="button"
+              class="ui-btn ui-btn--small"
+              data-separator=" "
+              aria-pressed="false"
+            >
+              Space</button
+            ><button
+              type="button"
+              class="ui-btn ui-btn--small"
+              data-separator="."
+              aria-pressed="false"
+            >
+              Period</button
+            ><button
+              type="button"
+              class="ui-btn ui-btn--small"
+              data-separator="_"
+              aria-pressed="false"
+            >
+              Underscore</button
+            ><button
+              type="button"
+              class="ui-btn ui-btn--small"
+              data-separator=""
+              aria-pressed="false"
+            >
+              None
+            </button>
+          </div>
+        </div>
+        <div class="password-switches">
+          <label class="password-switch" for="capitalise"
+            ><span>Capitalise <span class="password-sample">Horse</span></span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="capitalise"
+              role="switch"
+              aria-checked="false"
+            ></button
+          ></label>
+          <label class="password-switch" for="add-number"
+            ><span>Add a digit <span class="password-sample">horse7</span></span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="add-number"
+              role="switch"
+              aria-checked="false"
+            ></button
+          ></label>
+        </div>
+      </section>
+
+      <section
+        class="ui-card password-options"
+        id="options-pin"
+        aria-labelledby="pin-options-title"
+      >
+        <div class="ui-row"><h2 id="pin-options-title">PIN options</h2></div>
+        <div class="password-length">
+          <label for="pin-length">Length</label>
+          <input
+            type="range"
+            id="pin-length-range"
+            min="4"
+            max="12"
+            value="6"
+            aria-label="PIN length"
+            autocomplete="off"
+          />
+          <input
+            class="ui-input"
+            type="number"
+            id="pin-length"
+            min="4"
+            max="12"
+            value="6"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <p class="password-about">
+          A PIN is only as strong as the attempt limit of whatever checks it: a card or phone that
+          locks after a few wrong tries makes six digits enough. Offline, where guesses are not
+          limited, any PIN is weak.
+        </p>
+      </section>
+    </main>
+
+    <aside class="ui-dock" id="help" aria-label="Help" hidden>
+      <div class="ui-dock-head"><h2 class="ui-dock-title">Help</h2></div>
+      <div class="ui-dock-body ui-help">
+        <div data-tools-about></div>
+        <h3>Modes</h3>
+        <ul>
+          <li>
+            <b>Password</b> draws each character at random from the sets switched on. Symbols are
+            yours to edit, for sites that refuse some: letters, digits and spaces typed there are
+            ignored, and each symbol counts once; <b>Reset</b> brings back all 32.
+            <b>Avoid look-alikes</b> leaves out <code>0 O o 1 I l |</code> from every set.
+            <b>At least one of each</b> throws away a password missing any set and draws again, so
+            every password allowed is equally likely. The last set left cannot be switched off.
+          </li>
+          <li>
+            <b>Passphrase</b> draws words at random from a list of 7776, repeats allowed.
+            <b>Capitalise</b> gives every word a capital first letter; <b>Add a digit</b> puts one
+            digit, 0 to 9, at the end of one word (<code>horse7</code>), both chosen at random.
+            <b>None</b> runs the words together, always with their capitals: list words have none of
+            their own, so each capital starts a word and the passphrase is read only one way.
+            Without them, words run together could be read more than one way, and the strength shown
+            would be too high.
+          </li>
+          <li>
+            <b>PIN</b> draws digits only. No pattern such as <code>123456</code> is left out:
+            leaving any out would make PINs weaker, and drawing one is very unlikely.
+          </li>
+          <li>
+            Changing an option draws new results at once; <b>Generate</b> draws a fresh set. Each
+            mode keeps its own options. Settings (the cog) choose how many results to show and
+            whether digits and symbols are coloured.
+          </li>
+          <li>
+            Copy puts a result on the clipboard; a click on it selects the whole of it.
+            <b>Spell</b> writes it out a character at a time (a passphrase a word at a time), to
+            read aloud or type on another device.
+          </li>
+        </ul>
+        <h3>Strength</h3>
+        <ul>
+          <li>
+            Strength is worked out from the options, not from the text: it is what someone who knows
+            exactly how the results were made would have to search. So it is the same for every
+            result, and shown once. It is rounded down, never up.
+          </li>
+          <li>
+            The labels assume an attacker making a million million (10<sup>12</sup>) guesses a
+            second offline: a few current graphics cards against a fast, unsalted hash such as MD5
+            or NTLM. <b>Weak</b> is under 50 bits (found in under 10 minutes on average),
+            <b>Fair</b> under 72, <b>Strong</b> under 100 (about 75 years on average at 72), and
+            <b>Very strong</b> from 100. A site that limits attempts, or stores passwords with a
+            slow hash, is far harder to attack than this.
+          </li>
+          <li>
+            A passphrase word is worth 12.92 bits. Capitals add nothing, since every word has one; a
+            digit adds a few bits for its place and its value.
+          </li>
+          <li>
+            A password you type cannot be checked here: an honest estimate needs a large model of
+            the patterns people use, and a guess from the kinds of characters alone overstates it.
+          </li>
+        </ul>
+        <h3>Privacy</h3>
+        <ul>
+          <li>
+            Results are drawn in this page with the browser's cryptographic random generator. They
+            are not kept anywhere, not in this browser and not in the address, and never leave the
+            page. Only the options are remembered, in this browser.
+          </li>
+          <li>
+            The word list is loaded from this site, the first time Passphrase is shown, and kept for
+            offline use with the rest of the site.
+          </li>
+          <li>
+            Like every page on this site, this one reports a page view: the page's address and how
+            long it took to load, never what is on it.
+          </li>
+          <li>
+            The clipboard is not cleared later: a page cannot clear it once it is closed or in the
+            background, and clipboard managers keep their own history. Clear it yourself if others
+            use this device.
+          </li>
+        </ul>
+        <h3>Credits</h3>
+        <p>
+          Passphrases use the
+          <a href="https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt"
+            >EFF large word list</a
+          >, dice numbers removed, © Electronic Frontier Foundation, under
+          <a href="https://creativecommons.org/licenses/by/3.0/us/">CC BY 3.0 US</a>.
+        </p>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

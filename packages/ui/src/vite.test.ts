@@ -38,6 +38,11 @@ describe("toolsApp", () => {
     expect(config.build?.outDir).toBe("../../dist/svg");
     expect(config.base).toEndWith("/svg/");
   });
+
+  test("keeps legal comments, so a bundled work keeps the credit its licence asks for", () => {
+    const output = toolsApp("password").build?.rolldownOptions?.output;
+    expect(Array.isArray(output) ? undefined : output?.comments).toEqual({ legal: true });
+  });
 });
 
 describe("page head", () => {

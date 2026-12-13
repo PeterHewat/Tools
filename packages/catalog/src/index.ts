@@ -188,6 +188,20 @@ export const APPS: readonly ToolsApp[] = [
     status: "stable",
     listed: true,
   },
+  {
+    slug: "password",
+    name: "Password",
+    title: "Password Generator",
+    blurb:
+      "Generate strong passwords, passphrases and PINs with your choice of length, characters and words.",
+    icon: "M2 7h20v10H2zM7 10v4m-1.7-3 3.4 2m-3.4 0 3.4-2M12 10v4m-1.7-3 3.4 2m-3.4 0 3.4-2M17 10v4m-1.7-3 3.4 2m-3.4 0 3.4-2",
+    tags: ["password", "passphrase", "pin", "generator", "random", "security"],
+    art: true,
+    compactHeader: 526,
+    jsBudget: { entryGzip: 10, totalGzip: 36 },
+    status: "stable",
+    listed: true,
+  },
 ];
 
 export function findApp(slug: string): ToolsApp | undefined {

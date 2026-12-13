@@ -48,7 +48,14 @@ export function toolsApp(slug: string): UserConfig {
     appType: "mpa",
     define: siteDefine(),
     plugins: [pageHead(() => app), appHeader(() => app), pageIcons()],
-    build: { outDir: `../../dist/${slug}`, emptyOutDir: true, target: "es2022" },
+    build: {
+      outDir: `../../dist/${slug}`,
+      emptyOutDir: true,
+      target: "es2022",
+      // Keep `/*! … */` licence comments, which minifying strips by default: a bundled work whose
+      // licence asks for credit where it is shared (Password's EFF word list) keeps it.
+      rolldownOptions: { output: { comments: { legal: true } } },
+    },
   };
 }
 
