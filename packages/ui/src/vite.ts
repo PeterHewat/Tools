@@ -178,12 +178,16 @@ function sitePages(): Plugin {
   };
 }
 
+/** Chrome reads this many shortcuts, and warns in the console of any after them. */
+const MAX_SHORTCUTS = 10;
+
 /**
  * The site's web app manifest, served at its root. Installed from any page, it is this one app:
  * it opens on the index, and every tool is inside its scope, so moving between them never
- * leaves it for the browser. Each listed tool is a shortcut (a long press on the launcher icon).
+ * leaves it for the browser. The first listed tools are shortcuts (a long press on the
+ * launcher icon).
  */
-export function manifestFor(apps: readonly ToolsApp[] = listedApps()): Record<string, unknown> {
+export function manifestFor(apps: readonly ToolsApp[] = listedApps()) {
   const svgIcon = (src: string) => ({ src, sizes: "any", type: "image/svg+xml", purpose: "any" });
   return {
     id: ".",
@@ -196,7 +200,7 @@ export function manifestFor(apps: readonly ToolsApp[] = listedApps()): Record<st
     background_color: SITE.themeColor,
     theme_color: SITE.themeColor,
     icons: [svgIcon(ICON)],
-    shortcuts: apps.map((a) => ({
+    shortcuts: apps.slice(0, MAX_SHORTCUTS).map((a) => ({
       name: a.name,
       description: a.blurb,
       url: `${a.slug}/`,
