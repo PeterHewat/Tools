@@ -213,11 +213,34 @@ test("JWT cleans pasted tokens, keeps unreadable headers, and guards keys and en
   await expect(page.locator("#signature-state")).toHaveText("Signature verified");
 });
 
+test("JWT's buttons stay put when the checks under the keys appear, so a press is not lost", async ({
+  page,
+}) => {
+  await page.goto("/Tools/jwt/");
+  await expect(page.locator("#signature-state")).toHaveText("Signature verified");
+  // Every place the button takes once the key is in, frame by frame, until its check shows.
+  const places = await page.evaluate(async () => {
+    const get = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    const algorithm = get("#algorithm") as HTMLSelectElement;
+    algorithm.value = "RS256";
+    algorithm.dispatchEvent(new Event("change", { bubbles: true }));
+    const seen = new Set<number>();
+    while (!get("#private-check").textContent) {
+      await new Promise(requestAnimationFrame);
+      if ((get("#private-key") as HTMLTextAreaElement).value)
+        seen.add(Math.round(get("#generate-key").getBoundingClientRect().y + scrollY));
+    }
+    return [...seen];
+  });
+  expect(places).toHaveLength(1);
+});
+
 for (const edit of ["key", "algorithm"] as const) {
   test(`JWT discards pending key generation after editing the ${edit}`, async ({ page }) => {
     await page.goto("/Tools/jwt/");
     await page.locator("#algorithm").selectOption("RS256");
-    await expect(page.locator("#private-key")).toHaveValue(/BEGIN PRIVATE KEY/);
+    // The new pair's own check: "Signature verified" already stood for the sample token.
+    await expect(page.locator("#private-check")).toHaveText("Valid private key");
     await expect(page.locator("#signature-state")).toHaveText("Signature verified");
     await page.evaluate(() => {
       const original = crypto.subtle.generateKey.bind(crypto.subtle);

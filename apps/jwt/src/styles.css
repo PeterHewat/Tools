@@ -231,10 +231,17 @@
 
 /* Under each key: whether it is valid for the algorithm, as jwt.io says it. */
 .jwt-check {
+  min-height: 1.5em;
   margin: 4px 0 0;
+  line-height: 1.5;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
+}
+/* Its line is kept while it is empty: a check comes a moment after a key does, and must not move
+   the buttons under a press. */
+.ui-workbench .jwt-check[hidden] {
+  display: block;
 }
 .jwt-check[data-state="ok"] {
   color: var(--ok);
