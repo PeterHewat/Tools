@@ -38,7 +38,6 @@ function typeTag(editor: Editor, text: string) {
 function hooks(setTags: EditorHooks["setTags"]): EditorHooks {
   return {
     save: () => Promise.resolve(),
-    close() {},
     addNextStep() {},
     moveToTop() {},
     remove() {},

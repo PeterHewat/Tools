@@ -43,8 +43,9 @@ above it move down with it, keeping their order, and nothing else moves. Done ta
 in the order, and the rule holds for them too, so a reopened task is back where it was.
 
 The order is the person's priority among the ready tasks, and only a ready task can be moved. It is
-dragged by its handle within Ready. The handle is also a button: with it focused, Arrow Up and Arrow
-Down move the task one place, and focus stays on the handle so it can be moved again. Move to top in
+dragged by its handle within Ready, open or closed: an open task folds to its title while it is
+dragged, so it passes the others a row at a time, and opens out again where it lands. The handle is
+also a button: with it focused, Arrow Up and Arrow Down move the task one place, and focus stays on the handle so it can be moved again. Move to top in
 the task's editor puts it first. Moves count only the ready tasks listed in the view: Arrow Up puts
 the task directly above the listed ready task above it, passing any tasks in between. Of the tasks
 it passes, only those that would break the order go with it, keeping their order. The tasks it comes
@@ -91,9 +92,10 @@ words.
 ## Ticking
 
 A row is four controls: the drag handle at its start, the tick box, the title, which opens the
-editor, and Delete (✕) at its end. The handle shows on a ready task in To do; on any other row its
-column is kept empty, so every tick box and title line up. Delete asks before it deletes, as the
-editor's Delete does, in a project and in All projects. Each control is a full-size tap target;
+editor, and a chevron at its end, which opens and closes it. The handle
+shows on a ready task in To do; on any other row its column is kept empty, so every tick box and title line up. The chevron is the same button open or
+closed: it turns over and never moves, so a second press on the same spot undoes the first. Nothing
+on a row deletes; that is only in the editor. Each control is a full-size tap target;
 the handle's column is narrower, 32px, and the row's full height. All four sit on the row's one
 line, with the title centred on the tick box. Its note follows on that line when there is room
 left, and is left out when the title takes the line. Its tags close that line as small pills, taking
@@ -108,7 +110,7 @@ promises more than a tick does. Either line is cut short with an ellipsis when i
 Ticking is the most frequent action. On a phone, a row that moves under the finger gets the
 wrong task ticked. A redraw that arrives while a row's button is held down (the open task saved as
 focus leaves it, a change from another tab) waits until just after the release, so a tap on a
-tick box, a title or Delete is never lost with the button it pressed. So a ticked row stays where it is, struck through and at the same height, and
+tick box, a title or a chevron is never lost with the button it pressed. So a ticked row stays where it is, struck through and at the same height, and
 cannot be dragged. What each row's second line names, "needs …" or "unlocks …", is also kept as it
 was at the last settle, with a task done since struck through, so a tick never adds or takes away
 a line and moves a title: a ticked row still says what it unlocked, and a row that a tick leaves
@@ -196,12 +198,12 @@ not: the same spelling in two projects is two tags.
 
 ## Editing a task
 
-Tapping a task's title opens its editor in place, one task at a time. The title is a field with a
-line under it, and a close button takes the place of the row's Delete. The notes, the tags and the
+Tapping a task's title opens its editor in place, one task at a time. The title becomes a field with a
+line under it, and the row keeps its handle, tick box and chevron where they were. The notes, the tags and the
 links open below, each with the same line:
 
 ```
-[✓]  Charlie                                [×]
+[⠿] [✓]  Charlie                            [⌃]
      Notes
      [Tags     (cellar ×) (electrical ×) Add a tag]
      [Needs    (Alpha ×) (Bravo ×) Add a step]
@@ -223,8 +225,8 @@ links open below, each with the same line:
 
 While it is open, the quick-add field is hidden and the field being typed in is kept above the
 on-screen keyboard. The row stays where it is while the editor is open, even if an edit moves the
-task to another section. A tap outside the task closes the editor, as do its close button and
-Escape; the tick on that same task does not. Closing the editor settles the view.
+task to another section. A tap outside the task closes the editor, as do its chevron and
+Escape; the tick box and handle on that same task do not. Closing the editor settles the view.
 
 It is not a `.ui-dock` side panel: `bindDock` gives one panel to one button and reopens it on
 reload, which suits Help but not a different task each time. Editing in the row also keeps the
@@ -235,8 +237,8 @@ person in the project on a phone.
 Help explains what ready and blocked mean, how to build a chain and add a forgotten step, what the
 editor's icon buttons do, and how to order tasks: by dragging, with the arrow keys on a focused
 handle, or with Move to top. It also says that tapping a ticked row again undoes the tick until the
-view settles, that a blocked task can still be ticked, that ✕ at a row's end deletes its task after
-asking, and that deleting an unfinished task passes its links on.
+view settles, that a blocked task can still be ticked, that a row's chevron opens
+and closes it, and that deleting an unfinished task passes its links on.
 
 ## Storage
 

@@ -7,8 +7,8 @@
   /* The part of the page the on-screen keyboard covers; keyboard.ts follows it. */
   --tasks-keyboard: 0px;
   --tasks-width: 640px;
-  /* A closed row's first line: its handle, tick box, title and Delete. A 48px row less its 1px
-     border. */
+  /* A closed row's first line: its handle, tick box, title and chevron. A 48px row less its
+     1px border. */
   --tasks-line: 47px;
   /* The handle's column, before the tick box: narrower than the 44px targets, the whole row's
      height to grab. */
@@ -155,9 +155,11 @@
 
 /* ---------- The list ---------- */
 
+/* Centred in the window, scrollbar included: opening a task can make the page long enough to
+   scroll, and the scrollbar must not shift the rows. */
 .tasks {
   max-width: var(--tasks-width);
-  margin: 0 auto;
+  margin: 0 auto 0 max(0px, calc((100vw - var(--tasks-width)) / 2));
   padding: 8px 8px calc(var(--tasks-bottom) + var(--tasks-keyboard) + 16px);
 }
 
@@ -381,8 +383,8 @@
   visibility: hidden;
 }
 
-/* At the row's end, where the open editor has its close button. */
-.tasks-delete {
+/* Opens and closes the task. At the row's end, in the same place open or closed. */
+.tasks-open {
   display: grid;
   flex: none;
   place-items: center;
@@ -391,18 +393,22 @@
   padding: 0;
 }
 
-/* Muted over `.tasks-row > button`'s inherited colour, red under the pointer. */
-.tasks-row > .tasks-delete {
+/* Muted over `.tasks-row > button`'s inherited colour. */
+.tasks-row > .tasks-open {
   color: var(--muted);
 }
 
-.tasks-row > .tasks-delete:hover {
-  color: var(--danger);
+.tasks-row > .tasks-open:hover {
+  color: var(--text);
 }
 
-.tasks-delete > svg {
-  width: 18px;
-  height: 18px;
+.tasks-open > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tasks-open[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
 }
 
 .tasks-empty {
@@ -432,6 +438,15 @@
   transition: none;
 }
 
+/* An open task folds to its title, so it passes the others a row at a time. */
+.tasks-row[data-dragging] .tasks-editor > :not(.tasks-editor-title) {
+  display: none;
+}
+
+.tasks-row[data-dragging][data-editing] {
+  padding-bottom: 0;
+}
+
 .tasks-list[data-drag-list] > .tasks-row[data-dragging] .tasks-handle {
   color: var(--accent);
   cursor: grabbing;
@@ -459,15 +474,10 @@
 }
 
 /* Under the title, the editor takes the row's full width: back under the handle's and the tick
-   box's columns and, with no margin on the right, under the close button's. */
-.tasks-editor > :not(.tasks-editor-top) {
+   box's columns on the left, and the chevron's on the right. */
+.tasks-editor > :not(.tasks-editor-title) {
+  margin-right: -44px;
   margin-left: calc(-44px - var(--tasks-handle-width));
-}
-
-/* The title, and the close button where Delete was. */
-.tasks-editor-top {
-  display: flex;
-  align-items: flex-start;
 }
 
 /* A line under the text, the same for the title and the note. The shadow takes no room. */
@@ -490,7 +500,7 @@
 /* One line, and taller only when the title wraps (editor.ts). The room on top is the closed
    title's, so opening the task does not move the label. */
 .tasks-editor-title {
-  flex: 1 1 auto;
+  flex: none;
   padding-top: var(--tasks-title-top);
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -519,20 +529,6 @@
 
 .tasks-editor-note::placeholder {
   color: var(--muted);
-}
-
-.tasks-editor-top > .tasks-editor-close {
-  align-self: stretch;
-  width: 44px;
-  height: auto;
-  min-height: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-}
-
-.tasks-editor-close:hover:not(:disabled) {
-  color: var(--text);
 }
 
 /* A chip field (chip-field.ts: the tags, and what a task comes after): one line, chips inside

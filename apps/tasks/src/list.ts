@@ -4,9 +4,9 @@
  * ticked row stays where it was, struck through, until the view settles.
  *
  * Every element a person can focus carries `data-focus`, so a redraw puts focus back where it was.
- * A row is the drag handle (or its empty place), the tick box, the title and Delete. The open
- * task editor is one element kept across redraws (`editor.ts`): its row takes it in place of the
- * title and Delete.
+ * A row is the drag handle (or its empty place), the tick box, the title and the chevron that opens
+ * and closes it. The open task editor is one element kept across redraws (`editor.ts`): its row
+ * takes it in place of the title, and keeps everything else.
  */
 import { iconSvg } from "@tools/ui";
 import { byName } from "./format.js";
@@ -27,16 +27,16 @@ import type { Project, Task } from "./types.js";
 export interface ListActions {
   /** The tick box: tick the task, or reopen it. */
   toggle(projectId: string, taskId: string): void;
-  /** The title: open the task's editor. */
+  /** The title, or a closed row's chevron: open the task's editor. */
   open(projectId: string, taskId: string): void;
+  /** The open row's chevron: close the editor. */
+  close(): void;
   /** A section's heading: fold or unfold it. */
   fold(section: keyof Unfolded, open: boolean): void;
   /** A project's name in All projects: open that project. */
   openProject(projectId: string): void;
   /** Arrow Up or Down on a ready task's drag handle: move it one place among the listed ones. */
   step(taskId: string, how: "up" | "down"): void;
-  /** The row's Delete: ask, then delete the task. */
-  remove(projectId: string, taskId: string): void;
 }
 
 /** The open editor: the task it edits and its element, which its row shows. */
@@ -113,21 +113,25 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
   }
   title.addEventListener("click", () => actions.open(project.id, task.id));
 
-  if (opts.editing) {
-    li.dataset.editing = "";
-    li.append(handleSlot(), tick, opts.editing);
-    return li;
-  }
+  // The same button in the same place, open or closed: only the chevron turns (styles.css).
+  const open = opts.editing !== undefined;
+  if (open) li.dataset.editing = "";
+  const chevron = el("button", "tasks-open");
+  chevron.type = "button";
+  chevron.dataset.focus = `open:${task.id}`;
+  chevron.setAttribute("aria-label", `Edit ${task.title}`);
+  chevron.setAttribute("aria-expanded", String(open));
+  chevron.append(iconSvg("chevron-down"));
+  chevron.addEventListener("click", () =>
+    open ? actions.close() : actions.open(project.id, task.id)
+  );
 
-  const remove = el("button", "tasks-delete");
-  remove.type = "button";
-  remove.dataset.focus = `delete:${task.id}`;
-  remove.setAttribute("aria-label", `Delete ${task.title}`);
-  remove.title = "Delete";
-  remove.append(iconSvg("close"));
-  remove.addEventListener("click", () => actions.remove(project.id, task.id));
-
-  li.append(opts.handle && !done ? handle(task, actions) : handleSlot(), tick, title, remove);
+  li.append(
+    opts.handle && !done ? handle(task, actions) : handleSlot(),
+    tick,
+    opts.editing ?? title,
+    chevron
+  );
   return li;
 }
 
