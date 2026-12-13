@@ -22,9 +22,9 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 | [Tasks](apps/tasks.md)       | Stable  | A to-do list where tasks can wait on others, showing only what can be done now. Ticking one off brings forward what waited on it.                         |
 | [Diff](apps/diff.md)         | Stable  | Compare two texts or JSON documents, with clear changes and navigation.                                                                                   |
 | [Notes](apps/notes.md)       | Stable  | Write Markdown and keep a small collection of notes in this browser, with a live preview, search and .md export.                                          |
+| [Password](apps/password.md) | Stable  | Generate strong passwords, passphrases and PINs with your choice of length, characters and words.                                                         |
 | [Certs](apps/certs.md)       | Planned | Inspect X.509 certificates, chains and signing requests, with each check labelled separately.                                                             |
 | [Magnet](apps/magnet.md)     | Planned | Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.                                                                         |
-| [Password](apps/password.md) | Planned | Generate strong passwords, passphrases and PINs with your choice of length, characters and words.                                                         |
 
 ## Shared groundwork and boundaries
 
