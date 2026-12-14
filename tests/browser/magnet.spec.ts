@@ -330,6 +330,8 @@ test("Magnet has no automated WCAG A/AA violations in either theme", async ({ pa
   await page.goto("/Tools/magnet/");
   await page.locator("#input").fill("magnet:?xt=urn:btih:" + V1 + "&so=x");
   await openTorrent(page, "v2-hybrid.torrent");
+  // Read, so it does not fill the field again after it is typed in.
+  await expect(page.locator("#torrent-card")).toBeVisible();
   await page.locator("#f-selectOnly").fill("9-1");
   await expect(note(page, "selectOnly")).toHaveAttribute("data-error", "true");
   for (const view of ["link", "batch"]) {
