@@ -227,6 +227,14 @@ test("key pairs: generated keys sign, a public key cannot, and the format is rea
     ["an RSA", "a P-256 EC", "a P-256 EC"]
   );
   expect(describeKey((await generateKey("EdDSA")).key)).toBe("an Ed25519");
+  // The name RFC 9864 gives the same algorithm.
+  const ed = (await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const jwk = await crypto.subtle.exportKey("jwk", ed.privateKey);
+  const named = JSON.stringify({ ...jwk, alg: "Ed25519" });
+  expect((await checkKey(named, "jwk", "EdDSA", "sign")).type).toBe("private");
   await expect(checkKey(rsa.publicKey, "pem", "EdDSA", "verify")).rejects.toThrow(
     "This is an RSA key: EdDSA needs an Ed25519 key."
   );

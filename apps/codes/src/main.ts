@@ -4,6 +4,8 @@ import {
   bindToolHelp,
   formatClock,
   parseClock,
+  formatIsoDate,
+  parseIsoDate,
   debounce,
   byId,
   contrast,
@@ -32,7 +34,7 @@ import {
   writeDraft,
 } from "@tools/ui";
 import type { IconName } from "@tools/ui";
-import { encodeQr } from "./lib/qr.js";
+import { encodeQr, TOO_LONG } from "./lib/qr.js";
 import type { Level } from "./lib/qr.js";
 import { encodeBarcode } from "./lib/barcode.js";
 import type { BarcodeKind } from "./lib/barcode.js";
@@ -183,9 +185,10 @@ const value = (id: string) => input(id).value;
  * Date, which the event reports, when either is missing or unreadable.
  */
 function localTime(date: string, time: string): Date {
+  const day = parseIsoDate(date);
   const clock = parseClock(time);
-  return date && clock
-    ? new Date(`${date}T${formatClock(clock.minutes, clock.second)}`)
+  return day && clock
+    ? new Date(`${formatIsoDate(day)}T${formatClock(clock.minutes, clock.second)}`)
     : new Date(NaN);
 }
 const checked = (id: string) => isOn(byId(id));
@@ -302,8 +305,13 @@ function content(kind: Exclude<ContentType, "barcode">): string {
         description: value("ev-description"),
         start: localTime(value("ev-start-date"), value("ev-start-time")),
         // An end time alone is on the day the event starts.
-        ...(value("ev-end-time").trim()
-          ? { end: localTime(value("ev-end-date") || value("ev-start-date"), value("ev-end-time")) }
+        ...(value("ev-end-time").trim() || value("ev-end-date").trim()
+          ? {
+              end: localTime(
+                value("ev-end-date").trim() || value("ev-start-date"),
+                value("ev-end-time")
+              ),
+            }
           : {}),
       });
   }
@@ -315,6 +323,11 @@ const textFields = (kind: ContentType) => [
     `[data-fields="${kind}"] :is(input:not([type="checkbox"]), textarea)`
   ),
 ];
+
+/** What the undo bar would put back, so that a change to it, and only to it, drops the bar. */
+let undoable: "content" | "design" | undefined;
+const keepDesign = () => undoable === "design" && dropUndo();
+const keepContent = () => undoable === "content" && dropUndo();
 
 // ---------- Choices drawn as small pictures ----------
 
@@ -364,6 +377,7 @@ function choices(
         else button.append(shown);
         setPressed(button, value(field) === choice.value);
         button.addEventListener("click", () => {
+          keepDesign();
           input(field).value = choice.value;
           picked?.(choice.value);
           update();
@@ -598,7 +612,14 @@ function render(): void {
     current = undefined;
     exportsEnabled(false);
     byId("preview").classList.add("pending");
-    showMessage(byId("status"), (error as Error).message, true);
+    const { message } = error as Error;
+    showMessage(
+      byId("status"),
+      message === TOO_LONG && look.logo
+        ? "Content is too long for a QR code with a logo, which needs the highest error correction. Shorten it or remove the logo."
+        : message,
+      true
+    );
   }
 }
 
@@ -690,6 +711,7 @@ for (const id of COLOURS)
   bindColorSwatch(swatchOf(id), {
     read: () => splitAlpha(colour(id, String(DESIGN_DEFAULTS[id]))),
     onChange: (hex, alpha) => {
+      keepDesign();
       input(id).value = toHex({ ...parseHex(hex)!, a: alpha });
       if (id === "fg") tintLogos();
       update();
@@ -769,6 +791,7 @@ byId("clear").addEventListener("click", () => {
   if (kind === "wifi") setOn(byId("hidden-network"), false);
   update();
   cleared[0]?.[0].focus();
+  undoable = "content";
   if (cleared.some(([, was]) => was.trim()))
     showUndo("Content cleared", () => {
       for (const [field, was] of cleared) field.value = was;
@@ -779,12 +802,22 @@ byId("clear").addEventListener("click", () => {
     });
 });
 // Typed since a clear: Undo would write over it.
-for (const field of TYPES.flatMap(textFields)) field.addEventListener("input", dropUndo);
+for (const field of TYPES.flatMap(textFields)) field.addEventListener("input", keepContent);
+byId("hidden-network").addEventListener("click", keepContent);
+for (const id of ["gradient", "gradient-kind", "eye-own", "caption"])
+  for (const event of ["input", "click"]) byId(id).addEventListener(event, keepDesign);
 byId("reset-design").addEventListener("click", () => {
-  showDesign(DESIGN_DEFAULTS);
-  drawLogos();
-  paintSwatches();
-  update();
+  const before = fieldValues(Object.keys(DESIGN_DEFAULTS)) as Record<string, string | boolean>;
+  const show = (fields: Record<string, string | boolean>) => {
+    showDesign(fields);
+    drawLogos();
+    paintSwatches();
+    update();
+  };
+  show(DESIGN_DEFAULTS);
+  if (Object.entries(DESIGN_DEFAULTS).every(([id, plain]) => before[id] === plain)) return;
+  undoable = "design";
+  showUndo("Design reset", () => show(before));
 });
 
 byId("save-svg").addEventListener("click", () => {

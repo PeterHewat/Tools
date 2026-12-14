@@ -28,12 +28,18 @@ test("email, call, SMS and WhatsApp in the forms phones act on", () => {
   expect(emailContent("a@b.co", "", "")).toBe("mailto:a@b.co");
   expect(() => emailContent("not an address", "", "")).toThrow("email address");
   expect(phoneContent("+44 (20) 7946-0000")).toBe("tel:+442079460000");
+  expect(phoneContent("+44 (0)20 7946 0000")).toBe("tel:+442079460000");
+  expect(phoneContent("0044 (0) 20 7946 0000")).toBe("tel:00442079460000");
+  expect(phoneContent("(020) 7946 0000")).toBe("tel:02079460000");
+  expect(phoneContent("*100#")).toBe("tel:*100%23");
   expect(() => phoneContent("call me")).toThrow("phone number");
   expect(smsContent("+1 555 0100", "Hi: there")).toBe("SMSTO:+15550100:Hi: there");
   expect(whatsappContent("+44 7700 900000", "Hello & bye")).toBe(
     "https://wa.me/447700900000?text=Hello%20%26%20bye"
   );
   expect(whatsappContent("447700900000", "")).toBe("https://wa.me/447700900000");
+  expect(whatsappContent("0044 7700 900000", "")).toBe("https://wa.me/447700900000");
+  expect(() => whatsappContent("07700 900000", "")).toThrow("country code");
   expect(() => whatsappContent("12345", "")).toThrow("WhatsApp number");
 });
 
@@ -94,6 +100,9 @@ test("an event in UTC, an hour long unless it says otherwise", () => {
   expect(() =>
     eventContent({ title: "x", location: "", description: "", start, end: start })
   ).toThrow("end after");
+  expect(() =>
+    eventContent({ title: "x", location: "", description: "", start, end: new Date(NaN) })
+  ).toThrow("end date and time");
   expect(() => eventContent({ title: "", location: "", description: "", start })).toThrow("title");
   expect(() =>
     eventContent({ title: "x", location: "", description: "", start: new Date("") })

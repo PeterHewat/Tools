@@ -17,25 +17,37 @@ const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 /** The separator of the first line: the candidate it holds most of, outside quotes. */
 export function detectSeparator(text: string): Separator {
   const counts = new Map<Separator, number>(SEPARATORS.map((s) => [s, 0]));
-  let quoted = false;
-  for (const ch of text) {
-    if (ch === '"') quoted = !quoted;
-    else if (!quoted && (ch === "\n" || ch === "\r")) break;
-    else if (!quoted && counts.has(ch as Separator)) {
-      counts.set(ch as Separator, counts.get(ch as Separator)! + 1);
+  const count = (line: Iterable<string>, quotes: boolean): boolean => {
+    for (const s of SEPARATORS) counts.set(s, 0);
+    let quoted = false;
+    for (const ch of line) {
+      if (ch === '"') quoted = quotes && !quoted;
+      else if (!quoted && (ch === "\n" || ch === "\r")) break;
+      else if (!quoted && counts.has(ch as Separator)) {
+        counts.set(ch as Separator, counts.get(ch as Separator)! + 1);
+      }
     }
-  }
+    return !quoted;
+  };
+  // A quote never closed is text (see `parseCsv`).
+  if (!count(text, true)) count(text, false);
   let best: Separator = ",";
   for (const s of SEPARATORS) if (counts.get(s)! > counts.get(best)!) best = s;
   return best;
 }
 
-/** The rows of a CSV text, each a list of fields. A last empty line is not a row. */
+/**
+ * The rows of a CSV text, each a list of fields. A last empty line is not a row. A quote that
+ * opens a field and is never closed (`"hello`, an inch sign) is text, not the start of a field
+ * holding everything after it.
+ */
 export function parseCsv(text: string, sep: Separator = detectSeparator(text)): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let quoted = false;
+  /** Where the quoted field being read opened. */
+  let opened = 0;
   let k = text.charCodeAt(0) === 0xfeff ? 1 : 0; // a byte-order mark is not part of the header
   const endRow = () => {
     row.push(field);
@@ -43,7 +55,15 @@ export function parseCsv(text: string, sep: Separator = detectSeparator(text)): 
     row = [];
     field = "";
   };
-  for (; k < text.length; k++) {
+  for (; k <= text.length; k++) {
+    if (k === text.length) {
+      if (!quoted) break;
+      // Never closed: read again from its quote, as text.
+      k = opened;
+      field = '"';
+      quoted = false;
+      continue;
+    }
     const ch = text[k];
     if (quoted) {
       if (ch !== '"') field += ch;
@@ -51,8 +71,10 @@ export function parseCsv(text: string, sep: Separator = detectSeparator(text)): 
         field += '"';
         k++;
       } else quoted = false;
-    } else if (ch === '"' && field === "") quoted = true;
-    else if (ch === sep) {
+    } else if (ch === '"' && field === "") {
+      quoted = true;
+      opened = k;
+    } else if (ch === sep) {
       row.push(field);
       field = "";
     } else if (ch === "\n" || ch === "\r") {

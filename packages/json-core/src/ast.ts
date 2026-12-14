@@ -320,11 +320,11 @@ export function parse(text: string): ParseResult {
       NaN: ["null", "NaN or Infinity"],
       Infinity: ["null", "NaN or Infinity"],
     };
-    if (w in strict) {
+    if (Object.hasOwn(strict, w)) {
       i += w.length;
       return { kind: strict[w], start, end: i, raw: w };
     }
-    if (w in loose) {
+    if (Object.hasOwn(loose, w)) {
       const [raw, kind] = loose[w];
       i += w.length;
       edit(start, i, raw, kind);

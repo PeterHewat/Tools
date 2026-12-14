@@ -3,6 +3,9 @@
  * Undo and ✕. It stays until one of them is pressed, the next removal takes its place, or the
  * app drops it (`dropUndo`) because putting the old state back would lose what came after.
  *
+ * It stays above a phone's keyboard, and gives the keyboard focus back to where it was once
+ * one of its buttons, which go away with it, has been pressed.
+ *
  * Ctrl+Z (⌘Z) presses Undo too, until something is typed: from then on it belongs to the field.
  */
 import { iconSvg } from "./icons.js";
@@ -36,15 +39,37 @@ export function showUndo(message: string, undo: () => void): void {
 
   const listening = new AbortController();
   const { signal } = listening;
+  // Where focus was last, outside the bar.
+  let before = document.activeElement;
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      if (event.target instanceof Element && !bar.contains(event.target)) before = event.target;
+    },
+    { signal }
+  );
   drop = () => {
     drop = () => {};
     listening.abort();
+    // Only for the keyboard: on a phone, focus in a field would open its keyboard again.
+    const stranded = bar.querySelector(":focus-visible") !== null;
     bar.remove();
+    if (stranded && before instanceof HTMLElement && before.isConnected) before.focus();
   };
   const run = () => {
     drop();
     undo();
   };
+  // A fixed bar is laid out behind the on-screen keyboard (iOS, and Chrome on Android).
+  const viewport = window.visualViewport;
+  const lift = () => {
+    const covered = innerHeight - viewport!.height - viewport!.offsetTop;
+    bar.style.setProperty("--ui-keyboard", `${Math.max(0, Math.round(covered))}px`);
+  };
+  if (viewport) {
+    lift();
+    for (const event of ["resize", "scroll"]) viewport.addEventListener(event, lift, { signal });
+  }
   button.addEventListener("click", run);
   close.addEventListener("click", drop);
   let typed = false;

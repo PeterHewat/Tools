@@ -8,6 +8,7 @@
 
 import { keepsRotation, rotationCentre, toPathElement, translateElement } from "./model.js";
 import type { Point, SceneElement } from "./types.js";
+import { numbersIn } from "./numbers.js";
 
 /** `[a, b, c, d, e, f]`, as in SVG: x' = a·x + c·y + e, y' = b·x + d·y + f. */
 export type Matrix = [number, number, number, number, number, number];
@@ -56,11 +57,7 @@ export function parseTransform(value: string | null | undefined): Matrix {
   const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(value ?? ""))) {
-    const args = match[2]!
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number)
-      .filter((n) => !Number.isNaN(n));
+    const args = numbersIn(match[2]);
     const [p0 = 0, p1 = 0, p2 = 0] = args;
     switch (match[1]!.toLowerCase()) {
       case "matrix":

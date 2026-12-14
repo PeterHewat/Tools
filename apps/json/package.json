@@ -10,6 +10,7 @@
     "test": "bun test"
   },
   "devDependencies": {
+    "@tools/bytes": "workspace:*",
     "@tools/editor": "workspace:*",
     "@tools/json-core": "workspace:*",
     "@tools/ui": "workspace:*"

@@ -16,6 +16,7 @@ import {
 import { ELEMENT_SELECTOR, uid } from "./utils.js";
 import { normalizeGroups, pruneGroups, ofGroupsInUse } from "./groups.js";
 import { arcToCubics } from "./arc.js";
+import { numbersIn, pathTokens } from "./numbers.js";
 import { parseSvg } from "./parse-svg.js";
 import { validGeometry } from "./project-validation.js";
 import {
@@ -53,7 +54,7 @@ const NS = "http://www.w3.org/2000/svg";
  * and a repeated `M` continues as `L` - which is how most tools write their output.
  */
 function parsePathD(d: string): { points: Anchor[]; closed: boolean }[] {
-  const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
+  const tokens = pathTokens(d);
   const points: Anchor[] = [];
   // Each subpath - each M - is an outline of its own: where it starts, and whether a Z closed it.
   const outlines: { start: number; closed: boolean }[] = [];
@@ -535,10 +536,7 @@ function insideNonRendered(node: Element, svg: Element): boolean {
 }
 
 function parsePoints(str: string | null): Point[] {
-  const nums = (str ?? "")
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
+  const nums = numbersIn(str);
   const points: Point[] = [];
   for (let i = 0; i + 1 < nums.length; i += 2) points.push({ x: nums[i]!, y: nums[i + 1]! });
   return points;

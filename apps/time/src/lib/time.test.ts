@@ -249,6 +249,8 @@ describe("formatting", () => {
     expect(relativeTime(now + 3 * 3_600_000, now, "en")).toBe("in 3 hours");
     expect(relativeTime(now - 2 * 86_400_000, now, "en")).toBe("2 days ago");
     expect(relativeTime(now, now, "en")).toBe("now");
+    // 47 hours on is the day after tomorrow as often as not.
+    expect(relativeTime(now + 47 * 3_600_000, now, "en")).toBe("in 1 day");
   });
 });
 
@@ -264,6 +266,15 @@ describe("durations", () => {
       minutes: 30,
     });
     expect(describeSpan(span, false)).toBe("36 years, 4 months, 22 days");
+  });
+  test("a start in the second pass of a repeated hour is counted from there", () => {
+    // Paris, 25 October 2026: 02:30 comes at 00:30Z and again at 01:30Z.
+    const span = calendarSpan(
+      utc("2026-10-25T01:30:00Z"),
+      utc("2026-10-25T03:00:00Z"),
+      "Europe/Paris"
+    );
+    expect(span).toMatchObject({ days: 0, hours: 1, minutes: 30 });
   });
   test("a 29 February birthday counts on 28 February in other years", () => {
     const span = calendarSpan(utc("2000-02-29T00:00:00Z"), utc("2001-02-28T00:00:00Z"), "UTC");

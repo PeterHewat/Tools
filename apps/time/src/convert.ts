@@ -377,13 +377,16 @@ export function convertView(app: App): View {
     update();
   });
   byId("input-clear").addEventListener("click", () => {
-    const cleared = input.value;
+    const cleared = { input: input.value, unit, choice };
     input.value = "";
     update();
     input.focus();
-    if (cleared.trim())
+    if (cleared.input.trim())
       showUndo("Cleared", () => {
-        input.value = cleared;
+        app.show("convert");
+        // Read as it was: the same digits in another unit are another instant.
+        input.value = cleared.input;
+        ({ unit, choice } = cleared);
         update();
         input.focus();
       });

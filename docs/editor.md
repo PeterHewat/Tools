@@ -30,7 +30,7 @@ apps that do not import it never bundle its CodeMirror package: `@tools/editor/d
 Options an app may turn on:
 
 - `exact`: the text is data, kept exactly: only `\n` breaks a line (a `\r` stays a character),
-  control and invisible characters are drawn as symbols, brackets are not closed as typed.
+  control and invisible characters are drawn as symbols (`special-chars.ts`), brackets are not closed as typed.
 - `invisibles`: also draws the characters CodeMirror leaves undrawn: the no-break spaces (U+00A0,
   U+202F), the zero-width space and non-joiner (U+200B, U+200C) and the word joiner (U+2060).
   U+200D is left alone, so emoji sequences stay whole. Diff turns it on.

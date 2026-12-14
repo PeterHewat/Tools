@@ -44,6 +44,8 @@ export function calendarSpan(start: number, end: number, zone: string): Calendar
   let days = dayNumber(b) - dayNumber(anchor);
   if (days > 0 && beyond(addDays(anchor, days))) days--;
   const at = (count: number) => {
+    // The start itself, which may be in the second pass of an hour the clocks repeat.
+    if (!months && !count) return from;
     const date = addDays(anchor, count);
     return instantOf({ ...date, hour: a.hour, minute: a.minute, second: a.second, ms: a.ms }, zone);
   };

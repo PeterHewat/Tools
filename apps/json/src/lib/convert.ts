@@ -19,9 +19,20 @@ const YAML_RESERVED = /^(?:true|false|null|yes|no|on|off|y|n|~)$/i;
 /** Safe unquoted: starts with a letter or `_ $ /`, then no `:`, `#` or other indicators. */
 const YAML_PLAIN = /^[A-Za-z_$/][\w $./@-]*$/;
 
+/**
+ * JSON's escapes as YAML has them: a character outside the BMP is written as itself, since YAML
+ * takes `\uD83D\uDE00` for two broken characters, and `\/` is a plain slash in older YAML.
+ */
+const yamlEscapes = (raw: string) =>
+  raw.replace(/\\(?:u[dD][89abAB][\da-fA-F]{2}\\u[dD][c-fC-F][\da-fA-F]{2}|[^])/g, (escape) =>
+    escape === "\\/" ? "/" : escape.length > 2 ? decode(`"${escape}"`) : escape
+  );
+
 /** A string as YAML: plain when that reads back the same, else JSON's double-quoted form. */
 function yamlString(value: string, raw: string): string {
-  return YAML_PLAIN.test(value) && !YAML_RESERVED.test(value) && !/\s$/.test(value) ? value : raw;
+  return YAML_PLAIN.test(value) && !YAML_RESERVED.test(value) && !/\s$/.test(value)
+    ? value
+    : yamlEscapes(raw);
 }
 
 function yamlLines(node: JsonNode): string[] {

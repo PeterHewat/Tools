@@ -52,6 +52,19 @@ describe("createEditor", () => {
     expect(drawn).toEqual(["U+FEFF", "\u240d", "\u2400"]);
   });
 
+  test("invisible characters stay marked where they are after a change above them", () => {
+    const ed = make("\u200ba\nb\u0000", { language: null, exact: true });
+    ed.setText("x\ny\n\u200ba\nb\u0000");
+    const lines = [...ed.dom.querySelectorAll(".cm-line")].map((line) => line.textContent);
+    expect(lines).toEqual(["x", "y", "U+200Ba", "b\u2400"]);
+  });
+
+  test("a text with CRLF line ends follows another without adding lines", () => {
+    const ed = make("a\r\nb\r\nc", { language: null });
+    ed.setText("a\r\nB\r\nc\r\n", "sync");
+    expect(ed.text).toBe("a\nB\nc\n");
+  });
+
   test("position and line are 1-based", () => {
     const ed = make(DOC);
     const at = DOC.indexOf('"c"');

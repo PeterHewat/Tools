@@ -195,6 +195,28 @@ describe("unusual certificates", () => {
       "#2's path length 0 allows no intermediates below it; 1 here"
     );
   });
+  test("an issuer found by its key, under another name, is a warning", () => {
+    const { entries } = readInput(chain);
+    const certs = new Map(entries.map((e) => [e.number, e.item as Certificate]));
+    // #1 signed, as its key says, by the root's certificate rather than the intermediate it names.
+    const links: CertLinks[] = [
+      { number: 1, candidates: [], selfIssued: false, issuers: [3], byName: [] },
+    ];
+    const check = line(
+      checksFor(entries[0]!, {
+        at: NOW,
+        zone: "utc",
+        hostname: "",
+        expected: "",
+        crypto: true,
+        chain: { links: new Map(links.map((l) => [l.number, l])), groups: [] },
+        certs,
+      }),
+      "Signature"
+    )!;
+    expect(check.state).toBe("warning");
+    expect(check.text).toContain("but it names its issuer as");
+  });
   test("an unreadable critical extension fails, and the checks that need it say so", () => {
     const { entries } = readInput(chain);
     const certs = new Map(entries.map((e) => [e.number, e.item as Certificate]));

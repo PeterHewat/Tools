@@ -16,6 +16,7 @@ import {
   debounce,
   downloadText,
   dropDraft,
+  dropUndo,
   formatBytes,
   isOn,
   onFileDrop,
@@ -24,8 +25,11 @@ import {
   registerServiceWorker,
   setOn,
   setPressed,
+  showProblems,
+  showUndo,
   writeDraft,
 } from "@tools/ui";
+import { textFromBytes } from "@tools/bytes";
 import { createEditor, type LineLexer } from "@tools/editor";
 import { applyEdits, REPAIRS, type Edit, type JsonNode, type RepairKind } from "./lib/ast.js";
 import { BLOCK_COMMENT, highlightLine } from "./lib/highlight.js";
@@ -102,6 +106,8 @@ const editor = createEditor(codeEl, {
     droppedDraft = false;
     draftChanged = true;
     if (!user) return;
+    // Typed since a file replaced the document: Undo would write over it.
+    dropUndo();
     stale = true;
     validateSoon();
   },
@@ -141,7 +147,8 @@ let colours = true;
 
 const find = bindFind([editor, exportView], () => ({
   editor: mode === "json" ? editor : exportView,
-  text: mode === "json" ? documentText() : (exportedText() ?? ""),
+  // As the view holds it: the CSV's CRLF line ends are one character there.
+  text: mode === "json" ? documentText() : exportedText() === null ? "" : exportView.text,
   mode,
 }));
 
@@ -690,16 +697,34 @@ function goToError(): void {
 }
 
 async function load(file: File): Promise<void> {
+  let text: string;
+  try {
+    // A byte-order mark is not part of the document.
+    text = textFromBytes(new Uint8Array(await file.arrayBuffer())).replace(/^\ufeff/, "");
+  } catch {
+    return showProblems("Not opened", `${file.name} is not UTF-8 text. Save it as UTF-8 first.`);
+  }
+  const before = { text: documentText(), name: fileName, places: [...exactPlaces] };
   fileName = file.name;
   exactPlaces.clear();
   saveExactChoices();
-  const text = await file.text();
   const json = isCsvFile(file) ? csvToJson(text, indent()) : null;
   if (json) fileName = file.name.replace(/\.(csv|tsv)$/i, ".json");
   showDocument(json ?? text);
   validate();
   // A file opens as it is, in the text: what was opened is what you see first.
   setMode("json");
+  // The editor's own undo starts again with the file.
+  if (!before.text.trim() || before.text === SAMPLE || before.text === documentText()) dropUndo();
+  else
+    showUndo(`Opened ${file.name}`, () => {
+      fileName = before.name;
+      for (const place of before.places) exactPlaces.add(place);
+      saveExactChoices();
+      showDocument(before.text);
+      validate();
+      setMode("json");
+    });
 }
 
 /** What Copy and Download hand over, and under which name. */
