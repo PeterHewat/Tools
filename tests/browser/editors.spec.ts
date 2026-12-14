@@ -183,25 +183,27 @@ for (const slug of ["json", "svg"]) {
         page.locator(slug === "json" ? "#theme-toggle" : "[data-theme-toggle]")
       ).toBeVisible();
       await expect(page.locator(slug === "json" ? "#help-btn" : "#btn-help")).toBeVisible();
-      const fits = await page.locator("header").evaluate((header) => {
-        const r = header.getBoundingClientRect();
-        const controls = [...header.querySelectorAll("button, a, select")].filter(
-          (el) => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== "hidden"
-        );
-        return (
-          header.scrollWidth <= header.clientWidth &&
-          controls.every((el) => {
-            const box = el.getBoundingClientRect();
-            return (
-              box.left >= r.left &&
-              box.right <= r.right + 1 &&
-              box.top >= r.top &&
-              box.bottom <= r.bottom + 1
-            );
-          })
-        );
-      });
-      expect(fits, `${slug} header at ${width}px`).toBe(true);
+      const fits = () =>
+        page.locator("header").evaluate((header) => {
+          const r = header.getBoundingClientRect();
+          const controls = [...header.querySelectorAll("button, a, select")].filter(
+            (el) => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== "hidden"
+          );
+          return (
+            header.scrollWidth <= header.clientWidth &&
+            controls.every((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.left >= r.left &&
+                box.right <= r.right + 1 &&
+                box.top >= r.top &&
+                box.bottom <= r.bottom + 1
+              );
+            })
+          );
+        });
+      // The header settles a moment after the page is resized.
+      await expect.poll(fits, `${slug} header at ${width}px`).toBe(true);
     }
   });
   test(`${slug} has no automated WCAG A/AA violations in either theme`, async ({ page }) => {

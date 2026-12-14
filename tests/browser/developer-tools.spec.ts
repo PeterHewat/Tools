@@ -914,9 +914,9 @@ for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet", "certs
     expect(violations).toEqual([]);
     for (const width of [1280, 480, 420, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true
-      );
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true);
       expect(await page.locator("header").evaluate((el) => el.getBoundingClientRect().height)).toBe(
         48
       );
@@ -941,9 +941,9 @@ for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet", "certs
       await page.setViewportSize({ width: compactHome, height: 900 });
       await expect(page.locator(".ui-home-label")).toHaveCSS("position", "absolute");
       await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
-      expect(await page.locator("header").evaluate((el) => el.scrollWidth <= innerWidth)).toBe(
-        true
-      );
+      await expect
+        .poll(() => page.locator("header").evaluate((el) => el.scrollWidth <= innerWidth))
+        .toBe(true);
     }
     if (compactHeader === false) {
       // The narrowest width each header fits with some of its title: Certs has three buttons.
@@ -953,16 +953,16 @@ for (const slug of ["jwt", "codec", "codes", "digests", "time", "magnet", "certs
         await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
         await expect(page.locator(".ui-app-title")).not.toHaveCSS("position", "absolute");
         expect((await page.locator(".ui-app-title").boundingBox())!.width).toBeGreaterThan(0);
-        expect(await page.locator("header").evaluate((el) => el.scrollWidth <= innerWidth)).toBe(
-          true
-        );
+        await expect
+          .poll(() => page.locator("header").evaluate((el) => el.scrollWidth <= innerWidth))
+          .toBe(true);
       }
     } else {
       await page.setViewportSize({ width: compactHeader!, height: 900 });
       await expect(page.locator(".ui-app-name")).toHaveCSS("position", "absolute");
-      expect(await page.locator("header").evaluate((el) => el.scrollWidth <= innerWidth)).toBe(
-        true
-      );
+      await expect
+        .poll(() => page.locator("header").evaluate((el) => el.scrollWidth <= innerWidth))
+        .toBe(true);
     }
     await page.setViewportSize({ width: 320, height: 900 });
     await page.screenshot({ path: `test-results/${slug}-phone.png`, fullPage: true });
