@@ -229,7 +229,8 @@
 /* The undo bar (undo-bar.ts): what was just removed, at the bottom of the page over its content. */
 .ui-undo {
   position: fixed;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  /* Above the on-screen keyboard where it covers the page (undo-bar.ts). */
+  bottom: calc(12px + max(env(safe-area-inset-bottom), var(--ui-keyboard, 0px)));
   left: 50%;
   z-index: 40;
   display: flex;

@@ -9,7 +9,9 @@ The JSON view is editable, with colours, line numbers and folding. YAML, CSV, Ty
 follow the edits; Copy and Export take the view shown. Exact values, above Types and Schema, types
 a string as the few values it holds. CSV turns each array into a table, one row per item. A `.csv`
 or `.tsv` file opens as JSON, one object per row, and pasted CSV offers the same conversion.
-Numbers, true, false and null become values; everything else stays text.
+Numbers, true, false and null become values; everything else stays text, a quote that is never
+closed included. Opening a file over a document of your own can be undone (`showUndo`), and a file
+that is not UTF-8 is refused rather than opened with characters replaced.
 
 Format and Minify keep numbers and strings as written. Fix appears when the text is almost JSON —
 comments, trailing commas, single quotes, unquoted keys, NaN, Python's True / None — and corrects

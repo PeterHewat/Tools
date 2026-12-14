@@ -59,7 +59,6 @@ import {
   gutterLineClass,
   highlightActiveLine,
   highlightActiveLineGutter,
-  highlightSpecialChars,
   keymap,
   lineNumbers,
   placeholder as placeholderText,
@@ -73,6 +72,7 @@ import { lexerColours, type BlockComment, type LineLexer } from "./colour.js";
 import { expandExtension, expandSelection, shrinkSelection } from "./expand.js";
 import { foldSummary } from "./fold-summary.js";
 import { selectLinesFromGutter } from "./line-select.js";
+import { specialChars } from "./special-chars.js";
 import { minimalChange } from "./text-diff.js";
 import { siteTheme, syntaxColours } from "./theme.js";
 
@@ -554,21 +554,6 @@ function numbers(labels: readonly (number | string | null)[] | null): Extension 
 }
 
 /**
- * An invisible character in exact text: a control character as its Unicode control picture
- * (␀, ␍, ␛…), any other as its code point, both named on hover. A tab keeps its width, as a
- * `cm-tab` the app may draw.
- */
-function specialChar(code: number, description: string | null): HTMLElement {
-  const span = document.createElement("span");
-  const point = "U+" + code.toString(16).toUpperCase().padStart(4, "0");
-  span.className = "cm-specialChar";
-  span.textContent =
-    code < 0x20 ? String.fromCharCode(0x2400 + code) : code === 0x7f ? "\u2421" : point;
-  span.title = description ? `${description} (${point})` : point;
-  return span;
-}
-
-/**
  * Invisible characters CodeMirror leaves undrawn, drawn with `invisibles`: the no-break spaces
  * (U+00A0, U+202F), the zero-width space and non-joiner (U+200B, U+200C) and the word joiner
  * (U+2060). The zero-width joiner (U+200D) is left alone, so emoji sequences stay whole.
@@ -622,7 +607,6 @@ export function editorExtensions(
   const { language, colours, indent, gutter, undo, readOnly, wrap } = slots;
   /** An `onFolds` call is waiting for the next frame. */
   let foldsPending = false;
-  const specials = options.invisibles ? INVISIBLES : /\t/;
 
   const extensions: Extension[] = [
     Prec.highest(keymap.of((options.keys ?? []).map((k) => ({ key: k.key, run: () => k.run() })))),
@@ -632,10 +616,10 @@ export function editorExtensions(
     options.exact
       ? [
           EditorState.lineSeparator.of("\n"),
-          highlightSpecialChars({ render: specialChar, addSpecialChars: specials }),
+          specialChars({ exact: true, extra: options.invisibles ? INVISIBLES : /\t/ }),
         ]
       : [
-          highlightSpecialChars(options.invisibles ? { addSpecialChars: INVISIBLES } : {}),
+          specialChars(options.invisibles ? { extra: INVISIBLES } : {}),
           closeBrackets(),
           options.closeBrackets === undefined
             ? []
@@ -762,6 +746,15 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
     },
 
     setText(next, how = "edit") {
+      // As the editor will hold it (exact text keeps its own line ends), so what differs is found.
+      if (view.state.facet(EditorState.lineSeparator) === undefined)
+        next = next.replace(/\r\n?/g, "\n");
+      // Just shown after being hidden, the view has no height measured yet, and would draw all of a
+      // long text rather than the lines in sight: asking where something is makes it measure.
+      if (!view.inView && view.dom.offsetParent) {
+        view.requestMeasure();
+        view.coordsAtPos(0);
+      }
       const current = view.state.doc.toString();
       const languageEffect = reconfigureLanguageFor(next.length);
       if (how === "new") {

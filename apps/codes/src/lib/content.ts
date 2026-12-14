@@ -46,23 +46,30 @@ export function emailContent(to: string, subject: string, body: string): string 
   return "mailto:" + address + (query.length ? "?" + query.join("&") : "");
 }
 
-/** A phone number as dialled: spaces, dots, dashes and brackets taken out. */
+/**
+ * A phone number as dialled: spaces, dots, dashes and brackets taken out, and so is the "(0)" of
+ * +44 (0)20 7946 0000, dialled only inside the country.
+ */
 function phoneNumber(value: string): string {
-  const number = value.replace(/[\s().-]/g, "");
+  const number = value
+    .trim()
+    .replace(/^((?:\+|00)[\d\s.-]*)\(0\)/, "$1")
+    .replace(/[\s().-]/g, "");
   if (!/^\+?[\d*#]{3,20}$/.test(number))
     throw new Error("Enter a phone number, with its country code: +44 20 7946 0000.");
   return number;
 }
 export function phoneContent(number: string): string {
-  return "tel:" + phoneNumber(number);
+  // A # would start the address's fragment, and what follows it would not be dialled.
+  return "tel:" + phoneNumber(number).replaceAll("#", "%23");
 }
 export function smsContent(number: string, message: string): string {
   return "SMSTO:" + phoneNumber(number) + ":" + message;
 }
 /** A wa.me link, which opens a chat with the number in WhatsApp, the message written. */
 export function whatsappContent(number: string, message: string): string {
-  const digits = phoneNumber(number).replace(/^\+/, "");
-  if (!/^\d{6,15}$/.test(digits))
+  const digits = phoneNumber(number).replace(/^(?:\+|00)/, "");
+  if (!/^[1-9]\d{5,14}$/.test(digits))
     throw new Error("Enter the WhatsApp number in full, with its country code: +44 7700 900000.");
   return `https://wa.me/${digits}` + (message ? "?text=" + encodeURIComponent(message) : "");
 }
@@ -125,7 +132,7 @@ export interface CalendarEvent {
   location: string;
   description: string;
   start: Date;
-  /** One hour after the start when not given. */
+  /** One hour after the start when not given; an invalid Date when given but unreadable. */
   end?: Date;
 }
 /** A moment in UTC as iCalendar writes it: 20261002T070000Z. */
@@ -135,10 +142,9 @@ export function eventContent(event: CalendarEvent): string {
   const title = escapeText(event.title);
   if (!title) throw new Error("Enter the event's title.");
   if (Number.isNaN(event.start.getTime())) throw new Error("Enter when the event starts.");
-  const end =
-    event.end && !Number.isNaN(event.end.getTime())
-      ? event.end
-      : new Date(event.start.getTime() + 3600_000);
+  const end = event.end ?? new Date(event.start.getTime() + 3600_000);
+  if (Number.isNaN(end.getTime()))
+    throw new Error("Enter the event's end date and time in full, or leave both empty.");
   if (end <= event.start) throw new Error("The event must end after it starts.");
   return lines([
     "BEGIN:VEVENT",

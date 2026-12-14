@@ -49,6 +49,8 @@ import {
   readPlan,
   sharePlan,
   writePlan,
+  MAX_PEOPLE,
+  MAX_WINDOWS,
 } from "./lib/plan.js";
 import type { Plan } from "./lib/plan.js";
 import { canonicalZone, instantOf, localZone, offsetAt, wallAt } from "./lib/zone.js";
@@ -145,12 +147,27 @@ export function meetView(app: App): View {
   function savePlan(): void {
     if (!newer) writeStored(PLAN_KEY, writePlan(plan));
   }
-  if (newer)
-    showMessage(
-      byId("people-note"),
-      "These people were saved by a newer version of Time. Reload the page to see them; changes made here are not kept.",
-      true
-    );
+  /** Under the people: how many there are, or why they are not kept. */
+  function showPeopleNote(): void {
+    const { length } = plan.people;
+    if (newer)
+      showMessage(
+        byId("people-note"),
+        "These people were saved by a newer version of Time. Reload the page to see them; changes made here are not kept.",
+        true
+      );
+    else
+      showMessage(
+        byId("people-note"),
+        length ? `${length} ${length === 1 ? "person" : "people"}` : ""
+      );
+  }
+  /** Whether a list is at its limit, past which a reload would drop what is added; says so. */
+  function isFull(list: readonly unknown[], limit: number, what: string): boolean {
+    if (list.length < limit) return false;
+    showMessage(byId("people-note"), `Time keeps up to ${limit} ${what}: remove one first.`, true);
+    return true;
+  }
 
   function setLength(minutes: number): void {
     if (![...length.options].some((o) => o.value === String(minutes)))
@@ -387,12 +404,7 @@ export function meetView(app: App): View {
     peopleBox.replaceChildren(...plan.people.map(personCard));
     if (!plan.people.length)
       peopleBox.append(h("p", { class: "time-empty" }, "No one yet. Add a person to compare."));
-    showMessage(
-      byId("people-note"),
-      plan.people.length
-        ? `${plan.people.length} ${plan.people.length === 1 ? "person" : "people"}`
-        : ""
-    );
+    showPeopleNote();
   }
 
   /** The person, window and exception an event happened in. */
@@ -451,13 +463,23 @@ export function meetView(app: App): View {
    * up under the pointer, so the second press of a double-click removes nothing.
    */
   let removedAt = -Infinity;
-  function removeFrom<T>(list: T[], item: T, what: string): boolean {
+  /** Whether what was added since leaves no place for what Undo would put back. */
+  let undoBlocked: (() => boolean) | undefined;
+  function removeFrom<T>(
+    list: T[],
+    item: T,
+    what: string,
+    limit: number,
+    taken: () => boolean = () => false
+  ): boolean {
     const now = performance.now();
     if (now - removedAt < 500) return false;
     removedAt = now;
     const index = list.indexOf(item);
     list.splice(index, 1);
+    undoBlocked = () => list.length >= limit || taken();
     showUndo(`Removed ${what}`, () => {
+      app.show("meet");
       list.splice(index, 0, item);
       renderPeople();
       changed();
@@ -490,6 +512,7 @@ export function meetView(app: App): View {
     }
     switch (target.dataset.action) {
       case "add-window":
+        if (isFull(person.windows, MAX_WINDOWS, "windows a person")) return;
         person.windows.push({
           days: [1, 2, 3, 4, 5],
           start: 9 * 60,
@@ -499,24 +522,39 @@ export function meetView(app: App): View {
         break;
       case "remove-window":
         if (!window) return;
-        if (!removeFrom<TimeWindow>(exception?.windows ?? person.windows, window, "the window"))
+        if (
+          !removeFrom<TimeWindow>(
+            exception?.windows ?? person.windows,
+            window,
+            "the window",
+            MAX_WINDOWS
+          )
+        )
           return;
         break;
       case "add-exception": {
+        if (isFull(person.exceptions, MAX_WINDOWS, "dates a person")) return;
         let date = parseDate(rangeFrom.value) ?? wallAt(Date.now(), person.zone);
         while (person.exceptions.some((x) => x.date === formatDate(date))) date = addDays(date, 1);
         person.exceptions.push({ date: formatDate(date), windows: [] });
         break;
       }
       case "remove-exception":
-        if (!exception || !removeFrom(person.exceptions, exception, exception.date)) return;
+        if (
+          !exception ||
+          !removeFrom(person.exceptions, exception, exception.date, MAX_WINDOWS, () =>
+            person.exceptions.some((x) => x.date === exception.date)
+          )
+        )
+          return;
         break;
       case "add-exception-window":
-        exception?.windows.push({ start: 9 * 60, end: 17 * 60, level: "acceptable" });
+        if (!exception || isFull(exception.windows, MAX_WINDOWS, "windows a date")) return;
+        exception.windows.push({ start: 9 * 60, end: 17 * 60, level: "acceptable" });
         break;
       case "remove-person":
         // Whether the card is folded is kept, for Undo.
-        if (!removeFrom(plan.people, person, person.name || "this person")) return;
+        if (!removeFrom(plan.people, person, person.name || "this person", MAX_PEOPLE)) return;
         break;
       default:
         return;
@@ -545,6 +583,7 @@ export function meetView(app: App): View {
   );
 
   byId("add-person").addEventListener("click", () => {
+    if (isFull(plan.people, MAX_PEOPLE, "people")) return;
     const person = newPerson(`Person ${plan.people.length + 1}`, zone());
     plan.people.push(person);
     renderPeople();
@@ -606,7 +645,8 @@ export function meetView(app: App): View {
             h(
               "span",
               { class: "time-suggestion-range" },
-              `or start any time until ${clockTime(s.last, zone())}`
+              `or start any time until ${clockTime(s.last, zone())}` +
+                (shortDate(s.last, zone()) === startDay ? "" : ` (${shortDate(s.last, zone())})`)
             ),
           // Everyone's own clock at the start, and their date where it is not the one above.
           h(
@@ -714,7 +754,11 @@ export function meetView(app: App): View {
           : "None fits."
       );
       renderDiagnosis(search);
-      if (!day) day = wallAt(suggestions[0]?.start ?? search.from, zone());
+      if (!day)
+        day = wallAt(
+          (placedByHand ? selected : undefined) ?? suggestions[0]?.start ?? search.from,
+          zone()
+        );
     }
     // Until someone places the call themselves, it is on the best suggestion.
     if (!placedByHand) {
@@ -736,6 +780,10 @@ export function meetView(app: App): View {
   }, 30_000);
 
   function changed(): void {
+    if (undoBlocked?.()) {
+      undoBlocked = undefined;
+      dropUndo();
+    }
     savePlan();
     researchSoon();
   }
@@ -861,10 +909,11 @@ export function meetView(app: App): View {
 
   function renderPicked(): void {
     const people = usable();
-    const [from] = dayBounds();
+    // The call's own day, which need not be the one the timeline shows.
+    const at = selected ?? dayBounds()[0];
     const input = byId<HTMLInputElement>("picked-time");
     const copy = byId<HTMLButtonElement>("picked-copy");
-    byId("picked-zone").textContent = `${shortDate(from, zone())}, ${zone()}`;
+    byId("picked-zone").textContent = `${shortDate(at, zone())}, ${zone()}`;
     if (selected === undefined || !people.length) {
       input.value = "";
       copy.disabled = true;
@@ -948,7 +997,8 @@ export function meetView(app: App): View {
   byId("picked-time").addEventListener("change", () => {
     const clock = parseClock(byId<HTMLInputElement>("picked-time").value);
     if (!clock) return;
-    pick(instantOf(atMinutes(day ?? wallAt(Date.now(), zone()), clock.minutes), zone()));
+    const date = selected === undefined ? day : wallAt(selected, zone());
+    pick(instantOf(atMinutes(date ?? wallAt(Date.now(), zone()), clock.minutes), zone()));
   });
   byId("picked-copy").addEventListener("click", async () => {
     if (!(await copyText(byId("picked-summary").textContent ?? "", byId("picked-copy"))))
@@ -1013,6 +1063,12 @@ export function meetView(app: App): View {
   }
   const take = (replace: boolean) => {
     if (!pending) return;
+    if (!replace && plan.people.length + pending.people.length > MAX_PEOPLE)
+      return showMessage(
+        byId("people-note"),
+        `Time keeps up to ${MAX_PEOPLE} people, and these would make ${plan.people.length + pending.people.length}: remove some first.`,
+        true
+      );
     // Undo would put someone back among people who are no longer these.
     dropUndo();
     plan = replace ? pending : { ...plan, people: [...plan.people, ...pending.people] };

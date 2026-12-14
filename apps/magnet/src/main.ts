@@ -92,6 +92,8 @@ let batchQueue: File[] = [];
 let batchQueued = 0;
 let batchDone = 0;
 let batchDraining = false;
+/** 1 while a file taken from the queue is being read, which counts towards the limit too. */
+let batchReadingNow = 0;
 /** Bumped by Batch's trash, so a read in flight is dropped rather than added. */
 let batchRun = 0;
 let batchReading = "";
@@ -137,14 +139,17 @@ function showView(): void {
   byId("view-link").hidden = view !== "link";
   byId("view-batch").hidden = view !== "batch";
 }
+function openView(next: View): void {
+  view = next;
+  showView();
+  if (view === "batch") updateBatch();
+  else sizeLink();
+  save();
+}
 for (const button of document.querySelectorAll<HTMLElement>("[data-view]"))
-  button.addEventListener("click", () => {
-    view = button.dataset.view === "batch" ? "batch" : "link";
-    showView();
-    if (view === "batch") updateBatch();
-    else sizeLink();
-    save();
-  });
+  button.addEventListener("click", () =>
+    openView(button.dataset.view === "batch" ? "batch" : "link")
+  );
 
 // ---- Link: input, fields, link -------------------------------------------------------------
 
@@ -280,12 +285,15 @@ byId("input-clear").addEventListener("click", () => {
   input.focus();
   if (!was.input.trim() && isEmpty(was.fields)) return;
   showUndo("Cleared", () => {
+    if (view !== "link") openView("link");
     // A torrent opened since may still be being read.
     linkReading++;
     input.value = was.input;
     ({ torrent, torrentName } = was);
     fillFields(was.fields);
-    setInputNote(was.note.text, was.note.error);
+    // Cleared while it was being read: that reading is gone, so it is not said to go on.
+    const reading = was.note.text === READING;
+    setInputNote(reading ? "" : was.note.text, was.note.error);
     update();
     showTorrent();
     input.focus();
@@ -344,17 +352,18 @@ toCodes.addEventListener("click", (event) => {
 
 /** Bumped by each read and by typing, so a slow read never shows over what came after it. */
 let linkReading = 0;
+const READING = "Reading…";
 
 async function openTorrent(file: File, others: number): Promise<void> {
-  // What is opened now is not replaced by a clear's Undo.
-  dropUndo();
   const version = ++linkReading;
   const extra = others ? ` · ${others + 1} files: use Batch for several` : "";
   if (file.size > MAX_TORRENT_BYTES) return setInputNote(TOO_LARGE + extra, true);
-  setInputNote("Reading…");
+  setInputNote(READING);
   try {
     const read = await readTorrent(new Uint8Array(await file.arrayBuffer()));
     if (version !== linkReading) return;
+    // What is opened now is not replaced by a clear's Undo.
+    dropUndo();
     torrent = read;
     torrentName = read.name || file.name;
     showPadding = false;
@@ -568,7 +577,7 @@ function updateBatch(): void {
  * opened or dropped while others are read join the end of the queue.
  */
 function addBatchFiles(files: File[]): void {
-  const room = Math.max(0, MAX_FILES - batchFiles.length - batchQueue.length);
+  const room = Math.max(0, MAX_FILES - batchFiles.length - batchQueue.length - batchReadingNow);
   const taken = files.slice(0, room);
   batchFilesOver += files.length - taken.length;
   batchQueue.push(...taken);
@@ -585,8 +594,10 @@ async function drainBatch(): Promise<void> {
     const file = batchQueue.shift()!;
     batchReading = `Reading ${++batchDone} of ${batchQueued}…`;
     showMessage(byId("batch-files"), batchReading);
+    batchReadingNow = 1;
     const source = await readSource(file);
     if (run !== batchRun) return;
+    batchReadingNow = 0;
     batchFiles.push(source);
   }
   batchDraining = false;
@@ -621,6 +632,7 @@ byId("batch-clear").addEventListener("click", () => {
   batchQueue = [];
   batchQueued = batchDone = 0;
   batchDraining = false;
+  batchReadingNow = 0;
   batchReading = "";
   batchRun++;
   updateBatch();
@@ -628,11 +640,15 @@ byId("batch-clear").addEventListener("click", () => {
   batchInput.focus();
   if (!was.input.trim() && !was.files.length) return;
   showUndo("Cleared", () => {
+    if (view !== "batch") openView("batch");
     batchInput.value = was.input;
-    // Files opened since join those put back, within the limit.
+    // Files opened since join those put back, within the limit, as do those still to read.
     const files = [...was.files, ...batchFiles];
     batchFiles = files.slice(0, MAX_FILES);
-    batchFilesOver += was.over + files.length - batchFiles.length;
+    const room = MAX_FILES - batchFiles.length - batchReadingNow;
+    const left = batchQueue.splice(Math.max(0, room)).length;
+    batchQueued -= left;
+    batchFilesOver += was.over + files.length - batchFiles.length + left;
     updateBatch();
     save();
     batchInput.focus();

@@ -300,12 +300,19 @@ export function elementBBox(el: SceneElement): BBox | null {
   return boundsOf(cornersOf(el));
 }
 
-/** `rotate(a cx cy)` for a shape that carries an angle, or null when it does not. */
+/**
+ * `rotate(a cx cy)` for a shape that carries an angle, or null when it does not. The centre is
+ * the one of the box as written, so a rounded box still turns about its own centre when read back.
+ */
 function rotateAttr(el: SceneElement, fmt: Formatter): string | null {
   const angle = el.rotation ?? 0;
   if (!angle) return null;
-  const c = rotationCentre(el);
-  return `rotate(${Math.round(angle * 10) / 10} ${fmt(c.x)} ${fmt(c.y)})`;
+  const c =
+    el.type === "rect"
+      ? { x: fmt(el.x) + fmt(el.width) / 2, y: fmt(el.y) + fmt(el.height) / 2 }
+      : rotationCentre(el);
+  const [x, y] = el.type === "rect" ? [c.x, c.y] : [fmt(c.x), fmt(c.y)];
+  return `rotate(${Math.round(angle * 10) / 10} ${x} ${y})`;
 }
 
 /**

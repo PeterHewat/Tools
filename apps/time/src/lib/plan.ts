@@ -19,8 +19,9 @@ export interface Plan {
 }
 
 export const DEFAULT_DURATION = 60;
-const MAX_PEOPLE = 20;
-const MAX_WINDOWS = 30;
+/** The most a plan keeps: people, and weekly windows, dates and a date's windows for each. */
+export const MAX_PEOPLE = 20;
+export const MAX_WINDOWS = 30;
 const MAX_NAME = 60;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

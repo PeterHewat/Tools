@@ -9,7 +9,7 @@ import { bytesEqual, colonHex } from "./der.js";
 import { intermediatesBelow, isSelfSigned, joined, type Chain } from "./chain.js";
 import { matchHost, reduceHost } from "./hostname.js";
 import type { Entry, Item } from "./input.js";
-import { nameLabel } from "./names.js";
+import { nameLabel, namesMatch } from "./names.js";
 import { OID, oidName } from "./oids.js";
 import { days, formatInstant, type Zone } from "./time.js";
 import type { Verdict } from "./verify.js";
@@ -199,6 +199,16 @@ function signature(number: number, cert: Certificate, ctx: CheckContext): Check 
         name,
         state: "warning",
         text: `${signed}. SHA-1 signature: browsers no longer accept it`,
+      };
+    // Found by its key alone. Anything checking a chain looks the issuer up by name.
+    const named = links.issuers.some((n) =>
+      namesMatch(cert.issuer, ctx.certs.get(n)?.subject ?? cert.issuer)
+    );
+    if (!named)
+      return {
+        name,
+        state: "warning",
+        text: `${signed}, but it names its issuer as ${nameLabel(cert.issuer)}: browsers will not link the two`,
       };
     return { name, state: "pass", text: signed };
   }

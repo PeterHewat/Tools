@@ -77,6 +77,7 @@
       "name": "@tools/json",
       "version": "0.0.0",
       "devDependencies": {
+        "@tools/bytes": "workspace:*",
         "@tools/editor": "workspace:*",
         "@tools/json-core": "workspace:*",
         "@tools/ui": "workspace:*",

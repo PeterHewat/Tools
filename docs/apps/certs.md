@@ -136,7 +136,8 @@ check says nothing about the rest.
   byte for byte ([RFC 5280 §4.1.1.2](https://www.rfc-editor.org/rfc/rfc5280.html#section-4.1.1.2)),
   else Fail: "The algorithm outside the signed part differs from the one inside it".
 - **Signature**: verified with Web Crypto over the TBS bytes exactly as they arrived, never
-  re-encoded, against each candidate issuer's key in the input: "Signed by #2 (R11)", "Signed by #2
+  re-encoded, against each candidate issuer's key in the input (a Warning when none of those that
+  signed has the name the certificate gives its issuer, which is how browsers link the two): "Signed by #2 (R11)", "Signed by #2
   and #4", "Fail: the signature does not match #2's key". A certificate is **self-signed** only
   when its own key verifies its signature: "Self-signed: signature verified with its own key".
   When its subject and issuer names match but its own key does not verify it, it is "Self-issued;

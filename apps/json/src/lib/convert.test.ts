@@ -51,6 +51,13 @@ describe("toYaml", () => {
     );
   });
 
+  test("writes characters outside the BMP as themselves, not as two escapes", () => {
+    const text = String.raw`["a: \ud83d\uDE00 \/", "b: \\ud83d\\ude00", "c: \u0001"]`;
+    expect(toYaml(root(text))).toBe(
+      ['- "a: 😀 /"', String.raw`- "b: \\ud83d\\ude00"`, String.raw`- "c: \u0001"`, ""].join("\n")
+    );
+  });
+
   test("puts an object in a list on the dash line, and keeps big numbers exact", () => {
     expect(toYaml(root('[{"id": 12345678901234567890, "d": "M1 2"}, [1, [2]]]'))).toBe(
       ["- id: 12345678901234567890", "  d: M1 2", "- - 1", "  - - 2", ""].join("\n")

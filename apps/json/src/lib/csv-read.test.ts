@@ -12,6 +12,19 @@ describe("reading CSV", () => {
     ]);
   });
 
+  test("a quote never closed is text, and the rows after it stay rows", () => {
+    expect(parseCsv('size,note\n"5 inch,a\n6,b\n')).toEqual([
+      ["size", "note"],
+      ['"5 inch', "a"],
+      ["6", "b"],
+    ]);
+    expect(parseCsv('a,b\n"x ""y"" z,1\n"ok",2')).toEqual([
+      ["a", "b"],
+      ['x "y" z,1\nok"', "2"],
+    ]);
+    expect(detectSeparator('"a;b;c\n1;2;3')).toBe(";");
+  });
+
   test("the separator is found on the first line, outside quotes", () => {
     expect(detectSeparator("a;b;c\n1;2;3")).toBe(";");
     expect(detectSeparator("a\tb\n1\t2")).toBe("\t");

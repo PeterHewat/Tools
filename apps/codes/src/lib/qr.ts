@@ -160,6 +160,10 @@ function penalty(modules: boolean[][]): number {
   );
 }
 
+/** More than the largest QR code holds at the level asked for. */
+export const TOO_LONG =
+  "Content is too long for a QR code at this correction level. Shorten it or lower error correction.";
+
 /** Model 2, versions 1–40, byte mode plus UTF-8 ECI. No content is inserted in markup. */
 export function encodeQr(
   text: string,
@@ -183,10 +187,7 @@ export function encodeQr(
     )
       break;
   }
-  if (version > 40)
-    throw new Error(
-      "Content is too long for a QR code at this correction level. Shorten it or lower error correction."
-    );
+  if (version > 40) throw new Error(TOO_LONG);
   const size = version * 4 + 17;
   const modules = grid(size),
     reserved = grid(size);

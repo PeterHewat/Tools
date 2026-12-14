@@ -147,7 +147,9 @@ async function importSigningKey(
     params = parameters(algorithm).key;
   if (format === "jwk") {
     const jwk: JsonWebKey = JSON.parse(value);
-    if (jwk.alg && jwk.alg !== algorithm)
+    // RFC 9864 names the curve where RFC 8037 said only EdDSA; the two are one algorithm here.
+    const named = jwk.alg === "Ed25519" ? "EdDSA" : jwk.alg;
+    if (named && named !== algorithm)
       throw new Error(`The JWK is for ${jwk.alg}, not ${algorithm}.`);
   }
   if (algorithm.startsWith("HS")) {

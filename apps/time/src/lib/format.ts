@@ -139,13 +139,20 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["second", 1000],
 ];
 
-/** "in 3 hours", "2 days ago": approximate, a supplement to the exact time. */
+/**
+ * "in 3 hours", "2 days ago": approximate, a supplement to the exact time. Always a count, never
+ * "tomorrow", which 47 hours from now is not; only this very second is "now".
+ */
 export function relativeTime(ms: number, now: number, locale?: string): string {
   const difference = ms - now;
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  for (const [unit, size] of UNITS)
-    if (Math.abs(difference) >= size || unit === "second")
-      return format.format(Math.trunc(difference / size), unit);
+  for (const [unit, size] of UNITS) {
+    const count = Math.trunc(difference / size);
+    if (count || unit === "second")
+      return new Intl.RelativeTimeFormat(locale, { numeric: count ? "always" : "auto" }).format(
+        count,
+        unit
+      );
+  }
   return "";
 }
 

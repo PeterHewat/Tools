@@ -82,6 +82,8 @@ describe("parse: almost JSON, repaired in place", () => {
   });
 
   test("turns Python and JavaScript literals into JSON ones", () => {
+    expect(parse('{"a": toString}').ok).toBe(false);
+    expect(parse("[constructor]").ok).toBe(false);
     expect(repaired("[True, False, None, undefined, NaN, -Infinity]")).toBe(
       "[true, false, null, null, null, null]"
     );

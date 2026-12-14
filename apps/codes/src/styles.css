@@ -89,6 +89,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 10px;
 }
+/* Two dates with their times, side by side only where a whole date shows in each. */
+.codes-pair:has(.codes-when) {
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+}
 @media (max-width: 340px) {
   .codes-pair {
     grid-template-columns: minmax(0, 1fr);
