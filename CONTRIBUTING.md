@@ -34,6 +34,15 @@ bun run test:browser
 
 The suite uses isolated profiles and a temporary production-file server on port 5171, shut down by Playwright. It does not use or stop the development server on 5170. Chromium and WebKit (the engine of Safari and every iOS browser) cover editing, drawing, source-panel loading, keyboard menus, responsive headers, and automated WCAG A/AA checks in both themes. Chromium also covers native touch drawing/pinch and offline service-worker replacement. Automated accessibility checks complement manual keyboard and screen-reader testing; they do not certify accessibility.
 
+The whole suite takes a few minutes, so while working run only what your change touches, by file or by test name, in one browser:
+
+```bash
+bun run test:browser tasks.spec.ts --project=chromium
+bun run test:browser -g "dragged by its handle"
+```
+
+Tests run side by side, so a test changes nothing on the server they share and waits for what it expects rather than for a time. Pull requests run the whole suite, split over four machines (`.github/workflows/ci.yml`); `main` does not run it again, since a pull request has to be up to date with it to merge.
+
 Builds enforce gzip JavaScript budgets from the catalog's `jsBudget`: the initial entry and static module preloads, plus all chunks including lazy ones. The SVG source editor loads when visible; all chunks are still precached for offline use. Change a budget only after measuring and explaining the additional cost.
 
 ## Saved documents

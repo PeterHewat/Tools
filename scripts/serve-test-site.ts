@@ -1,9 +1,13 @@
-/** A bounded Playwright-owned static host, including an in-memory second deploy for update tests. */
+/**
+ * A bounded Playwright-owned static host. A browser with the `next-deploy` cookie is served a
+ * second deploy, made in memory, so an update can be tested while other tests use the first.
+ */
 import { extname } from "node:path";
 import { readTree, siteWorker } from "@tools/ui/site-worker";
 import { siteBase } from "../packages/catalog/src/site.ts";
 
 const files = new Map(readTree("dist").map(({ path, bytes }) => [path, bytes]));
+const nextDeploy = deployAfter(files);
 const base = siteBase();
 const types: Record<string, string> = {
   ".html": "text/html",
@@ -12,35 +16,39 @@ const types: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json",
 };
-const encoder = new TextEncoder();
+
+/** The same site built again: a mark in every page, and the service worker that goes with it. */
+function deployAfter(site: Map<string, Uint8Array>): Map<string, Uint8Array> {
+  const encoder = new TextEncoder();
+  const next = new Map(site);
+  for (const [path, bytes] of next)
+    if (path.endsWith("index.html"))
+      next.set(
+        path,
+        encoder.encode(
+          new TextDecoder()
+            .decode(bytes)
+            .replace("</body>", '<span hidden id="updated-build"></span></body>')
+        )
+      );
+  next.set(
+    "sw.js",
+    encoder.encode(siteWorker([...next].map(([path, bytes]) => ({ path, bytes }))))
+  );
+  return next;
+}
+
 Bun.serve({
   hostname: "127.0.0.1",
   port: 5171,
   fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === "/__test/deploy" && req.method === "POST") {
-      for (const [path, bytes] of files) {
-        if (path.endsWith("index.html"))
-          files.set(
-            path,
-            encoder.encode(
-              new TextDecoder()
-                .decode(bytes)
-                .replace("</body>", '<span hidden id="updated-build"></span></body>')
-            )
-          );
-      }
-      files.set(
-        "sw.js",
-        encoder.encode(siteWorker([...files].map(([path, bytes]) => ({ path, bytes }))))
-      );
-      return new Response("Updated");
-    }
     if (!url.pathname.startsWith(base) || req.method !== "GET")
       return new Response(null, { status: 404 });
     let path = decodeURIComponent(url.pathname.slice(base.length));
     if (!path || path.endsWith("/")) path += "index.html";
-    const bytes = files.get(path);
+    const site = req.headers.get("cookie")?.includes("next-deploy=1") ? nextDeploy : files;
+    const bytes = site.get(path);
     return bytes
       ? new Response(new Uint8Array(bytes), {
           headers: {

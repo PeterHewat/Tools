@@ -355,6 +355,8 @@ let linkReading = 0;
 const READING = "Reading…";
 
 async function openTorrent(file: File, others: number): Promise<void> {
+  // A link just typed is read now: read later, it would win over the torrent opened after it.
+  readSoon.flush();
   const version = ++linkReading;
   const extra = others ? ` · ${others + 1} files: use Batch for several` : "";
   if (file.size > MAX_TORRENT_BYTES) return setInputNote(TOO_LARGE + extra, true);

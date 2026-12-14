@@ -223,7 +223,7 @@ for (const slug of ["json", "svg"]) {
 test("all tools work offline after a visit and a new deploy replaces the cache", async ({
   page,
   context,
-  request,
+  baseURL,
   browserName,
 }) => {
   test.skip(
@@ -256,7 +256,8 @@ test("all tools work offline after a visit and a new deploy replaces the cache",
   await page.locator("#menu-document-btn").click();
   await expect(page.getByRole("textbox", { name: "SVG source (editable)" })).toBeVisible();
   await context.setOffline(false);
-  await request.post("/__test/deploy");
+  // Only this test's browser is served the next deploy: the others share the server.
+  await context.addCookies([{ name: "next-deploy", value: "1", url: baseURL! }]);
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     await registration.update();

@@ -243,6 +243,34 @@ test("Magnet works without saving over a draft it cannot read", async ({ page })
   expect(await page.evaluate(() => sessionStorage.getItem("tools.magnet.draft"))).toBe(saved);
 });
 
+test("a torrent opened right after typing a link replaces it, however long it takes to read", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return read.call(this);
+    };
+  });
+  await page.goto("/Tools/magnet/");
+  const bytes = [...(await readFile(FIXTURES + "leaves.torrent"))];
+  // In one step, so the drop comes before the typed link is read.
+  await page.evaluate((bytes) => {
+    const input = document.querySelector<HTMLTextAreaElement>("#input")!;
+    input.value = "magnet:?dn=typed";
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(bytes)], "leaves.torrent"));
+    document.body.dispatchEvent(
+      new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true })
+    );
+  }, bytes);
+  await expect(page.locator("#torrent-card")).toBeVisible();
+  await expect(page.locator("#f-v1")).toHaveValue(LEAVES);
+  await expect(page.locator("#input")).toHaveValue("");
+});
+
 test("Magnet's header steps and phone layout fit in one row, with nothing folded", async ({
   page,
 }) => {

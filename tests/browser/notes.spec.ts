@@ -926,6 +926,8 @@ test("Copy Markdown and Copy formatted put the note on the clipboard", async ({
 });
 
 test("Notes has no automated WCAG A/AA violations in either theme", async ({ page }) => {
+  // Many screens, each checked in both themes.
+  test.slow();
   const scan = async (what: string) => {
     for (const theme of ["dark", "light"]) {
       await page.evaluate((value) => {

@@ -466,7 +466,7 @@ async function downloadedPixels(page: Page, button = "#save-png") {
   const downloaded = page.waitForEvent("download");
   await page.locator(button).click();
   const png = await readFile((await (await downloaded).path())!);
-  return page.evaluate(async (base64) => {
+  const { width, height, pixels } = await page.evaluate(async (base64) => {
     const image = new Image();
     image.src = "data:image/png;base64," + base64;
     await image.decode();
@@ -475,19 +475,25 @@ async function downloadedPixels(page: Page, button = "#save-png") {
     canvas.height = image.height;
     const ctx = canvas.getContext("2d")!;
     ctx.drawImage(image, 0, 0);
-    return {
-      width: image.width,
-      height: image.height,
-      data: Array.from(ctx.getImageData(0, 0, image.width, image.height).data),
-    };
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    // As base64: a list of a million numbers takes seconds to cross from the page.
+    let bytes = "";
+    for (let i = 0; i < data.length; i += 8192)
+      bytes += String.fromCharCode(...data.subarray(i, i + 8192));
+    return { width: image.width, height: image.height, pixels: btoa(bytes) };
   }, png.toString("base64"));
+  return { width, height, data: new Uint8ClampedArray(Buffer.from(pixels, "base64")) };
 }
 /**
  * What a QR code in the image says, read by jsQR or, if it cannot, by ZXing, which reads styled
  * codes (dots, round corners) as phone scanners do. Transparent pixels count as white.
  */
-function scanQr(image: { width: number; height: number; data: number[] }): string | undefined {
-  const found = jsQR(new Uint8ClampedArray(image.data), image.width, image.height)?.data;
+function scanQr(image: {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}): string | undefined {
+  const found = jsQR(image.data, image.width, image.height)?.data;
   if (found) return found;
   const gray = new Uint8ClampedArray(image.width * image.height);
   for (let i = 0; i < gray.length; i++) {
