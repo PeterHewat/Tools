@@ -37,7 +37,7 @@ function typeTag(editor: Editor, text: string) {
 
 function hooks(setTags: EditorHooks["setTags"]): EditorHooks {
   return {
-    save: () => Promise.resolve(),
+    save: () => Promise.resolve(true),
     addNextStep() {},
     moveToTop() {},
     remove() {},
@@ -203,5 +203,69 @@ test("a click on a suggestion adds that tag and not the typed text", () => {
   option.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(chips(editor)).toEqual(["electrical"]);
   expect(input.value).toBe("");
+  editor.element.remove();
+});
+
+/** An editor whose saves land or fail as each is settled, and what they were given. */
+function openSaving() {
+  const saves: { title: string; note: string; settle(ok: boolean): Promise<void> }[] = [];
+  const editor = createEditor(task(), {
+    ...hooks(() => Promise.resolve()),
+    save: (_id, typed) =>
+      new Promise((resolve) => {
+        saves.push({
+          ...typed,
+          async settle(ok) {
+            resolve(ok);
+            await Promise.resolve();
+            await Promise.resolve();
+          },
+        });
+      }),
+  });
+  document.body.append(editor.element);
+  editor.update({ project: projectOf([]), listed: ["t"] });
+  const [title, note] = editor.element.querySelectorAll("textarea");
+  const type = (field: HTMLTextAreaElement, text: string) => {
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  return { editor, saves, title, note, type };
+}
+
+test("a title and a note that could not be saved stay in the editor and are tried again", async () => {
+  const { editor, saves, title, note, type } = openSaving();
+  type(title, "Paint the hall");
+  type(note, "Two coats");
+  const first = editor.flush();
+  expect(saves).toHaveLength(1);
+  await saves[0].settle(false);
+  expect(await first).toBe(false);
+
+  // A redraw from another change must not put the stored text back.
+  editor.update({ project: projectOf([]), listed: ["t"] });
+  expect(title.value).toBe("Paint the hall");
+  expect(note.value).toBe("Two coats");
+  expect(editor.unsaved()?.typed).toEqual({ title: "Paint the hall", note: "Two coats" });
+
+  const second = editor.flush();
+  expect(saves[1]).toMatchObject({ title: "Paint the hall", note: "Two coats" });
+  await saves[1].settle(true);
+  expect(await second).toBe(true);
+  expect(editor.unsaved()).toBeNull();
+  editor.element.remove();
+});
+
+test("what is typed counts as unsaved until its save has landed", async () => {
+  const { editor, saves, title, type } = openSaving();
+  expect(editor.unsaved()).toBeNull();
+  type(title, "Paint it");
+  void editor.flush();
+  expect(editor.unsaved()?.typed.title).toBe("Paint it");
+  // The same text is not sent twice while it is being saved.
+  void editor.flush();
+  expect(saves).toHaveLength(1);
+  await saves[0].settle(true);
+  expect(editor.unsaved()).toBeNull();
   editor.element.remove();
 });

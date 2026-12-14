@@ -81,7 +81,8 @@ chrome.
   images' own z-order, always below the document.
 - An image has no name of its own: its row shows the file it came from, and clicking that replaces
   the file.
-- Stored in the document as data URLs, so a document carries its images.
+- Stored in the document as data URLs, so a document carries its images. A file the browser cannot
+  decode (HEIC, in most) is not added, and said so.
 - The colour picker's dropper picks a colour from them (`eyedropper.ts`): the next press on the
   canvas reads the topmost visible image's own pixel there - not blended with its opacity - and
   keeps the colour's alpha as it was. It shows only when the document has an image.
@@ -324,6 +325,14 @@ chosen, a checkbox otherwise), name, preview, eye, ▲ ▼, delete.
 - Documents autosave to **IndexedDB** about a second after a change, never mid-drag; Ctrl+S saves
   at once. Two stores: `meta` (id, name, order, updated, tags) and `data` (the document, images
   included). A dot in the Documents header shows a save is pending.
+- **Two tabs** on one document: each save tells the app's other tabs (`BroadcastChannel`), and one
+  with nothing unsaved takes the new version up in place, its view kept. A save checks, in its own
+  transaction, that the stored version is the one the tab had (`saveDocument`'s `base`, the
+  `updated` it read); if another tab saved meanwhile, nothing is written over and this tab's
+  drawing becomes "Name copy", with a message saying so.
+- **A save that fails** says so once. Opening, creating or importing another document tries again,
+  and asks before leaving one that still cannot be saved. Exporting the open document writes what is
+  on the canvas, not what is stored, so it works when saving does not.
 - The list is in the order the user sets. A new, duplicated or imported document goes to the top,
   and saving moves nothing.
 - `+` creates and stores "Untitled", "Untitled 2", … (nothing new while the open document is still
@@ -343,7 +352,9 @@ chosen, a checkbox otherwise), name, preview, eye, ▲ ▼, delete.
   tags. What matched is marked - in the name, from a copy laid over the field, and in the tags that
   matched, shown under a folded row, in solid yellow. ▲ ▼ are off while the list is filtered. Esc clears the field, and so do a new document and an import, which a filter would otherwise hide.
 - The last open document reopens at start; with none, the first in the list opens, and with an
-  empty library a new blank one.
+  empty library a new blank one. One that cannot be read gives way to the next in the list, so
+  there is always a document that saves. Something drawn while a first visit still fetches its demos
+  becomes a document of its own.
 - **Demos** (`demos.ts`): finished drawings, each named and tagged in one list, are added at the
   bottom of the list, in that order. The first is **Workbench**, `public/art.svg` (320 × 320,
   also the index page's card art), so a first visit opens on it; the rest are in
@@ -363,7 +374,10 @@ chosen, a checkbox otherwise), name, preview, eye, ▲ ▼, delete.
 version of the app with a message to reload. It also makes what it reads safe to draw:
 a document with markup in any value but free text is refused; colours become `#rrggbb` and
 opacities 0..1, elements with an id or type the app does not write are dropped, and so are
-reference images that are not `data:` images. A document with nothing usable left is refused. The
+reference images that are not `data:` images. Numbers earlier versions could store by mistake (a
+position that is not a number, a negative size, a text without a size) are put right
+(`repairGeometry`, `repairImage`) rather than keeping the whole drawing from opening; other damage
+is refused, as is a document with nothing usable left. The
 database has its own `DB_VERSION` (`storage.ts`) for its stores.
 
 ```json
@@ -429,7 +443,8 @@ Documents move between browsers as files (`document-files.ts`):
   `stroke-dasharray` are read. A `transform` on an element or a `<g>` is baked into the
   coordinates (`transform.ts`); a shape keeps its type when the transform is one it can express
   (a rotation on a rect becomes its stored angle). Fill defaults to off when a shape has no `fill`
-  at all.
+  at all. A coordinate left out is 0, as SVG has it; a shape with a negative size, which no browser
+  draws, is left out and reported.
 - **Styles** as a browser would apply them: `<style>` sheets (by class, id, tag or any selector
   `querySelectorAll` reads; @-rules passed over) are applied into each element's `style`, by
   specificity then order, its own `style` last (`applyStylesheets`); a `style` beats a

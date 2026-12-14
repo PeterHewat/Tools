@@ -7,6 +7,8 @@
  * - The tab's view (its draft, sessionStorage via `readDraft`): the open project or All projects,
  *   and the tags chosen in the filter, so a reload shows the same thing. `resolveView` turns the
  *   view into one that fits the projects as they are now. A missing tag list is none chosen.
+ * - In the same draft, a task's title and notes typed but not saved yet (`Unsaved`), written as
+ *   the page goes and saved when the tab opens again.
  */
 import { readDraft, readStored, writeDraft, writeStored } from "@tools/ui";
 import { byName } from "./format.js";
@@ -118,20 +120,53 @@ export function decodeTags(raw: unknown): string[] {
   return tags;
 }
 
+/** A task's title and note as typed, not saved yet. */
+export interface Unsaved {
+  projectId: string;
+  taskId: string;
+  title: string;
+  note: string;
+  /** What was stored when they were typed: a field changed elsewhere since is left as it is. */
+  base: { title: string; note: string };
+}
+
+export function decodeUnsaved(raw: unknown): Unsaved[] {
+  if (!Array.isArray(raw)) return [];
+  const text = (o: Record<string, unknown>, ...keys: string[]) =>
+    keys.every((key) => typeof o[key] === "string");
+  return raw.flatMap((item) =>
+    isObject(item) &&
+    text(item, "projectId", "taskId", "title", "note") &&
+    isObject(item.base) &&
+    text(item.base, "title", "note")
+      ? [item as unknown as Unsaved]
+      : []
+  );
+}
+
 /**
- * This tab's view, or null when it has none, and the tags its filter had chosen. A draft this
- * version cannot read also gives null, with
- * `error` saying so.
+ * This tab's view, or null when it has none, the tags its filter had chosen and what was typed
+ * and not saved. A draft this version cannot read also gives null, with `error` saying so.
  */
-export function readView(): { view: View | null; tags: string[]; error?: string } {
+export function readView(): {
+  view: View | null;
+  tags: string[];
+  unsaved: Unsaved[];
+  error?: string;
+} {
   const draft = readDraft(SLUG, DRAFT_VERSION);
   const view = decodeView(draft.value.view);
   const tags = decodeTags(draft.value.tags);
-  return draft.error ? { view, tags, error: draft.error } : { view, tags };
+  const unsaved = decodeUnsaved(draft.value.unsaved);
+  return draft.error ? { view, tags, unsaved, error: draft.error } : { view, tags, unsaved };
 }
 
-export function writeView(view: View, tags: readonly string[]): void {
-  writeDraft(SLUG, DRAFT_VERSION, { view, tags });
+export function writeView(
+  view: View,
+  tags: readonly string[],
+  unsaved: readonly Unsaved[] = []
+): void {
+  writeDraft(SLUG, DRAFT_VERSION, { view, tags, ...(unsaved.length ? { unsaved } : {}) });
 }
 
 /**

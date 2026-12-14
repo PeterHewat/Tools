@@ -17,6 +17,7 @@ import { ELEMENT_SELECTOR, uid } from "./utils.js";
 import { normalizeGroups, pruneGroups, ofGroupsInUse } from "./groups.js";
 import { arcToCubics } from "./arc.js";
 import { parseSvg } from "./parse-svg.js";
+import { validGeometry } from "./project-validation.js";
 import {
   IDENTITY,
   applyMatrix,
@@ -585,7 +586,8 @@ function elementFromNode(
   tag: string,
   style: StyleCarrier
 ): SceneElement | SceneElement[] | null {
-  const num = (a: string) => parseFloat(node.getAttribute(a) ?? "");
+  // An attribute left out, or not a number, is 0, as SVG has it.
+  const num = (a: string) => parseFloat(node.getAttribute(a) ?? "") || 0;
   switch (tag) {
     case "path": {
       return pathsFromOutlines(parsePathD(node.getAttribute("d") ?? ""), style);
@@ -593,7 +595,7 @@ function elementFromNode(
     case "line":
       return createLine(num("x1"), num("y1"), num("x2"), num("y2"), style);
     case "rect": {
-      const el = createRect(num("x") || 0, num("y") || 0, num("width"), num("height"), style);
+      const el = createRect(num("x"), num("y"), num("width"), num("height"), style);
       const rx = num("rx");
       const ry = num("ry");
       el.rx = rx || ry || 0;
@@ -603,16 +605,24 @@ function elementFromNode(
     case "circle":
       return createEllipse(num("cx"), num("cy"), num("r"), num("r"), style);
     case "ellipse":
-      return createEllipse(num("cx"), num("cy"), num("rx"), num("ry"), style);
+      // One radius given is both ("auto", their default, takes the other).
+      return createEllipse(
+        num("cx"),
+        num("cy"),
+        num("rx") || num("ry"),
+        num("ry") || num("rx"),
+        style
+      );
     case "polyline":
       return createPolyline(parsePoints(node.getAttribute("points")), style);
     case "polygon":
       return createPolygon(parsePoints(node.getAttribute("points")), style);
     case "text": {
-      const el = createText(num("x") || 0, num("y") || 0, node.textContent?.trim() ?? "", style);
+      const el = createText(num("x"), num("y"), node.textContent?.trim() ?? "", style);
       el.fontSize = parseFloat(inheritedProp(node, "font-size") || "48") || 48;
       el.fontFamily = inheritedProp(node, "font-family") || "sans-serif";
-      el.anchor = (inheritedProp(node, "text-anchor") as typeof el.anchor) || "start";
+      const anchor = inheritedProp(node, "text-anchor");
+      el.anchor = anchor === "middle" || anchor === "end" ? anchor : "start";
       return el;
     }
     default:
@@ -970,6 +980,12 @@ export function importSvgFile(text: string, { keepIds = false } = {}): ImportRes
       // An element's own transform, and every <g transform> above it, are baked into the
       // coordinates here: the scene graph has no transform of its own.
       const placed = isIdentity(own) ? el : transformElement(el, own);
+      // What the document could not hold (a negative size, text scaled to nothing) is not drawn by
+      // a browser either.
+      if (!validGeometry(placed as unknown as Record<string, unknown>)) {
+        skip(skipped, "shape without a usable size|shapes without a usable size");
+        return;
+      }
       for (const kind of userSpace) toBoundingBoxUnits(placed, kind, own);
       imported.push(placed);
     });

@@ -16,12 +16,12 @@ import { linkOptions, offersAdd, readyIds } from "./model.js";
 import { cleanTag, knownTags, sameTag, suggestTags, TAG_MAX, withTag, withoutTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
 
-/** How long typing in the note pauses before it is saved. */
-const NOTE_PAUSE = 600;
+/** How long typing in the title or the note pauses before it is saved. */
+const TYPING_PAUSE = 600;
 
 export interface EditorHooks {
-  /** Saves the title (trimmed, never empty) and note; settles once saved or not. */
-  save(taskId: string, title: string, note: string): Promise<unknown>;
+  /** Saves the title (trimmed, never empty) and note. Resolves false when they could not be. */
+  save(taskId: string, typed: Typed, base: Typed): Promise<boolean>;
   addNextStep(taskId: string): void;
   moveToTop(taskId: string): void;
   remove(taskId: string): void;
@@ -38,6 +38,12 @@ export interface EditorHooks {
   setTags(taskId: string, tags: readonly string[]): Promise<unknown>;
 }
 
+/** A task's title and note. */
+export interface Typed {
+  title: string;
+  note: string;
+}
+
 /** What the editor shows that comes from the project and the view. */
 export interface EditorState {
   project: Project;
@@ -50,8 +56,10 @@ export interface Editor {
   readonly element: HTMLElement;
   /** Draws the links and Move to top from the project now; the fields keep what is typed. */
   update(state: EditorState): void;
-  /** Saves what is typed and not saved yet. */
-  flush(): void;
+  /** Saves what is typed and not saved yet. Resolves false when the title or note could not be. */
+  flush(): Promise<boolean>;
+  /** The title and note when they are not stored as typed, and what is stored; null otherwise. */
+  unsaved(): { typed: Typed; base: Typed } | null;
   /** A line under the actions ("Needs Buy paint"); null clears it. */
   say(message: string | null): void;
   focusTitle(): void;
@@ -86,9 +94,14 @@ const setUsable = (b: HTMLButtonElement, usable: boolean) => {
 };
 const usable = (b: HTMLButtonElement) => b.getAttribute("aria-disabled") !== "true";
 
-export function createEditor(task: Task, hooks: EditorHooks): Editor {
+/** `typed`: what an earlier editor of this task could not save, shown in place of what is stored. */
+export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Editor {
   const id = task.id;
-  let stored = { title: task.title, note: task.note };
+  /** What storage is known to hold. */
+  let stored: Typed = { title: task.title, note: task.note };
+  /** What was last given to `save`, which may be under way; `stored` again when it fails. */
+  let sent = stored;
+  let sending: Promise<boolean> = Promise.resolve(true);
   let project: Project | null = null;
   let holding = false;
   /** Saves of the fields still under way: until they land, the project shows older text. */
@@ -104,7 +117,7 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   const title = document.createElement("textarea");
   title.className = "tasks-editor-title";
   title.rows = 1;
-  title.value = task.title;
+  title.value = typed?.title ?? task.title;
   title.autocomplete = "off";
   title.enterKeyHint = "done";
   title.dataset.focus = "edit-title";
@@ -112,21 +125,40 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
 
   const note = document.createElement("textarea");
   note.className = "tasks-editor-note";
-  note.value = task.note;
+  note.value = typed?.note ?? task.note;
   note.rows = 1;
   note.placeholder = "Notes";
   note.dataset.focus = "edit-note";
   note.setAttribute("aria-label", "Notes");
 
-  function save() {
-    const typed = title.value.trim();
-    const t = typed || stored.title;
-    if (t === stored.title && note.value === stored.note) return;
-    stored = { title: t, note: note.value };
+  /** The fields as they would be saved: a title is never empty. */
+  const now = (): Typed => ({ title: title.value.trim() || stored.title, note: note.value });
+  const same = (a: Typed, b: Typed) => a.title === b.title && a.note === b.note;
+
+  function save(): Promise<boolean> {
+    const mine = now();
+    if (same(mine, sent)) return sending;
+    sent = mine;
     saving++;
-    void hooks.save(id, t, note.value).finally(() => saving--);
+    sending = hooks.save(id, mine, stored).then((ok) => {
+      saving--;
+      if (ok) stored = mine;
+      // Not stored: the next pause, or leaving the field, tries again.
+      else if (sent === mine) sent = stored;
+      return ok;
+    });
+    return sending;
   }
-  const saveNote = debounce(save, NOTE_PAUSE);
+  // Not in the middle of a word being composed, which the redraw after a save would cut short.
+  let composingText = false;
+  const saveSoon = debounce(() => {
+    if (composingText) saveSoon();
+    else void save();
+  }, TYPING_PAUSE);
+  for (const field of [title, note]) {
+    field.addEventListener("compositionstart", () => (composingText = true));
+    field.addEventListener("compositionend", () => (composingText = false));
+  }
 
   /** One line, growing with what is typed (the note up to its max-height in styles.css). */
   function fit(field: HTMLTextAreaElement) {
@@ -138,8 +170,8 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   function commitTitle() {
     // A title is never empty: clearing it and leaving the field puts it back.
     if (!title.value.trim()) title.value = stored.title;
-    saveNote.cancel();
-    save();
+    saveSoon.cancel();
+    void save();
   }
   title.addEventListener("blur", () => {
     if (!holding) commitTitle();
@@ -153,6 +185,7 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
       title.setSelectionRange(at, at);
     }
     fit(title);
+    saveSoon();
   });
   title.addEventListener("keydown", (e) => {
     if (composing(e)) return;
@@ -171,10 +204,12 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
   }).observe(element);
   note.addEventListener("input", () => {
     fit(note);
-    saveNote();
+    saveSoon();
   });
   note.addEventListener("blur", () => {
-    if (!holding) saveNote.flush();
+    if (holding) return;
+    saveSoon.cancel();
+    void save();
   });
 
   // ---- Tags ----
@@ -344,9 +379,10 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
       if (!saving) {
         if (document.activeElement !== title && title.value.trim() === stored.title)
           title.value = current.title;
-        if (document.activeElement !== note && !saveNote.pending && note.value === stored.note)
+        if (document.activeElement !== note && note.value === stored.note)
           note.value = current.note;
         stored = { title: current.title, note: current.note };
+        sent = stored;
       }
       fit(title);
       fit(note);
@@ -379,9 +415,14 @@ export function createEditor(task: Task, hooks: EditorHooks): Editor {
     },
     flush() {
       if (!title.value.trim()) title.value = stored.title;
-      saveNote.cancel();
-      save();
+      saveSoon.cancel();
+      const saved = save();
       commitTag();
+      return saved;
+    },
+    unsaved() {
+      const mine = now();
+      return same(mine, stored) ? null : { typed: mine, base: stored };
     },
     say(text) {
       message.textContent = text ?? "";

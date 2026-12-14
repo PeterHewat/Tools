@@ -244,6 +244,13 @@ Projects and tasks are kept in IndexedDB (database `tools-tasks`, one record per
 SVG and Notes use. A change shows on screen only once it is saved. If a tick, an added task,
 a link or a delete cannot be saved, the screen stays as stored and says so.
 
+The editor's title and notes are saved when typing pauses for 600 ms and when the field is left.
+Text that cannot be saved stays in the editor, which opens again if it was being closed, and the
+next change or leaving the field tries again. The tab's draft has it too, written as the page goes,
+since a save started then may never finish: the tab saves it when it opens again, leaving alone a
+field changed in another tab meanwhile. Closing the tab while some text could not be saved asks
+first.
+
 The tab's draft (sessionStorage, `readDraft`) keeps the open project or All projects, so a reload
 shows the same thing. The preferences in localStorage (`tools.tasks.prefs`) keep the project a new
 tab opens on (the one last opened) and which of To do, Blocked and Done are unfolded in each

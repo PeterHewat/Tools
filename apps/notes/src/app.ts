@@ -450,6 +450,12 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
     if (document.visibilityState === "hidden") void session.saveNow();
     else if (storage) void session.sync();
   });
+  window.addEventListener("beforeunload", (e) => {
+    // Edits the store refused, or that wait for a choice, are only in this tab's draft, which
+    // closing the tab drops. Anything else typed starts saving here.
+    if (session.stuck()) e.preventDefault();
+    else void session.saveNow();
+  });
   window.addEventListener("pagehide", (e) => session.pageHide(e.persisted));
   window.addEventListener("pageshow", (e) => {
     // Back from the back-forward cache: other tabs may have changed what is open.

@@ -242,6 +242,12 @@ test("all tools work offline after a visit and a new deploy replaces the cache",
   });
   const oldCaches = await page.evaluate(() => caches.keys());
   expect(oldCaches).toHaveLength(1);
+  // A part only the old build has.
+  await page.evaluate(
+    async ([name]) =>
+      (await caches.open(name)).put("/Tools/json/assets/old-part.js", new Response("old part")),
+    oldCaches
+  );
   await context.setOffline(true);
   await page.goto("/Tools/json/");
   await expect(page.getByRole("textbox", { name: "JSON", exact: true })).toBeVisible();
@@ -255,8 +261,19 @@ test("all tools work offline after a visit and a new deploy replaces the cache",
     const registration = await navigator.serviceWorker.ready;
     await registration.update();
   });
-  await expect.poll(async () => page.evaluate(() => caches.keys())).not.toEqual(oldCaches);
-  await expect.poll(async () => page.evaluate(() => caches.keys())).toHaveLength(1);
+  // The build before stays for tabs still open on it, behind the new one.
+  await expect.poll(async () => page.evaluate(() => caches.keys())).toHaveLength(2);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { installing, waiting } = await navigator.serviceWorker.ready;
+        return !installing && !waiting;
+      })
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(async () => (await fetch("/Tools/json/assets/old-part.js")).text())
+  ).toBe("old part");
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("#updated-build")).toHaveCount(1);

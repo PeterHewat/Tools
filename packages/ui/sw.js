@@ -3,11 +3,11 @@
  *
  * The site build (src/site-worker.ts) prepends two constants: `VERSION`, a hash of the whole
  * build, and `PRECACHE`, every file in it (relative to the worker). A new deploy therefore ships
- * a byte-different worker, the browser installs it, and it drops the previous build's cache — so
- * hashed assets from old deploys do not pile up forever.
+ * a byte-different worker and the browser installs it. The build before it stays cached for tabs
+ * still open on it, which go on asking for its parts after the deploy took them off the server;
+ * anything older is dropped.
  *
- * Its caches are named `tools:<scope>:<version>`; on activation it removes every `tools:` cache
- * but its own.
+ * Its caches are named `tools:<scope>:<version>`, oldest first as the browser lists them.
  */
 /* global VERSION, PRECACHE */
 
@@ -29,11 +29,10 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k.startsWith("tools:") && k !== CACHE).map((k) => caches.delete(k))
-        )
-      )
+      .then((keys) => {
+        const before = keys.filter((k) => k.startsWith("tools:") && k !== CACHE);
+        return Promise.all(before.slice(0, -1).map((k) => caches.delete(k)));
+      })
       .then(() => self.clients.claim())
   );
 });
@@ -54,16 +53,27 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const key = ownKey(req);
-  if (!key) return;
+  if (!key) {
+    // A part of the build before this one, for a tab opened before the deploy.
+    if (req.mode !== "navigate" && req.url.startsWith(self.registration.scope))
+      event.respondWith(caches.match(req).then((hit) => hit ?? fetch(req)));
+    return;
+  }
 
   if (req.mode === "navigate") {
-    // Online, the page is always fresh; offline, the precached copy of this build.
-    event.respondWith(fetch(req).catch(() => caches.match(key).then((hit) => hit ?? offline())));
+    // Online, the page is always fresh, asking past the ten minutes Pages lets a browser keep it:
+    // an old page would name scripts that are gone. Offline, the precached copy of this build.
+    event.respondWith(
+      fetch(req, { cache: "no-cache" }).catch(() => cached(key).then((hit) => hit ?? offline()))
+    );
     return;
   }
   // Everything else in the build is content-hashed or versioned with the worker: cache first.
-  event.respondWith(caches.match(key).then((hit) => hit ?? fetch(req)));
+  event.respondWith(cached(key).then((hit) => hit ?? fetch(req)));
 });
+
+/** From this build's own cache: the one before holds the same names with older bytes. */
+const cached = (key) => caches.open(CACHE).then((cache) => cache.match(key));
 
 function offline() {
   return new Response("Offline", { status: 503, statusText: "Offline" });

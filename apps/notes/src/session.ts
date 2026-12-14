@@ -81,6 +81,8 @@ export interface NoteSession {
   tick(at: number, checked: boolean): void;
   /** The open note as it is in the pane, or null. */
   current(): NoteRecord | null;
+  /** Edits the store refused, or that wait for a choice in a bar. */
+  stuck(): boolean;
   /** The open note has a title or text but was never stored (its first save refused). */
   unstored(): boolean;
   /** Reads the store again and follows what other tabs changed. */
@@ -641,6 +643,8 @@ export function createSession(o: SessionOptions): NoteSession {
     deleteOpen,
     tick,
     current,
+    stuck: () =>
+      storage && !!session?.dirty && (session.blocked !== null || saveState.kind === "failed"),
     unstored: () => session !== null && session.rev === 0 && !isEmpty(),
     sync,
     pageHide,

@@ -115,8 +115,8 @@ export async function confirmAction(title: string, message: string, confirm: str
   return (await ask(dialog, yes)) === "ok";
 }
 
-/** Says what went wrong, one problem a line. */
-export async function showProblems(title: string, intro: string, problems: readonly string[]) {
+/** Says what went wrong, one problem a line when there are several. */
+export async function showProblems(title: string, intro: string, problems: readonly string[] = []) {
   const { dialog, body, confirm } = build(title, "OK", false);
   const p = document.createElement("p");
   p.textContent = intro;
@@ -127,6 +127,7 @@ export async function showProblems(title: string, intro: string, problems: reado
     li.textContent = problem;
     list.append(li);
   }
-  body.append(p, list);
+  body.append(p);
+  if (problems.length) body.append(list);
   await ask(dialog, confirm);
 }

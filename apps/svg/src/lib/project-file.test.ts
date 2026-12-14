@@ -24,19 +24,14 @@ describe("project structural validation", () => {
     expect(formatExportSvg(opened)).toBe(formatExportSvg(raw));
   });
 
-  test.each([
-    { x: "1" },
-    { width: -1 },
-    { y: Infinity },
-    { rotation: NaN },
-    { dash: [1, -2] },
-    { name: {} },
-    { hidden: "false" },
-  ])("refuses invalid shape fields %j", (patch) => {
-    const raw = project();
-    Object.assign(raw.elements[0], patch);
-    expect(() => readProject(raw)).toThrow(/damaged/);
-  });
+  test.each([{ x: "1" }, { dash: [1, -2] }, { name: {} }, { hidden: "false" }])(
+    "refuses invalid shape fields %j",
+    (patch) => {
+      const raw = project();
+      Object.assign(raw.elements[0], patch);
+      expect(() => readProject(raw)).toThrow(/damaged/);
+    }
+  );
 
   test.each([
     { points: [null] },
@@ -72,9 +67,35 @@ describe("project structural validation", () => {
     expect(() => readProject(raw)).toThrow(/damaged/);
   });
 
-  test("invalid image transforms are refused", () => {
+  // Earlier versions stored these, then would not open the drawing holding them.
+  test.each([
+    [{ width: -1 }, { width: 0 }],
+    [{ height: NaN }, { height: 0 }],
+    [{ y: Infinity }, { y: 0 }],
+    [{ x: null }, { x: 0 }],
+  ])("a bad number in a shape is put right, and the document opens: %j", (patch, expected) => {
     const raw = project();
-    raw.images = [{ ...createImage("data:image/png;base64,AAAA", "a.png"), scaleX: NaN }];
-    expect(() => readProject(raw)).toThrow(/damaged/);
+    Object.assign(raw.elements[0], patch);
+    expect(readProject(raw).elements[0]).toMatchObject(expected);
+  });
+
+  test("so are a text's size and anchor, a rotation and an image's numbers", () => {
+    const raw = project();
+    const text = { ...createText(1, 2, "hi"), fontSize: 0, anchor: "inherit", rotation: NaN };
+    raw.elements.push(text as unknown as (typeof raw.elements)[0]);
+    raw.images = [
+      {
+        ...createImage("data:image/heic;base64,AAAA", "a.heic"),
+        x: NaN,
+        scaleX: NaN,
+        naturalWidth: 0,
+        naturalHeight: 0,
+      },
+    ];
+    const opened = readProject(raw);
+    expect(opened.elements[1]).toMatchObject({ fontSize: 48, anchor: "start" });
+    expect(opened.elements[1].rotation ?? 0).toBe(0);
+    expect(opened.images[0]).toMatchObject({ x: 0, scaleX: 1 });
+    expect(opened.images[0].naturalWidth).toBeUndefined();
   });
 });

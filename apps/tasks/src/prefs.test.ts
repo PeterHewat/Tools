@@ -124,12 +124,22 @@ describe("the tab's view", () => {
 
   test("is kept in the tab's draft and fails closed on another version", () => {
     g.sessionStorage = memory();
-    expect(readView()).toEqual({ view: null, tags: [] });
+    expect(readView()).toEqual({ view: null, tags: [], unsaved: [] });
     writeView({ kind: "ready", projectId: "p" }, [" Electrical ", "electrical", "cellar"]);
     expect(readView()).toEqual({
       view: { kind: "ready", projectId: "p" },
       tags: ["Electrical", "cellar"],
+      unsaved: [],
     });
+    const typed = {
+      projectId: "p",
+      taskId: "t",
+      title: "Paint",
+      note: "",
+      base: { title: "Pa", note: "" },
+    };
+    writeView({ kind: "all" }, [], [typed]);
+    expect(readView().unsaved).toEqual([typed]);
     g.sessionStorage.setItem("tools.tasks.draft", JSON.stringify({ version: 99, value: {} }));
     const read = readView();
     expect(read.view).toBeNull();

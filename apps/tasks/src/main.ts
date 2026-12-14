@@ -66,6 +66,7 @@ async function boot() {
     readPrefs(),
     draft.view,
     draft.tags,
+    draft.unsaved,
     !draft.error
   );
   if (draft.error) app.alert(draft.error);

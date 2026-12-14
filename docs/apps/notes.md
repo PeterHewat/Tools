@@ -102,7 +102,8 @@ in the tab's draft (`writeDraft`), so a reload or crash restores them and saves 
 revision they had. A reloaded draft equal to what is stored opens clean, so a save that landed
 before a crash is not taken for a conflict with itself. A new note emptied just before a reload
 reopens as an empty new note, not as one deleted in another tab. A draft over the 2 MB limit keeps
-all but the unsaved title and text, and the status line adds "Not kept in this tab".
+all but the unsaved title and text, and the status line adds "Not kept in this tab". Closing the
+tab drops the draft, so it asks first while the store refuses the edits or a bar waits for a choice.
 
 ### Search
 
@@ -356,7 +357,8 @@ Private windows that do give IndexedDB lose it on closing, and the page cannot t
   nothing, naming each problem (`showProblems`, "Nothing imported"): a file that is not UTF-8, one
   over 10 MB, a damaged zip, zip64, and, among the entries it reads, encryption, another
   compression, a deflated entry the browser cannot inflate, a wrong size or CRC, or more than 100
-  MB unpacked in one zip (it stops reading there); a manifest of an unknown version, a malformed
+  MB unpacked in one zip (it stops reading there); those two sizes are 1 GB for the notes of a zip
+  Export all wrote, told by its manifest, since the export has no limit; a manifest of an unknown version, a malformed
   one, or one naming a file that is missing or that Import does not read. Other files are skipped
   and counted. Imported notes get new IDs, so importing twice gives two copies, and they keep their
   dates. A bar then says what happened ("Added 12 notes. 1 was not in the manifest. Skipped 3
@@ -608,7 +610,7 @@ images; Mod-Alt-N; the two copies; axe in both themes.
   files in a manifest zip are kept rather than dropped.
 - **Zip checks apply only to the entries Import reads.** A `.DS_Store`, an image or a
   `__MACOSX/` copy in an otherwise good zip should not refuse it; those are counted, never
-  unpacked. The 100 MB limit is per zip, and inflating in 16 KB slices stops at it even when the
+  unpacked. The 100 MB limit (1 GB for a zip Export all wrote) is per zip, and inflating in 16 KB slices stops at it even when the
   declared sizes lie.
 - **File names cut by code point and by UTF-8 bytes; titles capped at 200.** Cutting mid-pair
   makes an invalid name, 100 code points can still pass a file system's 255 bytes, and the trim
