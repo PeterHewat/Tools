@@ -290,18 +290,18 @@ test("Magnet's header steps and phone layout fit in one row, with nothing folded
     });
   await page.setViewportSize({ width: app.compactHome! + 1, height: 900 });
   await expect(page.locator(".ui-home-label")).not.toHaveCSS("position", "absolute");
-  expect(await fits()).toBe(true);
+  await expect.poll(fits).toBe(true);
   await page.setViewportSize({ width: app.compactHome!, height: 900 });
   await expect(page.locator(".ui-home-label")).toHaveCSS("position", "absolute");
   await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
   await page.setViewportSize({ width: (app.compactHeader as number) + 1, height: 900 });
   await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
-  expect(await fits()).toBe(true);
+  await expect.poll(fits).toBe(true);
   await page.setViewportSize({ width: app.compactHeader as number, height: 900 });
   await expect(page.locator(".ui-app-name")).toHaveCSS("position", "absolute");
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await fits(), `${width}px`).toBe(true);
+    await expect.poll(fits, `${width}px`).toBe(true);
     for (const id of ["settings-toggle", "theme-toggle", "help-toggle"])
       await expect(page.locator("#" + id)).toBeInViewport();
     await expect(page.locator('[data-view="batch"]')).toBeInViewport();
@@ -323,7 +323,7 @@ test("Magnet's header steps and phone layout fit in one row, with nothing folded
   expect(Math.round((await box(".magnet-input-card")).width)).toBe(880);
   await page.setViewportSize({ width: 320, height: 900 });
   await page.locator('[data-view="batch"]').click();
-  expect(await fits()).toBe(true);
+  await expect.poll(fits).toBe(true);
 });
 
 test("Magnet has no automated WCAG A/AA violations in either theme", async ({ page }) => {

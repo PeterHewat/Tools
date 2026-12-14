@@ -297,9 +297,9 @@ test("a PEM line of 64 characters never wraps while the input has room for one",
     (await page.locator(".certs-results").boundingBox())!.x >
     (await page.locator(".certs-input").boundingBox())!.x;
   await page.setViewportSize({ width: 1000, height: 900 });
-  expect(await columns()).toBe(true);
+  await expect.poll(columns).toBe(true);
   await page.setViewportSize({ width: 999, height: 900 });
-  expect(await columns()).toBe(false);
+  await expect.poll(columns).toBe(false);
 });
 
 test("Certs fits phones and has no automated WCAG A/AA violations in either theme", async ({
@@ -322,9 +322,9 @@ test("Certs fits phones and has no automated WCAG A/AA violations in either them
   }
   for (const width of [1280, 999, 480, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true
-    );
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
     await expect(page.locator("#settings-toggle")).toBeVisible();
     await expect(page.locator("#theme-toggle")).toBeVisible();
     await expect(page.locator("#help-toggle")).toBeVisible();

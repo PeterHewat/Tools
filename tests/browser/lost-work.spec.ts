@@ -66,6 +66,40 @@ test("an SVG leaving coordinates out imports, saves and opens again", async ({ p
   expect(alerts).toEqual([]);
 });
 
+test("a new drawing started while the examples still load is the one that stays open", async ({
+  page,
+}) => {
+  // Reading a stored drawing takes a while, as it can on a slow machine.
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const request = get.call(this, key);
+      if (this.name === "data" && this.transaction.mode === "readonly")
+        Object.defineProperty(request, "onsuccess", {
+          set(done: (event: Event) => void) {
+            request.addEventListener("success", (event) => {
+              document.documentElement.dataset.reading = "";
+              setTimeout(() => {
+                done.call(request, event);
+                document.documentElement.dataset.read = "";
+              }, 1500);
+            });
+          },
+        });
+      return request;
+    };
+  });
+  await page.goto("/Tools/svg/");
+  await expect(page.locator("html[data-reading]")).toBeAttached();
+  await page.locator("#menu-document-btn").click();
+  await page.locator("#btn-new-doc").click();
+  await expect.poll(() => openNames(page)).toContain("Untitled");
+  await expect(page.locator("html[data-read]")).toBeAttached();
+  await saved(page);
+  await drawRect(page, 0.4, 0.5);
+  await expect(shapes(page)).toHaveCount(1);
+});
+
 test("a drawing changed in two tabs keeps both versions", async ({ page, context }) => {
   await newDrawing(page);
   await drawRect(page, 0.4, 0.5);
