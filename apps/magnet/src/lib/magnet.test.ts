@@ -301,3 +301,11 @@ test("the input: a link, a bare hash, or nothing", () => {
   expect(parseInput(`Magnet:?xt=urn:btih:${V1}`)!.fields.v1).toBe(V1);
   expect(() => parseInput("d41d8cd98f00b204e9800998ecf8427e")).toThrow("likely an MD5");
 });
+
+test("a link copied from a page's source, with &amp; for each &, keeps its name and trackers", () => {
+  const link = `magnet:?xt=urn:btih:${"a".repeat(40)}&amp;dn=Name&amp;tr=https%3A%2F%2Ft.example%2Fa`;
+  const { fields, notes } = parseMagnet(link);
+  expect(fields.name).toBe("Name");
+  expect(fields.trackers).toBe("https://t.example/a");
+  expect(notes.join(" ")).toContain("&amp;");
+});

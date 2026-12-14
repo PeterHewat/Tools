@@ -116,6 +116,12 @@ test("on a phone, a double tap on Notes' List or New note does one thing", async
 test("Password's Copied leaves every row as tall as it was; Spell is as tall as Copy", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, "clipboard", {
+      configurable: true,
+      get: () => ({ writeText: async () => {} }),
+    })
+  );
   await page.setViewportSize(phone);
   await page.goto("/Tools/password/");
   await page.locator("#mode-select").selectOption("passphrase");
@@ -127,7 +133,7 @@ test("Password's Copied leaves every row as tall as it was; Spell is as tall as 
   expect((await box(spell)).height).toBe((await box(copy)).height);
   const before = await tall();
   await copy.click();
-  await expect(page.locator(".password-row-message").first()).not.toBeEmpty();
+  await expect(page.locator(".password-row-message").first()).toHaveText("Copied");
   expect(await tall()).toEqual(before);
 });
 

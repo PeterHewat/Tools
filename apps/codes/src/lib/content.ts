@@ -16,11 +16,16 @@ export function wifiContent(
   return `WIFI:T:${security};S:${escapeWifi(ssid)};${security === "nopass" ? "" : `P:${escapeWifi(password)};`}H:${hidden};;`;
 }
 
-/** A web address; one typed without a scheme ("example.com") gets https://. */
+/**
+ * A web address; one typed without a scheme ("example.com") gets https://. A name before a port
+ * ("example.com:8080") is no scheme.
+ */
 export function linkContent(value: string): string {
   let text = value.trim();
   if (!text) throw new Error("Enter a website address.");
-  if (!/^[a-z][a-z\d+.-]*:/i.test(text)) text = "https://" + text;
+  const scheme = /^[a-z][a-z\d+.-]*:/i.test(text);
+  const port = /^(?!tel:|sms:)[a-z\d.-]+:\d{1,5}(?:[/?#]|$)/i.test(text);
+  if (!scheme || port) text = "https://" + text;
   try {
     const url = new URL(text);
     if (!["https:", "http:"].includes(url.protocol) || !url.hostname) throw new Error();
@@ -36,6 +41,9 @@ export function textContent(value: string): string {
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+$/;
+/** What would end the address in a mailto: link, or be read as an escape (RFC 6068). */
+const escapeAddress = (value: string) =>
+  value.replace(/[%/?#[\]&=<>"\\^`{|}]/g, encodeURIComponent);
 export function emailContent(to: string, subject: string, body: string): string {
   const address = to.trim();
   if (!EMAIL.test(address)) throw new Error("Enter an email address, such as name@example.com.");
@@ -43,7 +51,7 @@ export function emailContent(to: string, subject: string, body: string): string 
     subject ? "subject=" + encodeURIComponent(subject) : "",
     body ? "body=" + encodeURIComponent(body) : "",
   ].filter(Boolean);
-  return "mailto:" + address + (query.length ? "?" + query.join("&") : "");
+  return "mailto:" + escapeAddress(address) + (query.length ? "?" + query.join("&") : "");
 }
 
 /**

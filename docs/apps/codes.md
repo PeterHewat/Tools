@@ -6,7 +6,7 @@ plus Code 128, EAN-13 and UPC-A barcodes.
 Codes are made in the browser and never sent anywhere. They are static: once printed, what they
 hold does not change.
 
-A code can hold a link (`https://` is added when it is missing), plain text, an email, a call, an
+A code can hold a link (`https://` is added when it is missing, before `example.com:8080` too), plain text, an email, a call, an
 SMS, a WhatsApp chat, Wi-Fi credentials, a vCard contact or a calendar event in the local time
 zone, its start and end each a date (`YYYY-MM-DD`) and a time on the 24-hour clock (an end time
 alone is on the start's date; with no end, the event lasts an hour; one that cannot be read is said).

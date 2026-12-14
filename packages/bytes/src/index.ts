@@ -20,9 +20,15 @@ export function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Hex, with spaces between bytes or groups of them. A space inside a pair is refused: "4 8" is two
+ * cut bytes, not 48. A line may break anywhere.
+ */
 export function fromHex(value: string): Uint8Array<ArrayBuffer> {
-  const text = value.replace(/\s/g, "");
-  if (!/^(?:[\da-f]{2})*$/i.test(text)) throw new Error("Hex needs complete pairs of 0–9 or A–F.");
+  const groups = value.replace(/[\r\n]+/g, "").split(/\s+/);
+  const text = groups.join("");
+  if (!groups.every((group) => /^(?:[\da-f]{2})*$/i.test(group)))
+    throw new Error("Hex needs complete pairs of 0–9 or A–F.");
   return Uint8Array.from(text.match(/../g) ?? [], (b) => parseInt(b, 16));
 }
 

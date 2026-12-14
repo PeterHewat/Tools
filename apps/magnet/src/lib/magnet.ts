@@ -110,6 +110,10 @@ export function parseMagnet(input: string): ParsedInput {
   let text = input.trim();
   if (!/^magnet:\?/i.test(text)) throw new Error("A magnet link starts magnet:?");
   const notes: string[] = [];
+  if (/&amp;/i.test(text)) {
+    text = text.replace(/&amp;/gi, "&");
+    notes.push("Read each &amp; as &: the link was copied from a page's source.");
+  }
   const hash = text.indexOf("#");
   if (hash >= 0) {
     text = text.slice(0, hash);

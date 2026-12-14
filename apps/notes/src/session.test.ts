@@ -78,6 +78,7 @@ async function setUp(notes: NoteRecord[], lastNote: string | null) {
     setView: () => {},
     renderList: () => {},
     onShow: () => {},
+    onEmpty: () => {},
     shown: () => [...state.notes].sort((a, b) => a.id.localeCompare(b.id)),
   });
   session.start(null);

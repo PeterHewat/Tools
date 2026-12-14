@@ -2,7 +2,7 @@
 
 Generate strong passwords, passphrases and PINs in the browser, with their strength shown plainly.
 
-Catalog: slug `password`, name **Password**, `title: "Password Generator"`, blurb as on the
+Catalog: slug `password`, name **Password**, blurb as on the
 roadmap, a field of three asterisks as its icon, tags (`password`, `passphrase`, `pin`,
 `generator`, `random`, `security`), `art: true`, `compactHeader: 526` (no `compactHome`),
 `status: "stable"`, `listed: true`.
@@ -151,7 +151,8 @@ save them. Generate draws a fresh set, and so does changing the count; the page 
 load.
 
 Copy says "Copied" for a second over the end of the text beside it, so the row never changes height;
-"Copy blocked: the text is selected" stays until the next copy or new results.
+"Copy blocked: the text is selected." takes a line of its own under the text, which it must not hide,
+and stays until the next copy or new results.
 
 Pressing **Generate** rolls: about twenty other sets, drawn by the same generator, flash by in the
 rows over a little more than a second, slowly at first, then fast, then slowly again, and stop at the
@@ -177,7 +178,7 @@ strength note is `role="status"` too.
 
 Copy writes the plain text with the Clipboard API. Its button is named for its row ("Copy result
 2"), and so is Spell, so a screen reader can tell the rows' buttons apart. Its outcome goes in that
-row's message element ("Copied", or, when the browser refuses, "Copy blocked: the text is selected",
+row's message element ("Copied", or, when the browser refuses, "Copy blocked: the text is selected.",
 with the result selected). The message clears on the next generate; the strength note is never
 overwritten. The app does not clear the clipboard later: a page cannot clear it once closed or in
 the background, cannot tell whether the clipboard still holds its text, and clipboard managers keep
@@ -354,8 +355,9 @@ the network); checking a typed password's strength; other languages' word lists;
   means the shipped chunk carries the licence notice as well as Help. The option lives in
   `toolsApp` rather than in a custom `vite.config.ts`, so every app's config stays the one line
   AGENTS.md asks for.
-- **Title "Password Generator"**: Codec and Digests carry descriptive titles, and "Password" alone
-  could suggest a manager or a checker.
+- **No descriptive title in the header**: Codec and Digests have one, but their headers hold no
+  buttons at the start. Beside the modes it took the free room and pushed them to the far end,
+  away from where every other app has its views.
 - **Tests that can fail for the app's own faults**: a fixed-source rejection test and a small
   uniformity test catch real mistakes; chi-square at 94 or 7776 cannot see a bias of 2^-25.
 - **`log2Big(0n)` throws**: log of zero has no value, and a silent `-Infinity` would show as a

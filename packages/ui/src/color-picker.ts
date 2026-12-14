@@ -165,24 +165,8 @@ function build(): HTMLDivElement {
     current.a = x;
     emit();
   });
-  els.hex.addEventListener("change", () => {
-    if (!current) return;
-    const v = els.hex.value.trim();
-    if (/^#?[0-9a-f]{6}$/i.test(v)) {
-      const hsv = rgbToHsv(hexToRgb(v.startsWith("#") ? v : "#" + v));
-      current.h = hsv.h || current.h;
-      current.s = hsv.s;
-      current.v = hsv.v;
-      emit();
-    } else {
-      sync();
-    }
-  });
-  els.alphaNum.addEventListener("change", () => {
-    if (!current) return;
-    current.a = clamp01((parseFloat(els.alphaNum.value) || 0) / 100);
-    emit();
-  });
+  els.hex.addEventListener("change", takeHex);
+  els.alphaNum.addEventListener("change", takeAlpha);
 
   document.addEventListener(
     "pointerdown",
@@ -190,6 +174,9 @@ function build(): HTMLDivElement {
       if (!current || !root || root.hidden) return;
       const target = e.target as Node;
       if (root.contains(target) || current.anchor.contains(target)) return;
+      // What is typed and not entered yet: its `change` would come once the picker has closed.
+      if (document.activeElement === els.hex) takeHex();
+      else if (document.activeElement === els.alphaNum) takeAlpha();
       closeColorPicker();
     },
     true
@@ -202,6 +189,28 @@ function build(): HTMLDivElement {
     closeColorPicker();
   });
   return el;
+}
+
+/** Takes the colour typed in the hex field; one that cannot be read goes back to the colour now. */
+function takeHex(): void {
+  if (!current) return;
+  const v = els.hex.value.trim();
+  if (v.replace("#", "").toLowerCase() === currentHex().slice(1).toLowerCase()) return;
+  if (/^#?[0-9a-f]{6}$/i.test(v)) {
+    const hsv = rgbToHsv(hexToRgb(v.startsWith("#") ? v : "#" + v));
+    current.h = hsv.h || current.h;
+    current.s = hsv.s;
+    current.v = hsv.v;
+    emit();
+  } else {
+    sync();
+  }
+}
+
+function takeAlpha(): void {
+  if (!current || els.alphaNum.value === String(Math.round(current.a * 100))) return;
+  current.a = clamp01((parseFloat(els.alphaNum.value) || 0) / 100);
+  emit();
 }
 
 function drag(el: HTMLElement, onMove: (x: number, y: number) => void): void {

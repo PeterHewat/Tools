@@ -92,17 +92,24 @@ function cellJson(cell: string): string {
   return JSON.stringify(cell);
 }
 
-/** Column names from the header: blanks named by position, repeats numbered. */
+/**
+ * Column names from the header: blanks named by position, repeats numbered, passing over a number
+ * another column already has (`a,a,a_2` gives a, a_3, a_2).
+ */
 export function columnNames(header: readonly string[], width: number): string[] {
+  const bases = Array.from({ length: width }, (_, c) => header[c]?.trim() || `column${c + 1}`);
+  const taken = new Set(bases);
   const seen = new Map<string, number>();
-  const names: string[] = [];
-  for (let c = 0; c < width; c++) {
-    const base = header[c]?.trim() || `column${c + 1}`;
-    const n = (seen.get(base) ?? 0) + 1;
+  return bases.map((base) => {
+    let n = (seen.get(base) ?? 0) + 1;
+    let name = base;
+    if (n > 1) {
+      while (taken.has((name = `${base}_${n}`))) n++;
+      taken.add(name);
+    }
     seen.set(base, n);
-    names.push(n === 1 ? base : `${base}_${n}`);
-  }
-  return names;
+    return name;
+  });
 }
 
 /**

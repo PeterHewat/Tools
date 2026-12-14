@@ -219,13 +219,16 @@ export function snapshotDocument(): DocumentState {
   };
 }
 
-/** Restore history without rewinding the viewport, current tool or transient UI. */
-export function restoreDocument(document: DocumentState): void {
+/**
+ * Restore history without rewinding the viewport, current tool or transient UI. `pathId` is the
+ * path the pen goes on drawing, when the document has it.
+ */
+export function restoreDocument(document: DocumentState, pathId: string | null = null): void {
   const ids = new Set(document.elements.map((element) => element.id));
   setState({
     ...document,
     selection: selectOnly(state.selection.elementIds.filter((id) => ids.has(id))),
-    drawing: null,
+    drawing: pathId && ids.has(pathId) ? { activePathId: pathId, preview: null } : null,
     dropTarget: null,
     ui: { ...state.ui, editingTextId: null },
   });

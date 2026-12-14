@@ -29,6 +29,9 @@ test("malformed encodings fail instead of changing bytes", () => {
   for (const text of ["Zg==", "a/b", "a+b", "a b", "AB"])
     expect(() => fromBase64(text, true)).toThrow();
   expect(() => fromHex("f")).toThrow();
+  // A space inside a pair is two cut bytes; a line may break anywhere.
+  expect(() => fromHex("4 8")).toThrow("complete pairs");
+  expect(toHex(fromHex(" 48 656c\n6\r\nc "))).toBe("48656c6c");
   expect(() => textFromBytes(new Uint8Array([255]))).toThrow();
   expect(() => utf8("\ud800")).toThrow();
   expect(toHex(fromBase64(" Zg==\n"))).toBe("66");

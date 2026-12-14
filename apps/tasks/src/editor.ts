@@ -53,11 +53,15 @@ export interface EditorState {
 
 export interface Editor {
   readonly taskId: string;
+  /** The title as it is stored. */
+  readonly title: string;
   readonly element: HTMLElement;
   /** Draws the links and Move to top from the project now; the fields keep what is typed. */
   update(state: EditorState): void;
   /** Saves what is typed and not saved yet. Resolves false when the title or note could not be. */
   flush(): Promise<boolean>;
+  /** `flush`, and the step typed in Needs or Unlocks and not picked: the editor is closing. */
+  finish(): Promise<boolean>;
   /** The title and note when they are not stored as typed, and what is stored; null otherwise. */
   unsaved(): { typed: Typed; base: Typed } | null;
   /** A line under the actions ("Needs Buy paint"); null clears it. */
@@ -119,6 +123,7 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
   title.rows = 1;
   title.value = typed?.title ?? task.title;
   title.autocomplete = "off";
+  title.dir = "auto";
   title.enterKeyHint = "done";
   title.dataset.focus = "edit-title";
   title.setAttribute("aria-label", "Title");
@@ -127,6 +132,7 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
   note.className = "tasks-editor-note";
   note.value = typed?.note ?? task.note;
   note.rows = 1;
+  note.dir = "auto";
   note.placeholder = "Notes";
   note.dataset.focus = "edit-note";
   note.setAttribute("aria-label", "Notes");
@@ -244,8 +250,11 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
       },
       pick: (option) => addTag(option.key),
       remove: (tag) => replaceTags(withoutTag(taskTags, tag)),
-      // Leaving the field keeps what was typed.
-      left: (query) => addTag(query),
+      // Leaving the field keeps what was typed. A redraw takes the field out of the page and puts
+      // it back, which is not leaving it: the word may be half typed.
+      left: (query) => {
+        if (!holding) addTag(query);
+      },
     }
   );
   tags.input.maxLength = TAG_MAX;
@@ -286,7 +295,27 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
   function linkField(side: "needs" | "unlocks") {
     const after = side === "needs";
     const name = after ? "Needs" : "Unlocks";
-    return createChipField(
+    const link = (other: string) => (after ? hooks.link(id, other) : hooks.link(other, id));
+    const add = (title: string) => (after ? hooks.addBefore(id, title) : hooks.addAfter(id, title));
+    /**
+     * Typed and left without Enter: a task's whole title links it, and a title like no other is
+     * a new step. Part of some task's title may be a search given up, so it stays in the field.
+     */
+    const left = (query: string) => {
+      const q = query.trim();
+      if (!q || !project) return;
+      const lower = q.toLowerCase();
+      const alike = linkOptions(project, id, side).filter((o) =>
+        o.task.title.toLowerCase().includes(lower)
+      );
+      const exact = alike.find((o) => o.task.title.trim().toLowerCase() === lower);
+      if (exact ? exact.linked || exact.loop : alike.length) return;
+      field.input.value = "";
+      if (exact) link(exact.task.id);
+      else add(q);
+      field.refresh();
+    };
+    const field = createChipField(
       `tasks-editor-${side}`,
       {
         head: name,
@@ -315,16 +344,16 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
           return list;
         },
         pick(option, query) {
-          const title = query.trim();
-          if (option.key === ADD) {
-            if (after) hooks.addBefore(id, title);
-            else hooks.addAfter(id, title);
-          } else if (after) hooks.link(id, option.key);
-          else hooks.link(option.key, id);
+          if (option.key === ADD) add(query.trim());
+          else link(option.key);
         },
         remove: (other) => (after ? hooks.unlink(id, other) : hooks.unlink(other, id)),
+        left: (query) => {
+          if (!holding) left(query);
+        },
       }
     );
+    return { ...field, commit: () => left(field.input.value) };
   }
   const needsField = linkField("needs");
   const unlocksField = linkField("unlocks");
@@ -367,8 +396,19 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
     message
   );
 
+  function flush() {
+    if (!title.value.trim()) title.value = stored.title;
+    saveSoon.cancel();
+    const saved = save();
+    commitTag();
+    return saved;
+  }
+
   return {
     taskId: id,
+    get title() {
+      return stored.title;
+    },
     element,
     update(state) {
       project = state.project;
@@ -413,11 +453,11 @@ export function createEditor(task: Task, hooks: EditorHooks, typed?: Typed): Edi
       toTop.hidden = pos < 0 || at.length < 2;
       setUsable(toTop, pos > 0);
     },
-    flush() {
-      if (!title.value.trim()) title.value = stored.title;
-      saveSoon.cancel();
-      const saved = save();
-      commitTag();
+    flush,
+    finish() {
+      const saved = flush();
+      needsField.commit();
+      unlocksField.commit();
       return saved;
     },
     unsaved() {

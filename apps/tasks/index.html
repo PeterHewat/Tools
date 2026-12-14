@@ -60,6 +60,7 @@
         <textarea
           class="ui-input tasks-add-input"
           id="add-input"
+          dir="auto"
           placeholder="Add a task"
           aria-label="Add a task"
           enterkeyhint="enter"
@@ -104,9 +105,10 @@
         <p>
           In the editor, <strong>Needs</strong> holds the tasks this one waits on, and
           <strong>Unlocks</strong> the tasks that wait on it, as tags do; × removes one. Type to
-          find another, or to add a new step: type its name and choose “Add”. One added under Needs
-          goes directly above, and this task waits on it; one added under Unlocks goes below the
-          others it unlocks, in the order typed, and waits on this task.
+          find another, or to add a new step: type its name and choose “Add”, or just leave the
+          field. One added under Needs goes directly above, and this task waits on it; one added
+          under Unlocks goes below the others it unlocks, in the order typed, and waits on this
+          task.
         </p>
         <h3>Tags</h3>
         <p>

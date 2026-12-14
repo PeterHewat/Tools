@@ -269,3 +269,38 @@ test("what is typed counts as unsaved until its save has landed", async () => {
   expect(editor.unsaved()).toBeNull();
   editor.element.remove();
 });
+
+test("a redraw while a tag or a step is half typed does not take it as finished", () => {
+  const linked: string[] = [];
+  const added: string[] = [];
+  const editor = createEditor(task(), {
+    ...hooks(() => Promise.resolve()),
+    link: (_id, other) => linked.push(other),
+    addBefore: (_id, title) => added.push(title),
+  });
+  document.body.append(editor.element);
+  const other = { ...task(), id: "o", title: "Buy paint" };
+  editor.update({ project: { ...projectOf([]), tasks: [task(), other] }, listed: ["t"] });
+  const field = (name: string) =>
+    editor.element.querySelector<HTMLTextAreaElement>(`[data-focus="edit-${name}"]`)!;
+  const redrawWith = (input: HTMLTextAreaElement, text: string) => {
+    input.focus();
+    input.value = text;
+    // Out of the page and back, as the list does with the open row: the browser sends a blur.
+    editor.moving(() => {
+      input.blur();
+      editor.element.remove();
+      document.body.append(editor.element);
+    });
+  };
+  redrawWith(field("tag"), "plum");
+  expect(chips(editor)).toEqual([]);
+  redrawWith(field("needs"), "Buy paint");
+  redrawWith(field("needs"), "Buy brushes");
+  expect([linked, added]).toEqual([[], []]);
+  // Left for real, it is.
+  field("needs").focus();
+  field("needs").blur();
+  expect(added).toEqual(["Buy brushes"]);
+  editor.element.remove();
+});

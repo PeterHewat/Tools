@@ -39,3 +39,21 @@ test("an expected digest names the algorithm it matches, hex in any case or Base
   expect(matchDigest(toBase64(digests["SHA-1"]).toLowerCase(), digests, encode)).toBeUndefined();
   expect(matchDigest("", digests, encode)).toBeUndefined();
 });
+
+test("an expected digest is read from a checksum line, a prefix or an integrity attribute", async () => {
+  const digests = await hashAll(utf8("abc"));
+  const sha256 = toHex(digests["SHA-256"]);
+  const sha1 = toHex(digests["SHA-1"]);
+  const integrity = "sha384-" + toBase64(digests["SHA-384"]);
+  const match = (text: string) => matchDigest(text, digests, encode);
+  expect(match(`${sha256}  my file.zip`)).toBe("SHA-256");
+  expect(match(`${sha1} *abc.bin`)).toBe("SHA-1");
+  expect(match(`SHA256 (my file.zip) = ${sha256}`)).toBe("SHA-256");
+  expect(match(`sha256:${sha256}`)).toBe("SHA-256");
+  expect(match(`SHA-1: ${sha1}`)).toBe("SHA-1");
+  expect(match(integrity)).toBe("SHA-384");
+  expect(match(`sha512-AAAA ${integrity}`)).toBe("SHA-384");
+  // Named as another algorithm than the one it is a digest of, or cut short.
+  expect(match(`sha512:${sha256}`)).toBeUndefined();
+  expect(match(`${sha256.slice(2)}  my file.zip`)).toBeUndefined();
+});

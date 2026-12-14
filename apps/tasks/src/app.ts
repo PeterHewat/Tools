@@ -70,6 +70,7 @@ import {
 import {
   type Prefs,
   prunePrefs,
+  readPrefs,
   type Unsaved,
   resolveView,
   unfoldedIn,
@@ -94,6 +95,8 @@ import type { Project } from "./types.js";
 
 /** How long after the last tick the view settles, counting only time with nothing held. */
 const SETTLE_DELAY = 3000;
+/** Two taps in one place within this many ms are one double tap. */
+const DOUBLE_TAP = 500;
 
 export interface App {
   /** The projects as stored, in name order. */
@@ -121,8 +124,9 @@ export interface App {
   /** Puts an "after <task>" tag in the quick-add field (Add a chain of steps), or removes it. */
   setTag(taskId: string | null): void;
   /**
-   * Opens a task's editor in its row, in the open project. It settles first, all but the row,
-   * which stays where it is shown (`shown`, by default the rows as last drawn).
+   * Opens a task's editor in its row, which stays where it is on the screen: rows ticked just
+   * before stay too, until the editor closes. `shown`: the rows as another view had them, which
+   * settles first, all but this row.
    */
   openEditor(taskId: string, shown?: Sections): void;
   /** Closes the editor, saving what is typed, and settles. */
@@ -142,6 +146,11 @@ export function startApp(
   let projects = [...initial].sort(byName);
   let prefs = prunePrefs(prefsIn, projects);
   if (prefs !== prefsIn) writePrefs(prefs);
+  /** Changes this tab's preferences, and the same thing in those stored, which another tab shares. */
+  function changePrefs(change: (p: Prefs) => Prefs) {
+    prefs = change(prefs);
+    writePrefs(change(readPrefs()));
+  }
   let view = resolveView(stored, projects, prefs.lastProject);
   /** Tags chosen in the header. A task is shown when it has every one of them. */
   let selected = [...storedTags];
@@ -164,8 +173,6 @@ export function startApp(
   let drawLater = false;
   /** A row's button is held down: the pointer is down on it and not yet released. */
   let pressing = false;
-  /** The open project's rows as last drawn, or null in All projects. */
-  let lastRows: Sections | null = null;
   /** The row the next settle leaves where it is shown (a task being opened). */
   let keeping: { taskId: string; shown: Sections } | null = null;
 
@@ -177,7 +184,7 @@ export function startApp(
   main.addEventListener(
     "pointerdown",
     (e) => {
-      if (e.isPrimary && e.target instanceof Element && e.target.closest(".tasks-row > button"))
+      if (e.isPrimary && e.target instanceof Element && e.target.closest(".tasks-row button"))
         pressing = true;
     },
     true
@@ -223,13 +230,22 @@ export function startApp(
   /** Keeps the view in the tab's draft and the project in the prefs. */
   function remember() {
     keepDraft();
-    if (view.kind !== "all" && prefs.lastProject !== view.projectId) {
-      prefs = { ...prefs, lastProject: view.projectId };
-      writePrefs(prefs);
-    }
+    if (view.kind === "all" || prefs.lastProject === view.projectId) return;
+    const lastProject = view.projectId;
+    changePrefs((p) => ({ ...p, lastProject }));
   }
 
   // ---- Drawing ----
+
+  /** The open task was deleted in another tab: its editor goes, and says so. */
+  function dropGone() {
+    if (!editor) return;
+    const { taskId } = editor;
+    if (projects.some((p) => p.tasks.some((t) => t.id === taskId))) return;
+    const { title } = editor;
+    editor = null;
+    alert(`“${title}” was deleted in another tab, so it closed here.`);
+  }
 
   function render() {
     if (drag.active() || pressing) {
@@ -240,8 +256,7 @@ export function startApp(
     const project = current();
     // The tag goes when its task does.
     if (tagId !== null && !project?.tasks.some((t) => t.id === tagId)) tagId = null;
-    // So does the editor (deleted here or in another tab), without saving.
-    if (editor && !project?.tasks.some((t) => t.id === editor!.taskId)) editor = null;
+    dropGone();
     const editing = editor && { taskId: editor.taskId, element: editor.element };
     const picked = syncFilter();
     const draw = () => {
@@ -254,7 +269,6 @@ export function startApp(
           done: narrow(project, placedRows.done, picked),
         };
         listed = rows.ready;
-        lastRows = rows;
         renderProject(
           main,
           project,
@@ -267,7 +281,6 @@ export function startApp(
         );
       } else {
         listed = [];
-        lastRows = null;
         renderAll(main, projects, frozenAll, listActions, picked);
       }
     };
@@ -412,22 +425,28 @@ export function startApp(
     main.querySelector<HTMLElement>(`[data-row="${CSS.escape(taskId)}"]`);
   const focusOn = (key: string) => focusByKey(main, key);
 
-  function openEditor(taskId: string, shown: Sections | null = lastRows) {
+  function openEditor(taskId: string, shown?: Sections) {
     const project = current();
     const task = project?.tasks.find((t) => t.id === taskId);
     if (!task) return;
     if (editor?.taskId === taskId) return editor.focusTitle();
+    const top = rowOf(taskId)?.getBoundingClientRect().top;
     closeEditor(false);
-    // Everything else settles; the row stays where it is shown until the editor closes.
-    keeping = shown && { taskId, shown };
-    try {
-      timer.settleNow();
-    } finally {
-      keeping = null;
+    if (shown) {
+      keeping = { taskId, shown };
+      try {
+        timer.settleNow();
+      } finally {
+        keeping = null;
+      }
     }
     editor = createEditor(task, editorHooks, unsaved.get(taskId));
     render();
     editor.focusTitle();
+    // Another task's editor closing above it would pull it up from under the pointer.
+    const now = rowOf(taskId)?.getBoundingClientRect().top;
+    if (top !== undefined && now !== undefined && now !== top)
+      window.scrollBy({ top: now - top, behavior: "instant" });
     rowOf(taskId)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -439,7 +458,7 @@ export function startApp(
     if (!editor) return;
     const closing = editor;
     const { taskId } = closing;
-    const saved = closing.flush();
+    const saved = closing.finish();
     editor = null;
     render();
     if (focusRow) focusOn(`title:${taskId}`);
@@ -458,17 +477,41 @@ export function startApp(
   // A tap outside the open task saves and closes it. The tick on that task stays, and a tap on
   // another title or chevron opens that one (its own click) instead of only closing. The path is read here
   // because a suggestion removes itself during the click, before this runs.
+  // Text selected by a drag that ends outside the task is not a tap outside it.
+  let pressedInside = false;
+  const inOpenTask = (e: Event) =>
+    e
+      .composedPath()
+      .some((node) => node instanceof Element && node.matches("[data-editing], dialog"));
+  document.addEventListener("pointerdown", (e) => (pressedInside = inOpenTask(e)), true);
   document.addEventListener("click", (e) => {
-    if (!editor) return;
+    if (!editor || inOpenTask(e) || (e.detail > 0 && pressedInside)) return;
     const path = e.composedPath();
-    const inOpenTask = path.some(
-      (node) => node instanceof Element && node.matches("[data-editing], dialog")
-    );
-    if (inOpenTask) return;
     if (path.some((node) => node instanceof Element && node.matches(".tasks-title, .tasks-open")))
       return;
     closeEditor(false);
   });
+  // The second tap of a double tap on a tick box. The first may have closed the open task and
+  // moved the rows, and the tap is not for the row that came under it.
+  let lastTick: { x: number; y: number; at: number; row: string | undefined } | null = null;
+  main.addEventListener(
+    "click",
+    (e) => {
+      const box = e.target instanceof Element ? e.target.closest(".tasks-tick") : null;
+      if (!box || e.detail === 0) return;
+      const row = box.closest<HTMLElement>("[data-row]")?.dataset.row;
+      const again =
+        lastTick !== null &&
+        e.timeStamp - lastTick.at < DOUBLE_TAP &&
+        Math.hypot(e.clientX - lastTick.x, e.clientY - lastTick.y) < 16;
+      if (again && row !== lastTick!.row) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      lastTick = { x: e.clientX, y: e.clientY, at: e.timeStamp, row };
+    },
+    true
+  );
   // Escape closes it from anywhere in its row.
   main.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || composing(e)) return;
@@ -677,11 +720,9 @@ export function startApp(
     fold(section: "ready" | "blocked" | "done", open: boolean) {
       const project = current();
       if (!project) return;
-      prefs = withUnfolded(prefs, project.id, {
-        ...unfoldedIn(prefs, project.id),
-        [section]: open,
-      });
-      writePrefs(prefs);
+      changePrefs((p) =>
+        withUnfolded(p, project.id, { ...unfoldedIn(p, project.id), [section]: open })
+      );
       render();
     },
     openProject: (projectId: string) => setView({ kind: "ready", projectId }),
@@ -721,8 +762,7 @@ export function startApp(
         // A next step goes straight to Blocked, which unfolds to show it.
         const now = current();
         if (done && now && !readyIds(now).includes(id) && !unfoldedIn(prefs, now.id).blocked) {
-          prefs = withUnfolded(prefs, now.id, { ...unfoldedIn(prefs, now.id), blocked: true });
-          writePrefs(prefs);
+          changePrefs((p) => withUnfolded(p, now.id, { ...unfoldedIn(p, now.id), blocked: true }));
           render();
         }
         // Shown, and lit for a moment, so it is plain which row to tap for its details.
@@ -830,8 +870,7 @@ export function startApp(
       projects.sort(byName);
       if (!projects.length) return location.reload();
     }
-    prefs = prunePrefs(prefs, projects);
-    writePrefs(prefs);
+    changePrefs((p) => prunePrefs(p, projects));
     alert(null);
     setView(resolveView(null, projects, prefs.lastProject));
   }
@@ -855,8 +894,7 @@ export function startApp(
     projects = [...projects.filter((p) => p.id !== result.replace), ...result.projects].sort(
       byName
     );
-    prefs = prunePrefs(prefs, projects);
-    writePrefs(prefs);
+    changePrefs((p) => prunePrefs(p, projects));
     alert(null);
     setView({ kind: "ready", projectId: result.projects[0].id });
   }
@@ -940,6 +978,7 @@ export function startApp(
     }
     if (!loaded.ok) return onFailure();
     projects = loaded.projects;
+    dropGone();
     const next = resolveView(view, projects, prefs.lastProject);
     if (JSON.stringify(next) !== JSON.stringify(view)) return setView(next);
     const project = current();

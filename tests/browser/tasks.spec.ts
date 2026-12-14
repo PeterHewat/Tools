@@ -576,10 +576,14 @@ test('a title is centred on its tick box, alone or over "needs …" or "unlocks 
   const centres = (title: string) =>
     row(page, title).evaluate((li) => {
       const box = li.querySelector(".tasks-box")!.getBoundingClientRect();
-      const text = li.querySelector(".tasks-text")!.getBoundingClientRect();
+      // Its line, without the padding that keeps the tails of g and y from being cut off.
+      const title = li.querySelector(".tasks-text")!;
+      const text = title.getBoundingClientRect();
+      const pad = Number.parseFloat(getComputedStyle(title).paddingTop);
+      const top = text.top + pad;
       const after = li.querySelector(".tasks-links")?.getBoundingClientRect();
-      const bottom = after ? after.bottom : text.bottom;
-      return { box: box.top + box.height / 2, lines: (text.top + bottom) / 2, title: text.top };
+      const bottom = after ? after.bottom : text.bottom - pad;
+      return { box: box.top + box.height / 2, lines: (top + bottom) / 2, title: top };
     });
   for (const title of ["Buy paint", "Hang pictures"]) {
     const closed = await centres(title);

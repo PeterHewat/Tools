@@ -114,7 +114,8 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
 
   function setPrefs(change: Partial<Prefs>) {
     state.prefs = { ...state.prefs, ...change };
-    savePrefs(state.prefs);
+    // Over what is stored, not this tab's copy of it: another tab may have changed the rest.
+    savePrefs({ ...loadPrefs(), ...change });
   }
 
   /** The rows the list shows, filtered by the search and sorted. */
@@ -144,6 +145,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
     setView,
     renderList,
     onShow: followOpen,
+    onEmpty: () => newButton.focus(),
     shown,
   });
   const files = createFiles({ state, session, pane, bars, setPrefs, renderList });
@@ -394,6 +396,9 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
     more.close();
     const [from, to] = layout() === "phone" ? [settingsMenu, moreMenu] : [moreMenu, settingsMenu];
     to.append(...from.childNodes);
+    // Tab goes through the header as it is seen: a phone has New note before List (styles.css).
+    if (layout() === "phone") listButton.before(newButton);
+    else listButton.after(newButton);
   }
 
   function changeLayout() {

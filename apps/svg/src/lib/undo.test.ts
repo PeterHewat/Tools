@@ -10,15 +10,95 @@ import {
   snapshotDocument,
   subscribeDocument,
 } from "./state.js";
-import { createRect } from "./model.js";
-import { clearHistory, pushUndo, redo, undo } from "./undo.js";
+import { createPath, createPoint, createRect } from "./model.js";
+import { setTool } from "./pen-commands.js";
+import type { PathElement } from "./types.js";
+import { clearHistory, dropStep, pushUndo, redo, undo, undoStepper } from "./undo.js";
 
 afterEach(() => {
   clearHistory();
   replaceState(createInitialState());
 });
 
+/** A path of so many points, each its own step, with the pen still on it. */
+function drawWithPen(points: number): PathElement {
+  replaceState({ ...createInitialState(), tool: "pen" });
+  const path = createPath([createPoint(0, 0, false)]);
+  pushUndo();
+  setState({ elements: [path], drawing: { activePathId: path.id, preview: null } });
+  for (let k = 1; k < points; k++) {
+    pushUndo();
+    mutateDocument((doc) => {
+      (doc.elements[0] as PathElement).points.push(createPoint(k * 10, k * k, false));
+    });
+  }
+  return path;
+}
+const pointCount = () => (getState().elements[0] as PathElement | undefined)?.points.length ?? 0;
+
+describe("undo with the pen", () => {
+  test("goes back point by point with the path still being drawn", () => {
+    const { id } = drawWithPen(3);
+    undo();
+    expect(pointCount()).toBe(2);
+    expect(getState().drawing?.activePathId).toBe(id);
+    undo();
+    undo();
+    expect(getState().elements).toHaveLength(0);
+    expect(getState().drawing).toBeNull();
+    redo();
+    expect(pointCount()).toBe(1);
+    expect(getState().drawing?.activePathId).toBe(id);
+  });
+
+  test("a point taken back leaves nothing to redo", () => {
+    const { id } = drawWithPen(3);
+    dropStep();
+    expect(pointCount()).toBe(2);
+    expect(getState().drawing?.activePathId).toBe(id);
+    expect(redo()).toBe(false);
+  });
+
+  test("another tool finishes the path, and drops one of a single point", () => {
+    drawWithPen(3);
+    setTool("rect");
+    expect(getState().elements).toHaveLength(1);
+    expect(getState().drawing).toBeNull();
+    drawWithPen(1);
+    setTool("rect");
+    expect(getState().elements).toHaveLength(0);
+  });
+
+  test("with another tool, undo never leaves a path of one point behind", () => {
+    drawWithPen(2);
+    setTool("select");
+    undo();
+    expect(getState().elements).toHaveLength(0);
+    expect(getState().drawing).toBeNull();
+  });
+});
+
 describe("document history", () => {
+  test("an edit still open after its step is undone makes another", () => {
+    replaceState(createInitialState());
+    const colour = () => getState().background.color;
+    const start = colour();
+    const step = undoStepper();
+    const pick = (color: string) => {
+      step();
+      setState({ background: { color, opacity: 1 } });
+    };
+    pick("#111111");
+    pick("#222222");
+    undo();
+    expect(colour()).toBe(start);
+    pick("#333333");
+    undo();
+    expect(colour()).toBe(start);
+    redo();
+    expect(colour()).toBe("#333333");
+  });
+
   test("undo and redo restore drawing data while preserving the current viewport and tool", () => {
     const rect = createRect(0, 0, 40, 40);
     replaceState({ ...createInitialState(), elements: [rect], selection: selectOnly([rect.id]) });

@@ -52,6 +52,13 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
   return e;
 };
 
+/** Text the person wrote, read in its own direction: Arabic and Hebrew from the right. */
+const written = (className: string, text: string) => {
+  const e = el("span", className, text);
+  e.dir = "auto";
+  return e;
+};
+
 interface RowOptions {
   /** The tasks named in its "needs …", by ID. */
   waits: readonly string[];
@@ -83,13 +90,13 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
   title.type = "button";
   title.dataset.focus = `title:${task.id}`;
   const main = el("span", "tasks-main");
-  main.append(el("span", "tasks-text", task.title));
+  main.append(written("tasks-text", task.title));
   const note = task.note.replace(/\s+/g, " ").trim();
-  if (note) main.append(el("span", "tasks-row-note", note));
+  if (note) main.append(written("tasks-row-note", note));
   // Tags close the title line, at its end.
   if (task.tags.length) {
     const tags = el("span", "tasks-row-tags");
-    for (const tag of task.tags) tags.append(el("span", "tasks-row-tag", tag));
+    for (const tag of task.tags) tags.append(written("tasks-row-tag", tag));
     main.append(tags);
   }
   title.append(main);
@@ -104,7 +111,7 @@ function row(project: Project, task: Task, actions: ListActions, opts: RowOption
     line.append(`${word} `);
     (waits.length ? waits : unlocked).forEach((w, i) => {
       if (i) line.append(", ");
-      const name = el("span", "tasks-links-name", w.title);
+      const name = written("tasks-links-name", w.title);
       if (w.doneAt !== null) name.dataset.done = "";
       line.append(name);
     });

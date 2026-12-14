@@ -8,6 +8,12 @@ import { tags } from "@lezer/highlight";
 
 const selection = "color-mix(in srgb, var(--accent) 35%, transparent)";
 
+/** `lineDirection`: a line of Arabic or Hebrew runs from the right, among others that do not. */
+export const lineDirection = [
+  EditorView.perLineTextDirection.of(true),
+  EditorView.theme({ ".cm-line": { unicodeBidi: "plaintext" } }),
+];
+
 export const siteTheme = EditorView.theme({
   "&": {
     height: "100%",

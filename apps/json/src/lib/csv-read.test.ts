@@ -44,6 +44,8 @@ describe("reading CSV", () => {
       "name",
       "column5",
     ]);
+    // A number another column already has is passed over, whichever comes first.
+    expect(columnNames(["a", "a", "a_2", "a"], 4)).toEqual(["a", "a_3", "a_2", "a_4"]);
   });
 });
 

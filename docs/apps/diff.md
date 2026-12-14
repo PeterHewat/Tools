@@ -145,7 +145,8 @@ opens the [JSON app](json.md) on that side's text to fix it. Editing the inputs 
 them: JSON mode neither formats nor sorts.
 
 The status line says "No differences in meaning." when the documents mean the same, and "Before is
-not JSON: nothing is compared." (or After, or both) while a side does not parse.
+not JSON: nothing is compared." (or After, or both) while a side does not parse. A side with nothing
+in it is no error: "After is empty: nothing to compare yet."
 
 Switching between Text and JSON keeps both editors, their text and their undo history: JSON mode
 uses the diff view's `"plain"` layout, two editors without the merge extensions.

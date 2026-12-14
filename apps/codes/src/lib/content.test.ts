@@ -15,7 +15,18 @@ test("links get https:// when typed without a scheme, and only web addresses pas
   expect(linkContent("example.com/a")).toBe("https://example.com/a");
   expect(linkContent(" https://example.com/a?b=1 ")).toBe("https://example.com/a?b=1");
   expect(linkContent("http://localhost:8080")).toBe("http://localhost:8080");
-  for (const bad of ["", "  ", "javascript:alert(1)", "ftp://example.com", "https://"])
+  // A name before a port is no scheme.
+  expect(linkContent("example.com:8080/a")).toBe("https://example.com:8080/a");
+  expect(linkContent("localhost:3000")).toBe("https://localhost:3000");
+  for (const bad of [
+    "",
+    "  ",
+    "javascript:alert(1)",
+    "ftp://example.com",
+    "https://",
+    "tel:112",
+    "mailto:a@b.co",
+  ])
     expect(() => linkContent(bad)).toThrow("website address");
   expect(textContent("a\nb")).toBe("a\nb");
   expect(() => textContent("")).toThrow();
@@ -26,6 +37,8 @@ test("email, call, SMS and WhatsApp in the forms phones act on", () => {
     "mailto:a@b.co?subject=Hi%20there&body=Line%201%0ALine%202%20%26%20more"
   );
   expect(emailContent("a@b.co", "", "")).toBe("mailto:a@b.co");
+  // What would end the address, or read as an escape, is escaped; a plus is not.
+  expect(emailContent("a?b&c%20+d@b.co", "Hi", "")).toBe("mailto:a%3Fb%26c%2520+d@b.co?subject=Hi");
   expect(() => emailContent("not an address", "", "")).toThrow("email address");
   expect(phoneContent("+44 (20) 7946-0000")).toBe("tel:+442079460000");
   expect(phoneContent("+44 (0)20 7946 0000")).toBe("tel:+442079460000");

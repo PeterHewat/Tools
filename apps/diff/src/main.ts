@@ -516,6 +516,7 @@ compareJsonBtn.addEventListener("click", () => setMode("json"));
 
 // ---------- JSON mode ----------
 
+/** Null for a side with nothing in it, which is no error: there is nothing to compare yet. */
 let parsedSides: Record<Side, ParseResult | null> = { before: null, after: null };
 /** A side that does not parse and is too large for the JSON app: decided once per parse. */
 let tooLargeForJson: Record<Side, boolean> = { before: false, after: false };
@@ -540,9 +541,9 @@ function runJson(): void {
   compareSoon.cancel();
   for (const side of SIDES) {
     const text = editors[side].text;
-    const parsed = parsedText(text);
+    const parsed = text.trim() ? parsedText(text) : null;
     parsedSides[side] = parsed;
-    tooLargeForJson[side] = !parsed.ok && jsonTooLarge(text);
+    tooLargeForJson[side] = !!parsed && !parsed.ok && jsonTooLarge(text);
   }
   const a = parsedSides.before;
   const b = parsedSides.after;
@@ -592,10 +593,13 @@ function showJsonStatus(): void {
   const b = parsedSides.after;
   compareJsonBtn.hidden = true;
   const said: string[] = [];
-  if (a && b && (!a.ok || !b.ok)) {
-    const broken = [!a.ok && "Before", !b.ok && "After"].filter(Boolean).join(" and ");
-    said.push(`${broken} ${!a.ok && !b.ok ? "are" : "is"} not JSON: nothing is compared.`);
-  } else if (a && b && !jsonChanges.length) said.push("No differences in meaning.");
+  const broken = [a && !a.ok && "Before", b && !b.ok && "After"].filter(Boolean);
+  if (broken.length)
+    said.push(
+      `${broken.join(" and ")} ${broken.length > 1 ? "are" : "is"} not JSON: nothing is compared.`
+    );
+  else if (!a !== !b) said.push(`${a ? "After" : "Before"} is empty: nothing to compare yet.`);
+  else if (a && b && !jsonChanges.length) said.push("No differences in meaning.");
   if (jsonApproximate) said.push("Large arrays: changes are approximate.");
   statusText.textContent = said.join(" ");
 }

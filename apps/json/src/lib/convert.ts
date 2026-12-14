@@ -285,7 +285,14 @@ export function toTypeScript(shape: Shape, options: ShapeOptions = {}): string {
     return parts.length ? parts.join(" | ") : "unknown";
   };
 
-  const rootType = typeOf(shape, rootName);
+  let rootType = typeOf(shape, rootName);
+  if (rootType !== rootName) {
+    // The alias takes the name, so no object under it may: a key named "root" is Root2.
+    names.clear();
+    names.add(rootName);
+    queue.length = 0;
+    rootType = typeOf(shape, rootName);
+  }
   const out: string[] = [];
   if (rootType !== rootName) out.push(`export type ${rootName} = ${rootType};\n`);
   for (let k = 0; k < queue.length; k++) {

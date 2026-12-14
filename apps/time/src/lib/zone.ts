@@ -83,10 +83,13 @@ export function findZone(typed: string): string | undefined {
   const value = typed.trim().replace(/\s+/g, "_");
   if (!value) return undefined;
   const lower = value.toLowerCase();
-  if (lower === "utc" || lower === "gmt" || lower === "z") return UTC;
+  if (["utc", "gmt", "uct", "z"].includes(lower)) return UTC;
   const all = zoneNames();
   const exact = all.find((zone) => zone.toLowerCase() === lower);
   if (exact) return exact;
+  // Letters several zones share, which browsers take for one of them, or the other way round: BST is
+  // Dhaka in Chromium, and GMT+2 the zone two hours behind UTC.
+  if (/^[a-z]{3}([+-]?\d+)?([a-z]{3})?$/i.test(value)) return undefined;
   const cities = all.filter((zone) => zone.toLowerCase().split("/").pop() === lower);
   if (cities.length === 1) return cities[0];
   // A city the browser lists under an older name: Chromium has Asia/Calcutta, not Asia/Kolkata.

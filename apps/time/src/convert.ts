@@ -97,16 +97,13 @@ export function convertView(app: App): View {
         {
           type: "button",
           class: "ui-btn ui-icon-btn",
+          "data-unpin": zone,
           "aria-label": `Unpin ${zone}`,
           title: `Unpin ${zone}`,
         },
         iconSvg("close")
       );
-      unpin.addEventListener("click", () => {
-        app.prefs.pinned = app.prefs.pinned.filter((z) => z !== zone);
-        app.savePrefs();
-        update();
-      });
+      unpin.addEventListener("click", () => removePin(zone));
       actions.append(unpin);
     }
     actions.append(
@@ -133,6 +130,33 @@ export function convertView(app: App): View {
       h("span", { class: "time-result-readable" }, readableDate(ms, zone)),
       actions
     );
+  }
+
+  let removedAt = -Infinity;
+  /** Unpins, with Undo. The next row moves up, so a double-click's second press removes nothing. */
+  function removePin(zone: string): void {
+    const now = performance.now();
+    if (now - removedAt < 500) return;
+    removedAt = now;
+    const before = app.prefs.pinned;
+    const buttons = () => [...results.querySelectorAll<HTMLElement>("[data-unpin]")];
+    const at = buttons().findIndex((b) => b.dataset.unpin === zone);
+    const setPins = (pinned: string[]) => {
+      app.prefs.pinned = pinned;
+      app.savePrefs();
+      update();
+    };
+    setPins(before.filter((z) => z !== zone));
+    // Its button went with it: the next one takes focus, or the last copy button.
+    const left = buttons();
+    (
+      left[Math.min(at, left.length - 1)] ??
+      [...results.querySelectorAll<HTMLElement>("button")].at(-1)
+    )?.focus({ preventScroll: true });
+    showUndo(`Unpinned ${zone}`, () => {
+      app.show("convert");
+      setPins(before);
+    });
   }
 
   function plainRow(label: string, value: string, meta = ""): HTMLElement {
@@ -345,7 +369,13 @@ export function convertView(app: App): View {
         const { value } = splitLabel(line);
         const parsed = value ? parseTime(value, requested()) : undefined;
         if (parsed?.kind !== "unix" || parsed.unit === next) return line;
-        return line.replace(value, next === "ms" ? String(parsed.ms) : unixSeconds(parsed.ms));
+        // The last one on the line: the label may hold the same digits (`t1: 1`).
+        const at = line.lastIndexOf(value);
+        return (
+          line.slice(0, at) +
+          (next === "ms" ? String(parsed.ms) : unixSeconds(parsed.ms)) +
+          line.slice(at + value.length)
+        );
       })
       .join("\n");
   }
@@ -400,6 +430,7 @@ export function convertView(app: App): View {
     const typed = byId<HTMLInputElement>("pin-zone");
     if (!zone || typed.getAttribute("aria-invalid") === "true") return;
     if (!app.prefs.pinned.includes(zone)) {
+      dropUndo();
       app.prefs.pinned = [...app.prefs.pinned, zone].slice(-MAX_PINNED);
       app.savePrefs();
     }

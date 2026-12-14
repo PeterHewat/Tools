@@ -74,7 +74,7 @@ import { foldSummary } from "./fold-summary.js";
 import { selectLinesFromGutter } from "./line-select.js";
 import { specialChars } from "./special-chars.js";
 import { minimalChange } from "./text-diff.js";
-import { siteTheme, syntaxColours } from "./theme.js";
+import { lineDirection, siteTheme, syntaxColours } from "./theme.js";
 
 export type { BlockComment, LineLexer, Token } from "./colour.js";
 
@@ -140,6 +140,8 @@ export interface EditorOptions {
   label?: string;
   placeholder?: string;
   lineWrapping?: boolean;
+  /** Each line reads in the direction of its own text, for prose in any language. */
+  lineDirection?: boolean;
   /** Line numbers, the fold gutter and the active-line gutter (default true); folding by keys stays. */
   gutter?: boolean;
   /** The opening characters closed as typed, e.g. `"\`(["`; CodeMirror's own set by default. Ignored with `exact`. */
@@ -647,6 +649,7 @@ export function editorExtensions(
     siteTheme,
     language.of(languageExtension(slots.languageChoice, size)),
     wrap.of(options.lineWrapping ? EditorView.lineWrapping : []),
+    options.lineDirection ? lineDirection : [],
     colours.of(colourExtension(options.colours ?? null)),
     indent.of(indentUnit.of(indentString(options.indent ?? 2))),
     readOnly.of(EditorState.readOnly.of(options.readOnly ?? false)),

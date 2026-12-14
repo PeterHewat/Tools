@@ -133,8 +133,13 @@
 .password-row-message:empty {
   display: none;
 }
+/* Copying was blocked: its own line under the text, which it says is selected. */
 .password-row-message[data-error="true"] {
+  position: static;
+  grid-column: 1 / -1;
+  padding: 0;
   color: var(--danger);
+  white-space: normal;
 }
 .password-spell {
   grid-column: 1 / -1;

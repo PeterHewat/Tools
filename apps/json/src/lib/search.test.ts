@@ -7,6 +7,11 @@ describe("findInText", () => {
     expect(findInText("Id id ID", "id", { matchCase: true })).toEqual([3]);
   });
 
+  test("a letter that grows as it is lowered does not shift the matches after it", () => {
+    expect(findInText("İ needle É", "NEEDLE")).toEqual([2]);
+    expect(findInText("İ needle É", "é")).toEqual([9]);
+  });
+
   test("does not overlap, and an empty query finds nothing", () => {
     expect(findInText("aaaa", "aa")).toEqual([0, 2]);
     expect(findInText("abc", "")).toEqual([]);

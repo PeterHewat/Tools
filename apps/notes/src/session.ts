@@ -57,6 +57,8 @@ export interface SessionOptions {
   renderList(): void;
   /** A note was put in the pane, or the pane closed. */
   onShow(): void;
+  /** The last note was deleted: focus went with it. */
+  onEmpty(): void;
   /** The notes in the order the list shows them. */
   shown(): readonly NoteRecord[];
 }
@@ -340,7 +342,8 @@ export function createSession(o: SessionOptions): NoteSession {
     const edit = tickEdit(text, at, checked);
     if (!edit) return;
     pane.editor.setText(text.slice(0, edit.from) + edit.insert + text.slice(edit.to), "edit");
-    pane.renderNow();
+    // The box ticked stays under the pointer, wherever the preview was scrolled to.
+    pane.renderNow(true);
     void saveNow();
   }
 
@@ -561,7 +564,10 @@ export function createSession(o: SessionOptions): NoteSession {
       s.dirty = false;
       unblock(s);
       if (done.next) show(sessionOf(done.next), done.next.title, done.next.text);
-      else show(null);
+      else {
+        show(null);
+        o.onEmpty();
+      }
       // A new note never stored leaves nothing to put back.
       if (done.gone) undoBar(done.gone);
       else bars.clear("info");

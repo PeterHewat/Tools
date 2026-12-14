@@ -329,7 +329,9 @@
   border-radius: var(--radius);
 }
 .time-person-name {
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .time-person-meta {
   color: var(--muted);
@@ -490,6 +492,7 @@
   font-size: 12px;
 }
 .time-suggestion-local {
+  overflow-wrap: anywhere;
   font-size: 13px;
 }
 #more {

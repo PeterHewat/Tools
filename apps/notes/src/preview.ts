@@ -46,7 +46,7 @@ export function tickEdit(
 
 export interface Preview {
   readonly element: HTMLElement;
-  /** Rebuilds from the text, and remembers it. */
+  /** Rebuilds from the text, and remembers it. A task box with focus keeps it. */
   render(text: string, options: { images: boolean }): void;
   /** The text last rendered; null while a placeholder or nothing shows. */
   readonly renderedText: string | null;
@@ -110,7 +110,16 @@ export function createPreview(options: {
     },
     render(text, opts) {
       renderedText = text;
+      const focused = document.activeElement;
+      const at = element.contains(focused) ? (focused?.getAttribute("data-at") ?? null) : null;
       element.replaceChildren(buildNodes(renderMarkdown(text, opts).nodes, document));
+      // Each block reads in its own direction, Arabic and Hebrew from the right; code does not.
+      for (const block of element.children)
+        if (block.tagName !== "PRE") block.setAttribute("dir", "auto");
+      if (at !== null)
+        element
+          .querySelector<HTMLElement>(`[data-at="${CSS.escape(at)}"]`)
+          ?.focus({ preventScroll: true });
     },
     placeholder(message) {
       renderedText = null;
@@ -159,8 +168,7 @@ function serialise(node: Node): string {
     return node.hasAttribute("checked") || (node as HTMLInputElement).checked ? "☑ " : "☐ ";
   let attrs = "";
   for (const { name, value } of node.attributes) {
-    if (name.startsWith("data-") || name === "class" || name === "aria-label" || name === "id")
-      continue;
+    if (name.startsWith("data-") || ["class", "aria-label", "id", "dir"].includes(name)) continue;
     attrs += value === "" ? ` ${name}` : ` ${name}="${escapeAttr(value)}"`;
   }
   if (VOID.has(tag)) return `<${tag}${attrs}>`;

@@ -68,6 +68,10 @@ export function bindTagFilter(actions: TagFilterActions): TagFilter {
   };
 
   const fill = () => {
+    // Drawn again under the button that has focus, which its counterpart then takes.
+    const buttons = () => [...menu.querySelectorAll("button")];
+    const held = buttons().findIndex((b) => b === document.activeElement);
+    const name = held < 0 ? "" : buttons()[held].textContent + buttons()[held].title;
     const heading = document.createElement("div");
     heading.className = "ui-menu-label";
     heading.textContent = "Filter tasks by tag";
@@ -93,6 +97,8 @@ export function bindTagFilter(actions: TagFilterActions): TagFilter {
     }
     if (selected.length) items.push(item("Clear", false, () => actions.set([])));
     menu.replaceChildren(...items);
+    if (held >= 0)
+      (buttons().find((b) => b.textContent + b.title === name) ?? buttons()[0])?.focus();
   };
 
   const { close } = bindMenu(button, menu, { onOpen: fill });
