@@ -12,6 +12,7 @@ import {
   saveDocument,
   loadDocument,
   loadDocuments,
+  loadVersion,
   deleteDocument,
   duplicateDocument,
   reorderDocuments,
@@ -43,6 +44,7 @@ import {
   pickFiles,
   readStored,
   registerServiceWorker,
+  showProblems,
   writeStored,
 } from "@tools/ui";
 import { type ProjectFile } from "./types.js";
@@ -63,7 +65,13 @@ import {
 } from "./doc-list.js";
 
 /** The document on the canvas. Read by the rest of the app; only this module replaces it. */
-export let currentDoc: { id: string | null; name: string } = { id: null, name: "" };
+export let currentDoc: {
+  id: string | null;
+  name: string;
+  /** Which stored version is on the canvas (its `updated`); null when it is not stored yet. */
+  version: number | null;
+} = { id: null, name: "", version: null };
+const unsaved = () => getDocumentRevision() !== savedSeq;
 
 /* ---------- Documents: autosaved to browser storage, macOS-style ---------- */
 const LAST_DOC_KEY = "svg.lastDoc";
@@ -77,7 +85,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let saveChain: Promise<void> = Promise.resolve();
 
 function updateStatus(): void {
-  docDirtyEl.classList.toggle("hidden", getDocumentRevision() === savedSeq);
+  docDirtyEl.classList.toggle("hidden", !unsaved());
 }
 
 function scheduleSave(): void {
@@ -112,14 +120,54 @@ function uniqueName(base: string): string {
   for (let n = 2; ; n++) if (!names.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
-/** Writes the open document to storage. The deep clone keeps IndexedDB off the live state. */
-function storeCurrent(): Promise<DocumentMeta | null> {
-  if (!currentDoc.id) return Promise.resolve(null);
-  return saveDocument({
-    id: currentDoc.id,
-    name: currentDoc.name,
-    data: structuredClone(serializeProject(getState())),
-  });
+/** What is on the canvas, as it is stored. The deep clone keeps IndexedDB off the live state. */
+const currentData = (): ProjectFile => structuredClone(serializeProject(getState()));
+
+/**
+ * Writes what is on the canvas to storage. Two tabs may have one document open: the one that
+ * saves over a version it never had keeps its drawing as a copy instead, so neither is lost.
+ */
+async function storeCurrent(): Promise<DocumentMeta> {
+  const data = currentData();
+  // Drawn on before any document was open (a first visit still fetching its demos).
+  currentDoc.id ??= uid("doc");
+  currentDoc.name ||= uniqueName("Untitled");
+  const { id, name, version } = currentDoc;
+  const saved = await saveDocument({ id, name, data, base: version });
+  if (saved !== "changed") return saved;
+  docsCache = await listDocuments();
+  const copy = { id: uid("doc"), name: uniqueName(`${name} copy`) };
+  const record = (await saveDocument({ ...copy, data })) as DocumentMeta;
+  currentDoc = { ...copy, version: record.updated };
+  void showProblems(
+    "Kept as a copy",
+    `“${name}” was changed in another tab, so your version is now “${copy.name}”.`
+  );
+  return record;
+}
+
+/* ---------- Other tabs ---------- */
+
+/** Tells this site's other tabs that the library changed. */
+const others = new BroadcastChannel("svg.documents");
+const tellOthers = () => others.postMessage(null);
+others.addEventListener("message", () => void followOthers());
+
+/**
+ * Takes up what another tab changed: the list, and the open document when nothing here is
+ * unsaved. Something unsaved stays, and becomes a copy as it is saved (`storeCurrent`).
+ */
+async function followOthers(): Promise<void> {
+  await refreshDocList();
+  const { id, version } = currentDoc;
+  const meta = docsCache.find((d) => d.id === id);
+  if (!id || !meta) return;
+  currentDoc.name = meta.name;
+  if (meta.updated === version || unsaved() || hasActivePointers()) return;
+  const stored = await loadVersion(id).catch(() => null);
+  if (!stored || currentDoc.id !== id || unsaved() || hasActivePointers()) return;
+  const { viewport } = getState();
+  if (showDocument(id, stored.data, stored.updated)) setState({ viewport });
 }
 
 async function refreshDocList(): Promise<void> {
@@ -313,20 +361,44 @@ function flushSave(force = false): Promise<void> {
     return saveChain;
   }
   saveChain = saveChain.then(async () => {
-    if ((!force && getDocumentRevision() === savedSeq) || !currentDoc.id) return;
+    if (!unsaved() && !(force && currentDoc.id)) return;
     const seq = getDocumentRevision();
     const record = await stored(storeCurrent());
     if (!record) return;
-    docsCache = docsCache.map((doc) => (doc.id === record.id ? record : doc));
+    lastStorageError = "";
+    currentDoc.version = record.updated;
     savedSeq = seq;
     updateStatus();
-    renderDocList();
+    tellOthers();
+    if (docsCache.some((doc) => doc.id === record.id)) {
+      docsCache = docsCache.map((doc) => (doc.id === record.id ? record : doc));
+      renderDocList();
+    } else {
+      rememberLast(record.id);
+      await refreshDocList();
+    }
   });
   return saveChain;
 }
 
 export function saveNow(): Promise<void> {
   return flushSave(true);
+}
+
+/**
+ * Saves what is on the canvas before another document takes its place; false to stay on it. When
+ * it cannot be saved, leaving it would lose it, so that is asked.
+ */
+async function readyToLeave(): Promise<boolean> {
+  await flushSave();
+  // Changed while it was being saved.
+  if (unsaved()) await flushSave();
+  if (!unsaved()) return true;
+  return confirmAction(
+    "Not saved",
+    `“${currentDoc.name || "Untitled"}” could not be saved. Export it to keep its latest changes, or leave it and lose them.`,
+    "Leave"
+  );
 }
 
 function afterDocumentReplaced(): void {
@@ -341,20 +413,17 @@ async function createBlankDocument(): Promise<void> {
   docsCache = (await stored(listDocuments())) ?? docsCache;
   replaceDocument();
   fitToView();
-  currentDoc = { id: uid("doc"), name: uniqueName("Untitled") };
+  currentDoc = { id: uid("doc"), name: uniqueName("Untitled"), version: null };
   await storeNew();
 }
 
 /** Stores the document just put on the canvas, at the top of the list, and makes it the open one. */
 async function storeNew(): Promise<void> {
   afterDocumentReplaced();
-  await stored(
-    saveDocument({
-      id: currentDoc.id!,
-      name: currentDoc.name,
-      data: structuredClone(serializeProject(getState())),
-    })
-  );
+  const { id, name } = currentDoc;
+  const record = await stored(saveDocument({ id: id!, name, data: currentData() }));
+  if (record && record !== "changed" && currentDoc.id === id) currentDoc.version = record.updated;
+  tellOthers();
   rememberLast(currentDoc.id);
   await refreshDocList();
 }
@@ -367,7 +436,7 @@ function focusCurrentDocName(): void {
 }
 
 async function newDocument(): Promise<void> {
-  await flushSave();
+  if (!(await readyToLeave())) return;
   // A filtered list would hide the new document the moment it is made.
   clearDocSearch();
   setSectionOpen("documents", true);
@@ -377,26 +446,34 @@ async function newDocument(): Promise<void> {
   focusCurrentDocName();
 }
 
-async function openDocument(id: string): Promise<void> {
-  if (id === currentDoc.id) return;
-  await flushSave();
-  const data = await stored(loadDocument(id));
-  if (!data) return;
-  if (showDocument(id, data)) renderDocList();
+/** Opens a stored document; false when it stayed on the one it had, or this one cannot be read. */
+async function openDocument(id: string, quiet = false): Promise<boolean> {
+  if (id === currentDoc.id) return true;
+  if (!(await readyToLeave())) return false;
+  const version = await stored(loadVersion(id));
+  if (!version || !showDocument(id, version.data, version.updated, quiet)) return false;
+  renderDocList();
+  return true;
+}
+
+/** Opens the first document that can be read, or a new one: there is always one to draw on. */
+async function openAny(): Promise<void> {
+  for (const doc of docsCache) if (await openDocument(doc.id, true)) return;
+  await createBlankDocument();
 }
 
 /** Put already-loaded document data on the canvas, independently of library reads. */
-function showDocument(id: string, data: ProjectFile): boolean {
+function showDocument(id: string, data: ProjectFile, version: number, quiet = false): boolean {
   try {
     const { version: _version, ...doc } = readProject(data);
     replaceDocument(doc);
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : String(err));
+    if (!quiet) window.alert(err instanceof Error ? err.message : String(err));
     return false;
   }
   // A document opens showing all of its artboard, whatever view it was last left in.
   fitToView();
-  currentDoc = { id, name: docsCache.find((d) => d.id === id)?.name ?? "" };
+  currentDoc = { id, name: docsCache.find((d) => d.id === id)?.name ?? "", version };
   rememberLast(id);
   afterDocumentReplaced();
   return true;
@@ -408,6 +485,7 @@ async function renameCurrent(raw: string): Promise<void> {
   await flushSave();
   currentDoc.name = name;
   await stored(updateMeta(currentDoc.id, { name }));
+  tellOthers();
 }
 
 byId("btn-new-doc").addEventListener("click", () => void newDocument());
@@ -431,6 +509,7 @@ docListEl.addEventListener("change", async (e) => {
     const tags = cleanTags(target.value);
     target.value = tags.join(", ");
     await stored(updateMeta(id, { tags }));
+    tellOthers();
     await refreshDocList();
     return;
   }
@@ -444,6 +523,7 @@ async function duplicateDoc(id: string): Promise<void> {
   if (id === currentDoc.id) await flushSave();
   const name = uniqueName(`${docsCache.find((d) => d.id === id)?.name ?? "Untitled"} copy`);
   await stored(duplicateDocument(id, uid("doc"), name));
+  tellOthers();
   await refreshDocList();
 }
 
@@ -472,6 +552,7 @@ async function moveDoc(id: string, step: number): Promise<void> {
   if (from < 0 || to < 0 || to >= ids.length) return;
   [ids[from], ids[to]] = [ids[to]!, ids[from]!];
   await stored(reorderDocuments(ids));
+  tellOthers();
   await refreshDocList();
 }
 
@@ -484,15 +565,14 @@ async function deleteDoc(id: string): Promise<void> {
     updateStatus();
   }
   if (!(await stored(deleteDocument(id).then(() => true)))) return;
+  tellOthers();
   if (!wasCurrent) {
     await refreshDocList();
     return;
   }
-  currentDoc = { id: null, name: "" };
+  currentDoc = { id: null, name: "", version: null };
   await refreshDocList();
-  const first = docsCache[0];
-  if (first) await openDocument(first.id);
-  else await createBlankDocument();
+  await openAny();
 }
 
 docListEl.addEventListener("click", async (e) => {
@@ -524,8 +604,8 @@ export function svgFileName(): string {
 }
 
 async function exportDoc(id: string): Promise<void> {
-  if (id === currentDoc.id) await flushSave();
-  const data = await stored(loadDocument(id));
+  // The open one as it is on the canvas, so it can be exported when it cannot be saved.
+  const data = id === currentDoc.id ? currentData() : await stored(loadDocument(id));
   if (!data) return;
   const meta = docsCache.find((d) => d.id === id);
   const name = meta?.name ?? "Untitled";
@@ -545,7 +625,7 @@ async function exportAll(): Promise<void> {
   const documents = metadata.map((doc, index) => ({
     name: doc.name,
     tags: doc.tags,
-    data: data[index]!,
+    data: doc.id === currentDoc.id ? currentData() : data[index]!,
   }));
   if (!documents.length) return;
   downloadText(libraryFileName(), JSON.stringify(libraryFile(documents)), "application/json");
@@ -588,28 +668,32 @@ export async function importDocumentFiles(files: readonly File[]): Promise<void>
 }
 
 async function addDocuments(incoming: readonly ImportedDocument[]): Promise<void> {
-  await flushSave();
   const records = await stored(importDocuments(incoming));
   if (!records?.length) return;
+  tellOthers();
   const firstId = records[0].id;
   docsCache = records;
   // As for a new one: what comes in must be seen, whatever the list was filtered to.
   clearDocSearch();
   setSectionOpen("documents", true);
-  if (showDocument(firstId, incoming[0].data)) renderDocList();
+  renderDocList();
+  if (!(await readyToLeave())) return;
+  if (showDocument(firstId, incoming[0].data, records[0].updated)) renderDocList();
 }
 
 // Anything that changes the document schedules an autosave; saves wait until the pointer is up.
 subscribeDocument(scheduleSave);
 subscribePointerActivity(() => {
-  if (!hasActivePointers() && getDocumentRevision() !== savedSeq) scheduleSave();
+  if (!hasActivePointers() && unsaved()) scheduleSave();
 });
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") void flushSave();
+  // A tab put to sleep hears nothing of the others meanwhile.
+  else void followOthers();
 });
 window.addEventListener("beforeunload", (e) => {
-  if (getDocumentRevision() !== savedSeq) {
+  if (unsaved()) {
     void flushSave();
     e.preventDefault();
   }
@@ -658,14 +742,17 @@ async function openInitialDocument(): Promise<void> {
   setState({ tool: savedView.tool, finalOnly: savedView.finalOnly });
   await refreshDocList();
   const last = readStored(LAST_DOC_KEY);
-  // A first visit's library is the demos, and it opens on the first of them.
-  await addDemos();
-  const first = docsCache[0];
-  if (typeof last === "string" && docsCache.some((d) => d.id === last)) await openDocument(last);
-  else if (!currentDoc.id && first) await openDocument(first.id);
-  else if (!currentDoc.id) await createBlankDocument();
+  const known = typeof last === "string" && docsCache.some((d) => d.id === last);
+  // A first visit's library is the demos, and it opens on the first of them, unless something was
+  // drawn while they were fetched: that is then the open document. Anyone else's document opens
+  // first, and any new demos join the list behind it.
+  if (!docsCache.length) await addDemos();
+  if (unsaved()) await flushSave();
+  if (!currentDoc.id && !(known && (await openDocument(last as string)))) await openAny();
   // The view the tab was last showing, but only for the document it was showing it of.
   if (savedView.viewport && savedView.docId === currentDoc.id) {
     setState({ viewport: savedView.viewport });
   }
+  await addDemos();
+  renderDocList();
 }

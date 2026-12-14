@@ -70,6 +70,7 @@ import {
 import {
   type Prefs,
   prunePrefs,
+  type Unsaved,
   resolveView,
   unfoldedIn,
   type View,
@@ -135,6 +136,7 @@ export function startApp(
   prefsIn: Prefs,
   stored: View | null,
   storedTags: readonly string[],
+  storedUnsaved: readonly Unsaved[],
   draftOk: boolean
 ) {
   let projects = [...initial].sort(byName);
@@ -143,6 +145,8 @@ export function startApp(
   let view = resolveView(stored, projects, prefs.lastProject);
   /** Tags chosen in the header. A task is shown when it has every one of them. */
   let selected = [...storedTags];
+  /** Titles and notes typed that could not be saved, by task ID; the tab's draft has them too. */
+  const unsaved = new Map(storedUnsaved.map((u) => [u.taskId, u]));
   let frozen: Frozen = EMPTY_FROZEN;
   let frozenAll: FrozenAll = {};
   /**
@@ -211,9 +215,14 @@ export function startApp(
       `${what} could not be saved, so nothing changed. ${error instanceof Error ? error.message : ""}`.trim()
     );
 
+  /** Keeps the view in the tab's draft, with what is typed and not saved. */
+  function keepDraft() {
+    if (draftOk) writeView(view, selected, [...unsaved.values()]);
+  }
+
   /** Keeps the view in the tab's draft and the project in the prefs. */
   function remember() {
-    if (draftOk) writeView(view, selected);
+    keepDraft();
     if (view.kind !== "all" && prefs.lastProject !== view.projectId) {
       prefs = { ...prefs, lastProject: view.projectId };
       writePrefs(prefs);
@@ -286,7 +295,7 @@ export function startApp(
     const kept = keptTags(selected, knownTags(scopeTasks()));
     if (kept.length !== selected.length || kept.some((tag, i) => tag !== selected[i])) {
       selected = kept;
-      if (draftOk) writeView(view, selected);
+      keepDraft();
     }
     return selected;
   }
@@ -416,7 +425,7 @@ export function startApp(
     } finally {
       keeping = null;
     }
-    editor = createEditor(task, editorHooks);
+    editor = createEditor(task, editorHooks, unsaved.get(taskId));
     render();
     editor.focusTitle();
     rowOf(taskId)?.scrollIntoView({ block: "nearest" });
@@ -428,11 +437,19 @@ export function startApp(
    */
   function closeEditor(focusRow = true) {
     if (!editor) return;
-    const { taskId } = editor;
-    editor.flush();
+    const closing = editor;
+    const { taskId } = closing;
+    const saved = closing.flush();
     editor = null;
     render();
     if (focusRow) focusOn(`title:${taskId}`);
+    // Not saved: it opens again with what was typed, unless something else is open by then. The
+    // text is kept for the next time the task is opened either way.
+    void saved.then((ok) => {
+      if (ok || editor || !current()?.tasks.some((t) => t.id === taskId)) return;
+      editor = closing;
+      render();
+    });
     void queue.then(() => {
       if (!editor) timer.settleNow();
     });
@@ -548,9 +565,40 @@ export function startApp(
     if (near) focusOn(`title:${near}`);
   }
 
+  /**
+   * Saves a task's title and note, or keeps them in `unsaved` and says so. With `onto`, only the
+   * fields stored as they were when the text was typed.
+   */
+  async function saveTyped(u: Unsaved, onto = false): Promise<boolean> {
+    try {
+      await commit(u.projectId, (p) => {
+        const task = p.tasks.find((t) => t.id === u.taskId);
+        if (!task) return null;
+        const keep = (field: "title" | "note") => onto && task[field] !== u.base[field];
+        return editTask(
+          p,
+          u.taskId,
+          keep("title") ? task.title : u.title,
+          keep("note") ? task.note : u.note
+        );
+      });
+    } catch (error) {
+      unsaved.set(u.taskId, u);
+      keepDraft();
+      alert(
+        `“${u.title}” could not be saved. What you typed is kept here and saved with your next change to it. ${error instanceof Error ? error.message : ""}`.trim()
+      );
+      return false;
+    }
+    if (unsaved.delete(u.taskId)) keepDraft();
+    return true;
+  }
+
   const editorHooks: EditorHooks = {
-    save: (taskId, title, note) =>
-      change("The task", (p) => (has(p, taskId) ? editTask(p, taskId, title, note) : null)),
+    async save(taskId, typed, base) {
+      const project = current();
+      return project ? saveTyped({ projectId: project.id, taskId, ...typed, base }) : true;
+    },
     addNextStep(taskId) {
       closeEditor(false);
       setTag(taskId);
@@ -906,11 +954,26 @@ export function startApp(
     render();
   }
 
-  // What is typed in the editor and not saved yet is saved before the tab is left or closed.
+  // What is typed in the editor and not saved yet is saved before the tab is left or closed. A
+  // save started as the page goes may never finish, so the draft has the text as well.
+  function leaving() {
+    const typed = editor?.unsaved();
+    const project = current();
+    if (editor && typed && project) {
+      const { taskId } = editor;
+      unsaved.set(taskId, { projectId: project.id, taskId, ...typed.typed, base: typed.base });
+      keepDraft();
+    }
+    void editor?.flush();
+  }
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") editor?.flush();
+    if (document.visibilityState === "hidden") leaving();
   });
-  window.addEventListener("pagehide", () => editor?.flush());
+  window.addEventListener("pagehide", leaving);
+  // Closing the tab loses the draft too.
+  window.addEventListener("beforeunload", (e) => {
+    if (unsaved.size) e.preventDefault();
+  });
 
   // Keeps the list clear of the field at the bottom, whatever its height.
   const bottom = byId("bottom");
@@ -921,6 +984,8 @@ export function startApp(
 
   remember();
   doSettle();
+  // Typed just before a reload, or when the store refused it.
+  for (const u of [...unsaved.values()]) void saveTyped(u, true);
 
   const app: App = {
     projects: () => projects,

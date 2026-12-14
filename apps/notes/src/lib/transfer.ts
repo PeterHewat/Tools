@@ -21,6 +21,8 @@ export const MANIFEST = "notes.json";
 export const MAX_FILE = 10 * 1024 * 1024;
 /** The most a zip may unpack to; reading stops there. */
 export const MAX_UNPACKED = 100 * 1024 * 1024;
+/** The same for a zip Notes exported, which may hold more than other files may bring. */
+export const MAX_BACKUP = 1024 * 1024 * 1024;
 /** The longest title, in UTF-16 units as the title field counts them. */
 export const TITLE_MAX = 200;
 /** The longest file name before its extension, in code points… */
@@ -197,8 +199,8 @@ function importable(path: string): boolean {
 }
 
 /** A text file's contents, or the problem with it, without naming where it came from. */
-function readText(bytes: Uint8Array): { text: string } | { problem: string } {
-  if (bytes.length > MAX_FILE) return { problem: "is over 10 MB" };
+function readText(bytes: Uint8Array, limit = MAX_FILE): { text: string } | { problem: string } {
+  if (bytes.length > limit) return { problem: "is over 10 MB" };
   const text = decodeText(bytes);
   return text === null ? { problem: "is not UTF-8 text" } : { text };
 }
@@ -276,8 +278,14 @@ function readZipNotes(
     loose: 0,
     problems: [] as string[],
   };
-  const fromEntry = (entry: ZipEntry, title: string, created: number, updated: number) => {
-    const r = readText(entry.data);
+  const fromEntry = (
+    entry: ZipEntry,
+    title: string,
+    created: number,
+    updated: number,
+    limit = MAX_FILE
+  ) => {
+    const r = readText(entry.data, limit);
     if ("problem" in r) out.problems.push(`${quote(entry.name)} ${r.problem}.`);
     else out.notes.push({ title, text: r.text, created, updated });
   };
@@ -297,7 +305,7 @@ function readZipNotes(
             ? `${MANIFEST} lists ${quote(n.file)}, which is not a Markdown or text file.`
             : `${MANIFEST} lists ${quote(n.file)}, which is not in the zip.`
         );
-      else fromEntry(entry, cutTitle(n.title), n.created, n.updated);
+      else fromEntry(entry, cutTitle(n.title), n.created, n.updated, MAX_BACKUP);
       listed.add(n.file);
     }
   }
@@ -327,9 +335,16 @@ export async function parseImport(
   let loose = 0;
   for (const file of files) {
     if (/\.zip$/i.test(file.name)) {
-      const read = await readZip(file.bytes, {
+      // Export all has no limits, so its zips, told by their manifest, are read past the usual ones.
+      const own = await readZip(file.bytes, {
         inflate,
         maxTotal: MAX_UNPACKED,
+        want: (name) => name === MANIFEST,
+      });
+      const exported = own.ok && own.entries[0] && readManifest(own.entries[0])?.ok;
+      const read = await readZip(file.bytes, {
+        inflate,
+        maxTotal: exported ? MAX_BACKUP : MAX_UNPACKED,
         want: (name) => name === MANIFEST || importable(name),
       });
       if (!read.ok) {

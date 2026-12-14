@@ -359,6 +359,21 @@ test("zip entries at any depth take the base name as the title", async () => {
   expect(r.loose).toBe(0);
 });
 
+test("a note over 10 MB comes back from Export all", async () => {
+  const big = {
+    id: "big",
+    title: "Big",
+    created: 0,
+    updated: 0,
+    rev: 1,
+    text: "a".repeat(MAX_FILE + 1),
+  };
+  const { filename, bytes } = await exportAll([big], new Date(), null);
+  const back = ok(await parseImport([asFile(filename, bytes)], null)).notes;
+  expect(back).toHaveLength(1);
+  expect(back[0].text.length).toBe(MAX_FILE + 1);
+});
+
 test("a file over 10 MB is a problem", async () => {
   const p = problems(await parseImport([asFile("Big.md", new Uint8Array(MAX_FILE + 1))], null));
   expect(p).toHaveLength(1);

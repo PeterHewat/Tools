@@ -69,6 +69,66 @@ export function validGeometry(el: Record<string, unknown>): boolean {
   }
 }
 
+/**
+ * A stored shape with what earlier versions of the app could get wrong put right, so one bad
+ * number does not keep a whole drawing from opening: a position that is not a number becomes 0,
+ * as does a size that is not one or is negative, and a text without a usable size or anchor gets
+ * the default one. Anything else that is wrong is left for `validGeometry` to refuse.
+ */
+export function repairGeometry(raw: Record<string, unknown>): Record<string, unknown> {
+  if (validGeometry(raw)) return raw;
+  const el = structuredClone(raw);
+  const wrong = (v: unknown) => v === null || (typeof v === "number" && !Number.isFinite(v));
+  const position = (...keys: string[]) => {
+    for (const key of keys) if (wrong(el[key])) el[key] = 0;
+  };
+  const size = (...keys: string[]) => {
+    for (const key of keys) if (wrong(el[key]) || (el[key] as number) < 0) el[key] = 0;
+  };
+  if (wrong(el.rotation)) delete el.rotation;
+  switch (el.type) {
+    case "line":
+      position("x1", "y1", "x2", "y2");
+      break;
+    case "rect":
+      position("x", "y");
+      size("width", "height", "rx");
+      if (el.ry !== undefined) size("ry");
+      break;
+    case "ellipse":
+      position("cx", "cy");
+      size("rx", "ry");
+      break;
+    case "text":
+      position("x", "y");
+      if (wrong(el.fontSize) || (el.fontSize as number) <= 0) el.fontSize = 48;
+      if (!["start", "middle", "end"].includes(String(el.anchor))) el.anchor = "start";
+      break;
+    case "polyline":
+    case "polygon":
+      if (Array.isArray(el.points))
+        el.points = el.points.map((p) =>
+          record(p) ? { ...p, x: wrong(p.x) ? 0 : p.x, y: wrong(p.y) ? 0 : p.y } : p
+        );
+      break;
+  }
+  return el;
+}
+
+/** The same for a reference image: where it sits, and the size it was read at. */
+export function repairImage(raw: Record<string, unknown>): Record<string, unknown> {
+  if (validImage(raw)) return raw;
+  const img = { ...raw };
+  const wrong = (v: unknown) => v === null || (typeof v === "number" && !Number.isFinite(v));
+  for (const key of ["x", "y", "rotation"]) if (wrong(img[key])) img[key] = 0;
+  for (const key of ["scaleX", "scaleY"]) if (wrong(img[key])) img[key] = 1;
+  if (!positive(img.naturalWidth) || !positive(img.naturalHeight)) {
+    delete img.naturalWidth;
+    delete img.naturalHeight;
+  }
+  return img;
+}
+
 export function validImage(img: Record<string, unknown>): boolean {
   return (
     [img.x, img.y, img.scaleX, img.scaleY, img.rotation].every(finite) &&

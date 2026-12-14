@@ -6,6 +6,8 @@ import type { DocumentState, ProjectFile, SceneElement } from "./types.js";
 import {
   plainId,
   record,
+  repairGeometry,
+  repairImage,
   validCollections,
   validGeometry,
   validImage,
@@ -117,7 +119,14 @@ export function readProject(raw: unknown): Required<ProjectFile> {
   const damaged = () => new Error("This document is damaged and cannot be opened.");
   if (!isInert(json) || !validCollections(json as unknown as Record<string, unknown>))
     throw damaged();
-  const doc = json as ProjectFile;
+  const stored = json as ProjectFile;
+  const repaired = <T>(list: readonly T[], repair: typeof repairGeometry): T[] =>
+    list.map((item) => (record(item) ? (repair(item) as T) : item));
+  const doc: ProjectFile = {
+    ...stored,
+    elements: repaired(stored.elements, repairGeometry),
+    images: repaired(stored.images, repairImage),
+  };
   // A recognized shape with broken geometry must not silently disappear beside valid shapes.
   for (const el of doc.elements) {
     if (record(el) && isElementType(el.type) && !validGeometry(el)) throw damaged();

@@ -51,6 +51,10 @@ function openDb(): Promise<IDBDatabase> {
           db.close();
           dbPromise = null;
         };
+        // Closed by the browser (site data cleared, storage trouble): the next call opens it again.
+        db.onclose = () => {
+          dbPromise = null;
+        };
         resolve(db);
       };
       req.onerror = () => {
@@ -89,7 +93,11 @@ const topOrder = (all: readonly DocumentMeta[]) => Math.min(0, ...all.map((m) =>
 /** A place below everything already in the list. */
 const bottomOrder = (all: readonly DocumentMeta[]) => Math.max(0, ...all.map((m) => m.order)) + 1;
 
-/** Saves a document. One that is new goes to the top of the list; one that exists keeps its place. */
+/**
+ * Saves a document. One that is new goes to the top of the list; one that exists keeps its place
+ * and its name (`updateMeta` renames). With `base`, the `updated` of the version being edited,
+ * a document stored again since, by another tab, is left as it is and the answer is "changed".
+ */
 export async function saveDocument(doc: {
   id: string;
   name: string;
@@ -98,17 +106,23 @@ export async function saveDocument(doc: {
   data: ProjectFile;
   /** Where a new document goes: the top, as for anything made or imported, or the bottom. */
   place?: "top" | "bottom";
-}): Promise<DocumentMeta> {
+  base?: number | null;
+}): Promise<DocumentMeta | "changed"> {
   const db = await openDb();
   const tx = db.transaction([META, DATA], "readwrite");
   const meta = tx.objectStore(META);
   const existing = await request<DocumentMeta | undefined>(meta.get(doc.id));
+  if (existing && doc.base != null && existing.updated !== doc.base) {
+    await done(tx);
+    return "changed";
+  }
   const all = existing ? [] : await request<DocumentMeta[]>(meta.getAll());
   const record: DocumentMeta = {
     ...existing,
     id: doc.id,
-    name: doc.name,
-    updated: Date.now(),
+    name: existing?.name ?? doc.name,
+    // Never the same for two versions, which is how a tab tells them apart.
+    updated: Math.max(Date.now(), (existing?.updated ?? 0) + 1),
     order: existing?.order ?? (doc.place === "bottom" ? bottomOrder(all) : topOrder(all)),
   };
   if (doc.tags?.length) record.tags = doc.tags;
@@ -189,6 +203,19 @@ export async function loadDocument(id: string): Promise<ProjectFile | null> {
   const db = await openDb();
   const rec = await request<DataRecord | undefined>(db.transaction(DATA).objectStore(DATA).get(id));
   return rec ? rec.data : null;
+}
+
+/** A document with the `updated` of the version read, for `saveDocument`'s `base`. */
+export async function loadVersion(
+  id: string
+): Promise<{ data: ProjectFile; updated: number } | null> {
+  const db = await openDb();
+  const tx = db.transaction([META, DATA]);
+  const [meta, rec] = await Promise.all([
+    request<DocumentMeta | undefined>(tx.objectStore(META).get(id)),
+    request<DataRecord | undefined>(tx.objectStore(DATA).get(id)),
+  ]);
+  return meta && rec ? { data: rec.data, updated: meta.updated } : null;
 }
 
 /** Read a batch from one transaction, in request order; a missing document aborts the export. */

@@ -1,4 +1,4 @@
-import { setState, mutateDocument, selectOnly } from "./state.js";
+import { getState, setState, mutateDocument, selectOnly } from "./state.js";
 import { pushUndo } from "./undo.js";
 import { createImage } from "./model.js";
 import { escapeAttr, escapeXml } from "./utils.js";
@@ -12,7 +12,7 @@ import {
   reorder,
   towardFront,
 } from "./accordion.js";
-import { byId, pickFiles } from "@tools/ui";
+import { byId, pickFiles, showProblems } from "@tools/ui";
 
 const imageListEl = byId("image-list");
 
@@ -118,12 +118,21 @@ imageListEl.addEventListener("change", (e) => {
   const imgId = li?.dataset.imageId;
   if (!imgId) return;
   const field = input.dataset.field;
+  const val = input.valueAsNumber;
+  const usable =
+    Number.isFinite(val) &&
+    (field === "scale" ? val > 0 : field !== "opacity" || (val >= 0 && val <= 1));
+  if (!usable) {
+    // Emptied, or out of range: back to what the image has.
+    const img = getState().images.find((i) => i.id === imgId);
+    if (img) input.value = String(field === "scale" ? img.scaleX : img[field as "x"]);
+    return;
+  }
   pushUndo();
   setState((s) => ({
     ...s,
     images: s.images.map((img) => {
       if (img.id !== imgId) return img;
-      const val = parseFloat(input.value);
       if (field === "scale") return { ...img, scaleX: val, scaleY: val };
       return { ...img, [field]: val };
     }),
@@ -140,13 +149,21 @@ byId("btn-add-image").addEventListener("click", async () => {
 
 /** Adds each of `files` to the document as a reference image, in order. */
 export async function addImageFiles(files: readonly File[]): Promise<void> {
-  for (const file of files) await addImageFile(file);
+  const refused: string[] = [];
+  for (const file of files) if (!(await addImageFile(file))) refused.push(file.name);
+  if (refused.length) await unreadable(refused);
 }
+
+/** Says which files this browser cannot show (a HEIC photo, say). */
+const unreadable = (names: readonly string[]) =>
+  showProblems("Not added", "This browser cannot read these as images. Try PNG or JPEG.", names);
 
 /** Puts the pixels of `file` in place of a reference image's, keeping where it sits. */
 async function replaceImageFile(targetId: string, file: File): Promise<void> {
   const dataUrl = await readFileAsDataURL(file);
-  const { naturalWidth, naturalHeight } = await loadImageDimensions(dataUrl);
+  const size = await loadImageDimensions(dataUrl);
+  if (!size) return unreadable([file.name]);
+  const { naturalWidth, naturalHeight } = size;
   pushUndo();
   setState((s) => ({
     ...s,
@@ -158,22 +175,29 @@ async function replaceImageFile(targetId: string, file: File): Promise<void> {
   }));
 }
 
+/** An image's size in pixels, or null when the browser cannot decode it. */
 function loadImageDimensions(
   dataUrl: string
-): Promise<{ naturalWidth: number; naturalHeight: number }> {
+): Promise<{ naturalWidth?: number; naturalHeight?: number } | null> {
   return new Promise((resolve) => {
     const imageEl = new Image();
-    imageEl.onload = () =>
-      resolve({ naturalWidth: imageEl.naturalWidth, naturalHeight: imageEl.naturalHeight });
-    imageEl.onerror = () => resolve({ naturalWidth: 0, naturalHeight: 0 });
+    imageEl.onload = () => {
+      const { naturalWidth, naturalHeight } = imageEl;
+      // An SVG may have no size of its own: it is drawn at the default one.
+      resolve(naturalWidth && naturalHeight ? { naturalWidth, naturalHeight } : {});
+    };
+    imageEl.onerror = () => resolve(null);
     imageEl.src = dataUrl;
   });
 }
 
-async function addImageFile(file: File): Promise<void> {
+/** False when the browser cannot read the file as an image; nothing is added then. */
+async function addImageFile(file: File): Promise<boolean> {
   const dataUrl = await readFileAsDataURL(file);
+  const size = await loadImageDimensions(dataUrl);
+  if (!size) return false;
   const img = createImage(dataUrl, file.name);
-  Object.assign(img, await loadImageDimensions(dataUrl));
+  Object.assign(img, size);
   pushUndo();
   setSectionOpen("images", true);
   setState((s) => ({
@@ -182,6 +206,7 @@ async function addImageFile(file: File): Promise<void> {
     ui: { ...s.ui, expandedImageId: img.id },
     selection: selectOnly(),
   }));
+  return true;
 }
 
 function readFileAsDataURL(file: File): Promise<string> {
@@ -193,9 +218,11 @@ function readFileAsDataURL(file: File): Promise<string> {
   });
 }
 
+/** Reads the sizes a document lacks. One that has them all is not touched, nor saved again. */
 export async function hydrateImageDimensions(images: ReferenceImage[]): Promise<void> {
   for (const img of images) {
+    if (img.naturalWidth && img.naturalHeight) continue;
     const dims = await loadImageDimensions(img.dataUrl);
-    mutateDocument(() => Object.assign(img, dims));
+    if (dims?.naturalWidth) mutateDocument(() => Object.assign(img, dims));
   }
 }
