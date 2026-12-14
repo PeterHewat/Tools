@@ -498,21 +498,27 @@ test("an open task is dragged by its handle, folded to its title, and stays open
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto("/Tools/tasks/");
   await addTasks(page, "Alpha", "Bravo", "Charlie", "Delta");
+  // Found and read in one step: evaluateAll finds the rows first, and a redraw in between leaves
+  // it reading a row whose editor has moved to the new one.
   const order = () =>
-    list(page, "To do")
-      .locator(".tasks-row")
-      .evaluateAll((rows) =>
-        rows.map(
-          (r) =>
-            r.querySelector<HTMLTextAreaElement>(".tasks-editor-title")?.value ??
-            r.querySelector(".tasks-text")!.textContent
-        )
-      );
+    list(page, "To do").evaluate((ul) =>
+      [...ul.querySelectorAll(".tasks-row")].map(
+        (r) =>
+          r.querySelector<HTMLTextAreaElement>(".tasks-editor-title")?.value ??
+          r.querySelector(".tasks-text")?.textContent
+      )
+    );
   const editing = page.locator("[data-editing]");
   const handle = page.getByRole("button", { name: "Move Bravo" });
   /** Presses the open task's handle and moves it by so many closed rows. */
   const dragBy = async (rows: number) => {
-    const box = (await handle.boundingBox())!;
+    // Asked again when a redraw takes the handle away while it is measured.
+    let found: Awaited<ReturnType<typeof handle.boundingBox>> = null;
+    await expect(async () => {
+      found = await handle.boundingBox();
+      expect(found).not.toBeNull();
+    }).toPass();
+    const box = found!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);

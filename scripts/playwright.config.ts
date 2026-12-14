@@ -1,14 +1,23 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const ci = Boolean(process.env.CI);
+
 export default defineConfig({
   testDir: "../tests/browser",
-  fullyParallel: false,
-  workers: 1,
+  // Tests run side by side, and CI splits them over several machines: a test keeps to its own
+  // browser context and changes nothing on the server they share.
+  fullyParallel: true,
+  // Each worker's browser keeps more than one core busy.
+  workers: ci ? 3 : "25%",
   timeout: 30_000,
   expect: { timeout: 7_000 },
-  retries: process.env.CI ? 1 : 0,
+  retries: ci ? 1 : 0,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:5171", trace: "retain-on-failure" },
+  use: {
+    baseURL: "http://127.0.0.1:5171",
+    // CI keeps no traces, so it does not spend time recording them.
+    trace: ci ? "off" : "retain-on-failure",
+  },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },

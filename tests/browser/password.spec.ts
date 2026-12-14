@@ -467,6 +467,8 @@ test("the header fits from 320px to 1280px, in one row with no sideways scroll",
 });
 
 test("Password has no automated WCAG A/AA violations in either theme", async ({ page }) => {
+  // Many screens, each checked in both themes.
+  test.slow();
   const scan = async (what: string) => {
     for (const theme of ["dark", "light"]) {
       await page.evaluate((value) => {

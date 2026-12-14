@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Lint, typecheck, test, build
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,5 +31,41 @@ jobs:
       - run: bun audit --audit-level=high
       - run: bun run test
       - run: bun run build
-      - run: bunx playwright install --with-deps chromium webkit
-      - run: bun run test:browser
+
+  # The browser tests, split over machines that run at the same time. Only for pull requests: one
+  # must be up to date with main to merge, so what lands on main is what was tested here.
+  browser:
+    name: Browser (${{ matrix.browser }} ${{ matrix.shard }}/2)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+      - run: bun run build
+      - run: bunx playwright install --with-deps ${{ matrix.browser }}
+      - run: bun run test:browser --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/2
+
+  # The one check main requires, under the name its ruleset knows: it passes when all of the above
+  # did. It always runs, as GitHub counts a skipped required check as passed.
+  verify:
+    name: Lint, typecheck, test, build
+    if: always()
+    needs: [checks, browser]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          CHECKS: ${{ needs.checks.result }}
+          BROWSER: ${{ needs.browser.result }}
+          # Skipped on main, where the browser tests do not run.
+          BROWSER_WANTED: ${{ github.event_name == 'pull_request' && 'success' || 'skipped' }}
+        run: |
+          echo "Checks: $CHECKS, browser tests: $BROWSER"
+          [ "$CHECKS" = success ] && [ "$BROWSER" = "$BROWSER_WANTED" ]

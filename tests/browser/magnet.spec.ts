@@ -243,6 +243,34 @@ test("Magnet works without saving over a draft it cannot read", async ({ page })
   expect(await page.evaluate(() => sessionStorage.getItem("tools.magnet.draft"))).toBe(saved);
 });
 
+test("a torrent opened right after typing a link replaces it, however long it takes to read", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return read.call(this);
+    };
+  });
+  await page.goto("/Tools/magnet/");
+  const bytes = [...(await readFile(FIXTURES + "leaves.torrent"))];
+  // In one step, so the drop comes before the typed link is read.
+  await page.evaluate((bytes) => {
+    const input = document.querySelector<HTMLTextAreaElement>("#input")!;
+    input.value = "magnet:?dn=typed";
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(bytes)], "leaves.torrent"));
+    document.body.dispatchEvent(
+      new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true })
+    );
+  }, bytes);
+  await expect(page.locator("#torrent-card")).toBeVisible();
+  await expect(page.locator("#f-v1")).toHaveValue(LEAVES);
+  await expect(page.locator("#input")).toHaveValue("");
+});
+
 test("Magnet's header steps and phone layout fit in one row, with nothing folded", async ({
   page,
 }) => {
@@ -262,18 +290,18 @@ test("Magnet's header steps and phone layout fit in one row, with nothing folded
     });
   await page.setViewportSize({ width: app.compactHome! + 1, height: 900 });
   await expect(page.locator(".ui-home-label")).not.toHaveCSS("position", "absolute");
-  expect(await fits()).toBe(true);
+  await expect.poll(fits).toBe(true);
   await page.setViewportSize({ width: app.compactHome!, height: 900 });
   await expect(page.locator(".ui-home-label")).toHaveCSS("position", "absolute");
   await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
   await page.setViewportSize({ width: (app.compactHeader as number) + 1, height: 900 });
   await expect(page.locator(".ui-app-name")).not.toHaveCSS("position", "absolute");
-  expect(await fits()).toBe(true);
+  await expect.poll(fits).toBe(true);
   await page.setViewportSize({ width: app.compactHeader as number, height: 900 });
   await expect(page.locator(".ui-app-name")).toHaveCSS("position", "absolute");
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await fits(), `${width}px`).toBe(true);
+    await expect.poll(fits, `${width}px`).toBe(true);
     for (const id of ["settings-toggle", "theme-toggle", "help-toggle"])
       await expect(page.locator("#" + id)).toBeInViewport();
     await expect(page.locator('[data-view="batch"]')).toBeInViewport();
@@ -295,13 +323,15 @@ test("Magnet's header steps and phone layout fit in one row, with nothing folded
   expect(Math.round((await box(".magnet-input-card")).width)).toBe(880);
   await page.setViewportSize({ width: 320, height: 900 });
   await page.locator('[data-view="batch"]').click();
-  expect(await fits()).toBe(true);
+  await expect.poll(fits).toBe(true);
 });
 
 test("Magnet has no automated WCAG A/AA violations in either theme", async ({ page }) => {
   await page.goto("/Tools/magnet/");
   await page.locator("#input").fill("magnet:?xt=urn:btih:" + V1 + "&so=x");
   await openTorrent(page, "v2-hybrid.torrent");
+  // Read, so it does not fill the field again after it is typed in.
+  await expect(page.locator("#torrent-card")).toBeVisible();
   await page.locator("#f-selectOnly").fill("9-1");
   await expect(note(page, "selectOnly")).toHaveAttribute("data-error", "true");
   for (const view of ["link", "batch"]) {
