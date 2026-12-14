@@ -148,9 +148,10 @@ test("JWT writes a claim's date year first, in any language", async ({ page }) =
 
 test("SVG asks in the site's own dialog before deleting a document", async ({ page }) => {
   await page.goto("/Tools/svg/");
-  const panel = page.locator('[title="Document"]').first();
   const rows = page.locator("[data-doc-id]");
-  if (!(await rows.first().isVisible())) await panel.click();
+  await page.locator("#menu-document-btn").click();
+  // The examples are stored, then listed all at once.
+  await expect(rows.nth(1)).toBeVisible();
   const count = await rows.count();
   await rows.nth(1).locator("[data-doc-delete]").click();
   const dialog = page.locator("dialog.ui-dialog");

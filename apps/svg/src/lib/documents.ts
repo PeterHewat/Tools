@@ -446,11 +446,16 @@ async function newDocument(): Promise<void> {
   focusCurrentDocName();
 }
 
-/** Opens a stored document; false when it stayed on the one it had, or this one cannot be read. */
-async function openDocument(id: string, quiet = false): Promise<boolean> {
+/**
+ * Opens a stored document; false when it stayed on the one it had, or this one cannot be read.
+ * `unasked` is the app's own choice, when nothing is open: it gives way to a document opened, or
+ * a drawing begun, while it was read.
+ */
+async function openDocument(id: string, unasked = false, quiet = false): Promise<boolean> {
   if (id === currentDoc.id) return true;
   if (!(await readyToLeave())) return false;
   const version = await stored(loadVersion(id));
+  if (unasked && (currentDoc.id || unsaved())) return true;
   if (!version || !showDocument(id, version.data, version.updated, quiet)) return false;
   renderDocList();
   return true;
@@ -458,7 +463,7 @@ async function openDocument(id: string, quiet = false): Promise<boolean> {
 
 /** Opens the first document that can be read, or a new one: there is always one to draw on. */
 async function openAny(): Promise<void> {
-  for (const doc of docsCache) if (await openDocument(doc.id, true)) return;
+  for (const doc of docsCache) if (await openDocument(doc.id, true, true)) return;
   await createBlankDocument();
 }
 
@@ -748,7 +753,7 @@ async function openInitialDocument(): Promise<void> {
   // first, and any new demos join the list behind it.
   if (!docsCache.length) await addDemos();
   if (unsaved()) await flushSave();
-  if (!currentDoc.id && !(known && (await openDocument(last as string)))) await openAny();
+  if (!currentDoc.id && !(known && (await openDocument(last as string, true)))) await openAny();
   // The view the tab was last showing, but only for the document it was showing it of.
   if (savedView.viewport && savedView.docId === currentDoc.id) {
     setState({ viewport: savedView.viewport });

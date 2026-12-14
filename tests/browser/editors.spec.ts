@@ -183,25 +183,27 @@ for (const slug of ["json", "svg"]) {
         page.locator(slug === "json" ? "#theme-toggle" : "[data-theme-toggle]")
       ).toBeVisible();
       await expect(page.locator(slug === "json" ? "#help-btn" : "#btn-help")).toBeVisible();
-      const fits = await page.locator("header").evaluate((header) => {
-        const r = header.getBoundingClientRect();
-        const controls = [...header.querySelectorAll("button, a, select")].filter(
-          (el) => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== "hidden"
-        );
-        return (
-          header.scrollWidth <= header.clientWidth &&
-          controls.every((el) => {
-            const box = el.getBoundingClientRect();
-            return (
-              box.left >= r.left &&
-              box.right <= r.right + 1 &&
-              box.top >= r.top &&
-              box.bottom <= r.bottom + 1
-            );
-          })
-        );
-      });
-      expect(fits, `${slug} header at ${width}px`).toBe(true);
+      const fits = () =>
+        page.locator("header").evaluate((header) => {
+          const r = header.getBoundingClientRect();
+          const controls = [...header.querySelectorAll("button, a, select")].filter(
+            (el) => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== "hidden"
+          );
+          return (
+            header.scrollWidth <= header.clientWidth &&
+            controls.every((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.left >= r.left &&
+                box.right <= r.right + 1 &&
+                box.top >= r.top &&
+                box.bottom <= r.bottom + 1
+              );
+            })
+          );
+        });
+      // The header settles a moment after the page is resized.
+      await expect.poll(fits, `${slug} header at ${width}px`).toBe(true);
     }
   });
   test(`${slug} has no automated WCAG A/AA violations in either theme`, async ({ page }) => {
@@ -223,7 +225,7 @@ for (const slug of ["json", "svg"]) {
 test("all tools work offline after a visit and a new deploy replaces the cache", async ({
   page,
   context,
-  request,
+  baseURL,
   browserName,
 }) => {
   test.skip(
@@ -256,7 +258,8 @@ test("all tools work offline after a visit and a new deploy replaces the cache",
   await page.locator("#menu-document-btn").click();
   await expect(page.getByRole("textbox", { name: "SVG source (editable)" })).toBeVisible();
   await context.setOffline(false);
-  await request.post("/__test/deploy");
+  // Only this test's browser is served the next deploy: the others share the server.
+  await context.addCookies([{ name: "next-deploy", value: "1", url: baseURL! }]);
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     await registration.update();
