@@ -7,7 +7,8 @@ Three views share the same time-zone field and date controls: **Find a time**, w
 opens on, **Convert** and **Duration**. Zones are named IANA zones (`Europe/Paris`), read from the browser's own copy of
 the [time-zone database](https://www.iana.org/time-zones) through `Intl`, so every offset is the
 one at that date, fractional hours and daylight-saving time included. A zone can be typed by
-name in any case or by its city alone. "Now" is the device clock, as exact as its setting; it is
+name in any case or by its city alone. Short letters such as `BST` or `GMT+2` are refused: several
+zones share them, and browsers take them for the wrong one (Dhaka, or two hours behind UTC). "Now" is the device clock, as exact as its setting; it is
 not an independently synchronised clock like [Time.is](https://time.is/).
 
 Dates are `YYYY-MM-DD` and times of day are on the 24-hour clock, shown and typed, whatever the
@@ -100,7 +101,8 @@ current time in the unit chosen: Unix seconds, or milliseconds when Milliseconds
 Results give Unix seconds and milliseconds, UTC, the device's zone, the zone the input was read in
 and each pinned zone (New York, London and Tokyo until changed), as ISO 8601 with the offset and
 abbreviation at that instant and as the reader's language writes it, plus an HTTP date and a
-relative time ("in 3 hours") that keeps up with the clock. Each has a copy button.
+relative time ("in 3 hours") that keeps up with the clock. Each has a copy button, and a pinned one
+an ✕ that unpins it, with Undo.
 
 Several lines convert together into a table (label, input, Unix seconds, UTC, the chosen zone, a
 note), copied as tab-separated text. A line may start with a label, `exp: 1760264100`, or be a

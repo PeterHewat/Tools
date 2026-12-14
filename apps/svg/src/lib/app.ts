@@ -1,7 +1,7 @@
 import { getState, setState, subscribe } from "./state.js";
 import { initViewport } from "./viewport.js";
 import { initRender, renderAll, renderPointer } from "./render.js";
-import { bindInteraction, bindRulerGuides, cancelOperation } from "./interaction.js";
+import { bindInteraction, bindRulerGuides, cancelOperation, isDragging } from "./interaction.js";
 import { setTool, finishPath } from "./pen-commands.js";
 import { copySelectionText, cutSelection, pasteFromText } from "./clipboard.js";
 import {
@@ -108,8 +108,10 @@ svg.addEventListener(
    editor is contenteditable: what is copied, cut or pasted there is its text. */
 const inField = (t: EventTarget | null) =>
   !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
+/** A question or a menu is open over the page: the keyboard is its own, not the drawing's. */
+const isCovered = () => !!document.querySelector("dialog[open], .ui-menu:popover-open");
 document.addEventListener("copy", (e) => {
-  if (inField(e.target) || window.getSelection()?.toString()) return;
+  if (isCovered() || inField(e.target) || window.getSelection()?.toString()) return;
   const text = copySelectionText();
   if (text) {
     e.clipboardData?.setData("text/plain", text);
@@ -117,7 +119,7 @@ document.addEventListener("copy", (e) => {
   }
 });
 document.addEventListener("cut", (e) => {
-  if (inField(e.target) || window.getSelection()?.toString()) return;
+  if (isCovered() || inField(e.target) || window.getSelection()?.toString()) return;
   const text = cutSelection();
   if (text) {
     e.clipboardData?.setData("text/plain", text);
@@ -125,7 +127,7 @@ document.addEventListener("cut", (e) => {
   }
 });
 document.addEventListener("paste", (e) => {
-  if (inField(e.target)) return;
+  if (isCovered() || inField(e.target)) return;
   if (pasteFromText(e.clipboardData?.getData("text/plain") ?? "")) e.preventDefault();
 });
 
@@ -393,8 +395,7 @@ async function dropFiles(files: readonly File[]): Promise<void> {
 
 window.addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement;
-  // A question over the page has the keyboard: Space presses its button, Delete does nothing.
-  if (t.closest?.("dialog")) return;
+  if (isCovered()) return;
   const isToggle = t.matches?.(
     "input[type=checkbox], input[type=radio], input[type=range], [role=switch]"
   );
@@ -402,7 +403,9 @@ window.addEventListener("keydown", (e) => {
   // focused checkbox or button must not.
   if (t.matches?.("textarea, select") || t.isContentEditable || (t.matches?.("input") && !isToggle))
     return;
-  if (isToggle && e.code === "Space") return;
+  // Space presses the button reached with the keyboard. One clicked keeps focus too, and there
+  // Space still pans.
+  if (e.code === "Space" && (isToggle || t.closest?.(":is(button, a[href]):focus-visible"))) return;
   const key = e.key.toLowerCase();
   if (e.code === "Space") {
     e.preventDefault();
@@ -413,12 +416,13 @@ window.addEventListener("keydown", (e) => {
     // Ctrl+Y on Windows, Cmd+Shift+Z on a Mac; both work everywhere.
     if (key === "z") {
       e.preventDefault();
+      if (isDragging()) return;
       if (e.shiftKey) redo();
       else undo();
     }
     if (key === "y") {
       e.preventDefault();
-      redo();
+      if (!isDragging()) redo();
     }
     if (key === "s") {
       e.preventDefault();

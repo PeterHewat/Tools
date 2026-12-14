@@ -27,7 +27,7 @@ import {
 import { createPinch } from "./pinch.js";
 import { screenToWorld, zoomAt } from "./viewport.js";
 import { dist } from "./utils.js";
-import { pushUndo } from "./undo.js";
+import { dropStep, pushUndo } from "./undo.js";
 import { addTurn } from "./session.js";
 import {
   type Anchor,
@@ -1075,6 +1075,7 @@ export function bindInteraction(canvas: SVGSVGElement, canvasWrap: HTMLElement):
 
   const pinch = createPinch(svg);
   let activePointer: number | null = null;
+  /** Ends what one pointer was doing. A path being drawn with the pen goes on from its points. */
   function cancelDrag(): void {
     activePointer = null;
     pending = null;
@@ -1085,8 +1086,12 @@ export function bindInteraction(canvas: SVGSVGElement, canvasWrap: HTMLElement):
     featureCache = null;
     cancelHold();
     wrap.classList.remove("panning", "grabbing");
-    clearDrawing();
-    setState({ dropTarget: null, align: { x: null, y: null } });
+    const pathId = getState().drawing?.activePathId;
+    setState({
+      drawing: pathId ? { activePathId: pathId, preview: null } : null,
+      dropTarget: null,
+      align: { x: null, y: null },
+    });
   }
   const cancel = () => {
     pinch.cancel();
@@ -1105,6 +1110,8 @@ export function bindInteraction(canvas: SVGSVGElement, canvasWrap: HTMLElement):
   });
   svg.addEventListener("pointerdown", (e) => {
     if (pinch.start()) {
+      // The first of the two fingers placed a point as it landed, which was not meant.
+      if (drag?.type === "pen-handle") dropStep();
       cancelDrag();
       svg.setPointerCapture(e.pointerId);
       e.preventDefault();
@@ -1146,6 +1153,9 @@ export function bindInteraction(canvas: SVGSVGElement, canvasWrap: HTMLElement):
     { passive: false }
   );
 }
+
+/** Whether a drag is under way: undoing under it would mix the two. */
+export const isDragging = (): boolean => drag !== null;
 
 export function cancelOperation(): void {
   const st = getState();

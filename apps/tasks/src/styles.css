@@ -288,7 +288,10 @@
   /* The title keeps the line: the note takes only the room left, and the tags at most half. */
   flex: 0 1 auto;
   max-width: 100%;
-  height: var(--tasks-title-height);
+  /* Taller than its line by what hangs below it (g, y), which would be cut off. */
+  height: calc(var(--tasks-title-height) + 6px);
+  margin-block: -3px;
+  padding-block: 3px;
   min-width: 0;
   overflow: hidden;
   font-size: var(--tasks-title-size);

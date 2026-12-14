@@ -112,6 +112,15 @@ describe("toTypeScript", () => {
     );
   });
 
+  test("a key named root never declares the name the alias has", () => {
+    const declared = (json: string) =>
+      [...toTypeScript(inferShape(root(json))).matchAll(/export (?:type|interface) (\w+)/g)].map(
+        (m) => m[1]
+      );
+    expect(declared('[{"root": {"a": 1}}]')).toEqual(["Root", "RootItem", "Root2"]);
+    expect(declared('{"root": {"a": 1}}')).toEqual(["Root", "Root2"]);
+  });
+
   test("unions mixed values, quotes odd keys, and aliases a root that is not an object", () => {
     expect(toTypeScript(inferShape(root('[{"a b": 1}, {"a b": "x"}, {"a b": null}, []]')))).toBe(
       [

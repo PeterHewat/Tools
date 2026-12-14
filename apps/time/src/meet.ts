@@ -329,11 +329,7 @@ export function meetView(app: App): View {
                 value: x.date,
                 "aria-label": "Date",
               }),
-              h(
-                "span",
-                { class: "ui-note" },
-                x.windows.length ? "Replaces that day's weekly windows." : "Unavailable all day."
-              ),
+              h("span", { class: "ui-note" }, exceptionNote(x)),
               h(
                 "button",
                 {
@@ -387,6 +383,9 @@ export function meetView(app: App): View {
     );
     return h("div", { class: "time-person-box", "data-person": person.id }, card, remove);
   }
+
+  const exceptionNote = (x: Person["exceptions"][number]) =>
+    x.windows.length ? "Replaces that day's weekly windows." : "Unavailable all day.";
 
   function refreshSummary(person: Person): void {
     const box = peopleBox.querySelector<HTMLElement>(
@@ -444,14 +443,19 @@ export function meetView(app: App): View {
         if (window) window.level = target.value as Level;
         row?.setAttribute("data-level", target.value);
         break;
-      case "date":
-        if (
-          exception &&
-          parseDate(target.value) &&
-          !person.exceptions.some((x) => x !== exception && x.date === target.value)
-        )
-          exception.date = target.value;
+      case "date": {
+        const date = parseDate(target.value);
+        if (!exception || !date) break;
+        const typed = formatDate(date);
+        const taken = person.exceptions.some((x) => x !== exception && x.date === typed);
+        showMessage(
+          target.closest(".time-exception")!.querySelector<HTMLElement>(".ui-note")!,
+          taken ? "This date is already in the list." : exceptionNote(exception),
+          taken
+        );
+        if (!taken) exception.date = typed;
         break;
+      }
       default:
         return;
     }
@@ -624,6 +628,10 @@ export function meetView(app: App): View {
   function renderSuggestions(): void {
     const list = byId("suggestions");
     const people = usable();
+    // Drawn again under the one just chosen, which keeps focus.
+    const held = [...list.querySelectorAll("button")].findIndex(
+      (b) => b === document.activeElement
+    );
     list.replaceChildren(
       ...suggestions.slice(0, shownCount).map((s) => {
         const end = s.start + plan.duration * MINUTE;
@@ -668,6 +676,7 @@ export function meetView(app: App): View {
         return h("li", {}, button);
       })
     );
+    if (held >= 0) list.querySelectorAll("button")[held]?.focus({ preventScroll: true });
     byId("more").hidden = suggestions.length <= shownCount;
   }
 
@@ -702,6 +711,8 @@ export function meetView(app: App): View {
         if (!person) return;
         person.relaxed = true;
         renderPeople();
+        // The button goes once there are times: focus to the heading they come under.
+        byId("suggestions-toggle").focus({ preventScroll: true });
         changed();
       });
       lines.push(

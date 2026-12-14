@@ -52,6 +52,8 @@ zoomMenu.addEventListener("click", (e) => {
 const svg = byId<SVGSVGElement>("viewport-svg");
 const topBar = byId("top-bar");
 const toolBar = byId("tool-bar");
+const leftPanel = byId("menu-document");
+const rightPanel = byId("help-panel");
 
 /** Space left around what is fitted, in screen pixels. */
 const FIT_PADDING = 40;
@@ -78,14 +80,18 @@ export function zoomToActualSize(): void {
  * flat line - is fitted by the other, and a single point keeps the zoom.
  *
  * On a phone the toolbars float over the canvas rather than taking a strip of it, so the free
- * part leaves their height out, or the top and bottom of what is fitted land underneath them.
+ * part leaves their height out, or the top and bottom of what is fitted land underneath them. So
+ * do the panels docked at its sides, while they leave room between them.
  */
 function fitBox(box: BBox): void {
   const rect = svg.getBoundingClientRect();
   const top = covered(topBar, "top", rect);
   const usableH = Math.max(1, rect.height - top - covered(toolBar, "bottom", rect));
+  let left = beside(leftPanel, "left", rect);
+  let usableW = rect.width - left - beside(rightPanel, "right", rect);
+  if (usableW < rect.width / 4) [left, usableW] = [0, rect.width];
   const fits = [
-    box.width > 0 ? (rect.width - FIT_PADDING * 2) / box.width : Infinity,
+    box.width > 0 ? (usableW - FIT_PADDING * 2) / box.width : Infinity,
     box.height > 0 ? (usableH - FIT_PADDING * 2) / box.height : Infinity,
   ];
   // No cap of its own: "fit" means fill what is free, and clampZoom already has the last word.
@@ -93,7 +99,7 @@ function fitBox(box: BBox): void {
   const zoom = clampZoom(Number.isFinite(want) ? want : getState().viewport.zoom);
   setState({
     viewport: {
-      panX: rect.width / 2 - (box.x + box.width / 2) * zoom,
+      panX: left + usableW / 2 - (box.x + box.width / 2) * zoom,
       panY: top + usableH / 2 - (box.y + box.height / 2) * zoom,
       zoom,
     },
@@ -110,6 +116,13 @@ function covered(bar: HTMLElement, edge: "top" | "bottom", canvas: DOMRect): num
   const r = bar.getBoundingClientRect();
   const over = edge === "top" ? r.bottom - canvas.top : canvas.bottom - r.top;
   return over <= 0 ? 0 : Math.min(over + 8, canvas.height / 3);
+}
+
+/** How much of the canvas a docked panel covers from its side. */
+function beside(panel: HTMLElement, side: "left" | "right", canvas: DOMRect): number {
+  if (!panel.getClientRects().length) return 0;
+  const r = panel.getBoundingClientRect();
+  return Math.max(0, side === "left" ? r.right - canvas.left : canvas.right - r.left);
 }
 
 /** Picking a level zooms about the middle of the canvas, the way the wheel works on the cursor. */

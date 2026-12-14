@@ -1,5 +1,6 @@
 import { getState } from "./state.js";
 import { renderRulers, setRulerOffset } from "./rulers.js";
+import { syncActionBar } from "./actionbar.js";
 import { bindDock, byId, readStored, writeStored } from "@tools/ui";
 
 /**
@@ -62,6 +63,8 @@ function layoutPanels(): void {
   helpDock.place();
   setRulerOffset(docDock.isOpen() ? docDock.panel.offsetWidth : 0);
   renderRulers(getState());
+  // It stands over the tool bar, which is back when a panel that covered the canvas closes.
+  syncActionBar(getState());
 }
 
 window.addEventListener("resize", layoutPanels);

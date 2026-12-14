@@ -34,7 +34,7 @@ export interface ChipFieldHooks {
   options(query: string): ChipOption[];
   pick(option: ChipOption, query: string): void;
   remove(key: string): void;
-  /** Focus left the field with text typed, not to an option. */
+  /** Focus left the field with text typed, not to an option or another window. */
   left?(query: string): void;
 }
 
@@ -95,6 +95,8 @@ export function createChipField(
   element.className = `tasks-chip-box ${className}`;
   const field = document.createElement("div");
   field.className = "tasks-tag-field";
+  field.tabIndex = -1;
+  field.dataset.focus = `${text.focus}-line`;
   const chipList = document.createElement("ul");
   chipList.className = "tasks-tag-chips";
   chipList.setAttribute("aria-label", text.chips);
@@ -106,6 +108,7 @@ export function createChipField(
   input.placeholder = text.placeholder;
   input.enterKeyHint = text.enterKeyHint;
   input.dataset.focus = text.focus;
+  input.dir = "auto";
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-label", text.field);
   input.setAttribute("aria-autocomplete", "list");
@@ -130,6 +133,8 @@ export function createChipField(
   let active = 0;
   /** Escape hid the list; the next focus or keystroke shows it again. */
   let held = false;
+  /** The chip whose button was pressed, and its place: focus goes to the one that takes it. */
+  let removed: { key: string; at: number } | null = null;
   /** The press landed on an option, which picks itself. */
   let picking = false;
 
@@ -212,7 +217,9 @@ export function createChipField(
   input.addEventListener("blur", () => {
     const fromList = picking;
     picking = false;
-    if (!fromList && input.value.trim()) hooks.left?.(input.value);
+    // Another window or app took focus: the field still has it here, with what is half typed.
+    const away = document.activeElement === input;
+    if (!fromList && !away && input.value.trim()) hooks.left?.(input.value);
     draw();
   });
   input.addEventListener("input", () => {
@@ -249,14 +256,18 @@ export function createChipField(
     input,
     setChips(next) {
       chips = next;
+      const held = chipList.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement).dataset.focus
+        : undefined;
       chipList.hidden = chips.length === 0;
       chipList.replaceChildren(
-        ...chips.map((chip) => {
+        ...chips.map((chip, at) => {
           const li = document.createElement("li");
           li.className = "tasks-tag-chip";
           const name = document.createElement("span");
           name.className = "tasks-editor-link-name";
           name.textContent = chip.label;
+          name.dir = "auto";
           if (chip.done) name.dataset.done = "";
           const remove = document.createElement("button");
           remove.type = "button";
@@ -265,12 +276,25 @@ export function createChipField(
           remove.setAttribute("aria-label", chip.remove);
           remove.title = "Remove";
           remove.append(iconSvg("close"));
-          remove.addEventListener("click", () => hooks.remove(chip.key));
+          remove.addEventListener("click", () => {
+            removed = { key: chip.key, at };
+            hooks.remove(chip.key);
+          });
           li.append(name, remove);
           return li;
         })
       );
       draw();
+      const buttons = [...chipList.querySelectorAll<HTMLElement>(".tasks-tag-remove")];
+      // Drawn again by a save that has landed: the same chip keeps focus.
+      if (held) buttons.find((b) => b.dataset.focus === held)?.focus({ preventScroll: true });
+      if (!removed || chips.some((c) => c.key === removed!.key)) return;
+      const { at } = removed;
+      removed = null;
+      // Its button went with it. With no chip left the line takes focus, not the field, which
+      // would bring up a phone's keyboard.
+      if (document.activeElement && document.activeElement !== document.body) return;
+      (buttons[Math.min(at, buttons.length - 1)] ?? field).focus({ preventScroll: true });
     },
     refresh: () => draw(),
   };

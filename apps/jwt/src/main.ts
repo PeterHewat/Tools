@@ -216,7 +216,13 @@ function showTimes(inspection: Inspection): void {
   byId("to-time").hidden = !timeClaims.length;
   const exp = times.find((time) => time.claim === "exp"),
     nbf = times.find((time) => time.claim === "nbf");
-  if (nbf?.problem) state("time-state", nbf.description, "warn");
+  // Both when both are wrong: a token can have expired before it was ever valid.
+  if (nbf?.problem)
+    state(
+      "time-state",
+      exp?.problem ? `${nbf.description} · ${exp.description}` : nbf.description,
+      "warn"
+    );
   else if (exp) state("time-state", exp.description, exp.problem ? "warn" : "");
   else state("time-state", "");
 }

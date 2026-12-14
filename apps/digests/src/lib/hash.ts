@@ -39,16 +39,46 @@ export async function readFile(file: File): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-/** Which algorithm and encoding an expected digest matches: hex in either case, or Base64. */
+const HEX_LENGTHS: Record<number, HashAlgorithm> = {
+  40: "SHA-1",
+  64: "SHA-256",
+  96: "SHA-384",
+  128: "SHA-512",
+};
+
+/**
+ * The digests written in a line, with the algorithm when it is named: `sha256:…`, `sha256-…` (an
+ * integrity attribute, which may list several), `SHA256 (file) = …`, or sha256sum's `…  file`.
+ */
+function digestsIn(line: string): { value: string; name: HashAlgorithm }[] {
+  const named = (bits: string, value: string) => {
+    const name = ALGORITHMS.find((a) => a === `SHA-${bits}`);
+    return name ? [{ name, value }] : [];
+  };
+  const tagged = /^sha-?(\d+) ?\(.*\) ?= ?([\da-f]+)$/i.exec(line);
+  if (tagged) return named(tagged[1], tagged[2]);
+  const prefixed = [...line.matchAll(/(?:^|[\s"'])sha-?(1|256|384|512)[:=-]\s*([\w+/]+={0,2})/gi)];
+  if (prefixed.length) return prefixed.flatMap((m) => named(m[1], m[2]));
+  const sum = /^\\?([\da-f]+)\s+\*?\S/i.exec(line);
+  const name = sum && HEX_LENGTHS[sum[1].length];
+  return sum && name ? [{ name, value: sum[1] }] : [];
+}
+
+/**
+ * Which algorithm an expected digest matches: hex in either case or Base64, on its own or as
+ * checksum files and integrity attributes write it (`digestsIn`).
+ */
 export function matchDigest(
   expected: string,
   digests: Digests,
   encode: { hex: (b: Uint8Array) => string; base64: (b: Uint8Array) => string }
 ): HashAlgorithm | undefined {
+  const is = (value: string, name: HashAlgorithm) =>
+    value.toLowerCase() === encode.hex(digests[name]) || value === encode.base64(digests[name]);
   const value = expected.replace(/\s+/g, "");
   if (!value) return undefined;
-  return ALGORITHMS.find(
-    (name) =>
-      value.toLowerCase() === encode.hex(digests[name]) || value === encode.base64(digests[name])
+  return (
+    ALGORITHMS.find((name) => is(value, name)) ??
+    digestsIn(expected.trim()).find((d) => is(d.value, d.name))?.name
   );
 }

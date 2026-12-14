@@ -292,7 +292,9 @@ function renderResults(): void {
         note.textContent = "";
         setTimeout(() => {
           note.dataset.error = String(!copied);
-          note.textContent = copied ? "Copied" : "Copy blocked: the text is selected";
+          // What went wrong stays to be read, so it takes its own line, off the text.
+          (copied ? actions : item).append(note);
+          note.textContent = copied ? "Copied" : "Copy blocked: the text is selected.";
         }, 50);
         // Over the text beside it, so it does not stay: as long as the button's own flash.
         clearTimeout(clearing);

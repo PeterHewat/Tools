@@ -87,7 +87,8 @@ digits is likely an MD5, not an infohash."
 
 A magnet link ([BEP 9](https://www.bittorrent.org/beps/bep_0009.html)) must continue with `?`
 ("A magnet link starts magnet:?"). An unescaped `#` ends the link, as it ends any URI: the
-fragment is dropped with a note, "Text after # was dropped; a # in a value is written %23.". The
+fragment is dropped with a note, "Text after # was dropped; a # in a value is written %23.". A link
+copied from a page's source has `&amp;` for each `&`: it is read as `&`, with a note. The
 query is split on `&`; an empty piece is skipped. Each piece splits at its first `=`; a piece with
 no `=` is "Parameter N has no value.". Known keys are read in any case and written in lower case,
 and a numbered key (`tr.1`, `xt.2`) is read as its base key.

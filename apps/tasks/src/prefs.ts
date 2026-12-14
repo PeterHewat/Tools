@@ -27,7 +27,7 @@ export interface Unfolded {
 }
 
 export interface Prefs {
-  /** The project last opened, which a new tab opens on. */
+  /** The project last opened, in whichever tab, which a new tab opens on. */
   lastProject: string | null;
   /** By project ID; a project with no entry has To do open and the others folded. */
   unfolded: Record<string, Unfolded>;

@@ -193,7 +193,11 @@ noreferrer"`; a `#fragment` link scrolls the preview to `user-content-<fragment>
   another tab's change, or a note too long to render as it is typed) only brings the preview up to
   the text: nothing is written, and the person ticks the box again on what the preview now shows.
   Otherwise the text at the item's offset is checked to be `[ ]`, `[x]` or `[X]`; if it is, it
-  changes to `[x]` (or back to `[ ]`) as one undo step and saves; if not, nothing is written.
+  changes to `[x]` (or back to `[ ]`) as one undo step and saves; if not, nothing is written. The
+  preview stays where it was scrolled, and the box keeps focus.
+- **Direction:** each block of the preview, each line of the editor, and titles read in the
+  direction of their own text (`dir="auto"`, `lineDirection`), so Arabic and Hebrew run from the
+  right. Code blocks do not.
 - **Code** blocks are shown as written, without syntax colours. The first word of a fence's info
   string is kept as a `data-lang` attribute only.
 - **Front matter**: a first line that is exactly `---` (trailing spaces or tabs allowed), up to
@@ -271,7 +275,8 @@ not, default `true`), `images` (default `false`), `lastNote` (the note a new tab
 `lastExport` (`YYYY-MM-DD`, a real date). The tab's draft (`readDraft("notes", 1)`, read field by
 field) keeps the open note's ID, its base `rev`, whether it was made with New note in this tab
 (`fresh`; a draft without it takes a note at `rev` 0 as new) and when (`created`), the view, the
-search, and any unsaved title and text. A tab opens the note its draft names, with its edits, else `lastNote`, else the first in the
+search, and any unsaved title and text. A setting is changed in what is stored, not written over
+it with this tab's copy, so two tabs never undo each other's. A tab opens the note its draft names, with its edits, else `lastNote`, else the first in the
 sort.
 
 **Saved format.** The store fails closed on a record whose `v` is not `STORED_VERSION`, or that

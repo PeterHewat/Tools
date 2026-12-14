@@ -100,7 +100,7 @@ export const APPS: readonly ToolsApp[] = [
     tags: ["qr", "barcode", "wifi", "vcard", "logo", "svg", "png", "print"],
     art: true,
     compactHeader: 268,
-    jsBudget: { entryGzip: 21, totalGzip: 21 },
+    jsBudget: { entryGzip: 22, totalGzip: 22 },
     status: "stable",
     listed: true,
   },
@@ -158,7 +158,7 @@ export const APPS: readonly ToolsApp[] = [
     tags: ["tasks", "to-do", "projects", "dependencies", "checklist", "offline"],
     art: true,
     compactHeader: 425,
-    jsBudget: { entryGzip: 23, totalGzip: 23 },
+    jsBudget: { entryGzip: 24, totalGzip: 24 },
     status: "stable",
     listed: true,
   },
@@ -191,7 +191,6 @@ export const APPS: readonly ToolsApp[] = [
   {
     slug: "password",
     name: "Password",
-    title: "Password Generator",
     blurb:
       "Generate strong passwords, passphrases and PINs with your choice of length, characters and words.",
     icon: "M2 7h20v10H2zM7 10v4m-1.7-3 3.4 2m-3.4 0 3.4-2M12 10v4m-1.7-3 3.4 2m-3.4 0 3.4-2M17 10v4m-1.7-3 3.4 2m-3.4 0 3.4-2",

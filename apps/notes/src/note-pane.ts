@@ -68,8 +68,8 @@ export interface NotePane {
   setSave(state: SaveState): void;
   /** The tab's draft could not keep the unsaved text: "Not kept in this tab". */
   setDraftKept(kept: boolean): void;
-  /** Re-renders the preview now, from the editor's text. */
-  renderNow(): void;
+  /** Re-renders the preview now, from the editor's text. `still`: without scrolling it. */
+  renderNow(still?: boolean): void;
   /** Marks every match in the editor and selects the first; no words clears them. */
   markWords(words: readonly string[]): void;
   /** True when there were marks to clear. */
@@ -118,6 +118,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
     language: markdownLanguage,
     gutter: false,
     lineWrapping: true,
+    lineDirection: true,
     closeBrackets: "`([",
     label: "Note",
     placeholder: "Write in Markdown",
@@ -136,11 +137,13 @@ export function createNotePane(options: NotePaneOptions): NotePane {
     },
   });
 
-  function renderNow() {
+  function renderNow(still = false) {
     clearTimeout(timer);
+    const { scrollTop } = preview.element;
     preview.render(editor.text, { images: options.images() });
     refresh.hidden = true;
-    if (view === "split") preview.followOffset(editor.topOffset);
+    if (still) preview.element.scrollTop = scrollTop;
+    else if (view === "split") preview.followOffset(editor.topOffset);
   }
 
   /** The counts and, when it is shown, the preview, brought up to the text. */
@@ -163,7 +166,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
     timer = setTimeout(settle, previewDelay(length) ?? 1000);
   }
 
-  refresh.addEventListener("click", renderNow);
+  refresh.addEventListener("click", () => renderNow());
 
   title.addEventListener("input", () => {
     updateLabel();

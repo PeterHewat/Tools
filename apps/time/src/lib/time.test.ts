@@ -65,6 +65,10 @@ describe("zones", () => {
     expect(findZone("tokyo")).toBe("Asia/Tokyo");
     expect(findZone("utc")).toBe("UTC");
     expect(findZone("Atlantis/Lost")).toBeUndefined();
+    // Letters several zones share, or that browsers read the other way round.
+    for (const short of ["BST", "ist", "GMT+2", "GMT-5"]) expect(findZone(short)).toBeUndefined();
+    expect(findZone("Japan")).toBeDefined();
+    expect(findZone("Cuba")).toBeDefined();
     expect(canonicalZone("+05:30")).toBeUndefined();
   });
   test("offsets follow daylight-saving time and fractional hours", () => {

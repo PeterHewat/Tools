@@ -167,8 +167,10 @@ export function createList(options: ListOptions): NoteList {
       return el;
     };
     const title = span("notes-row-title");
+    title.dir = "auto";
     const time = span("notes-row-time");
     const snippet = span("notes-row-snippet");
+    snippet.dir = "auto";
     button.append(title, time, snippet);
     const li = document.createElement("li");
     li.append(button);

@@ -171,6 +171,9 @@ lives in the document, not in the exported SVG; the SVG panel's re-import keeps 
   while a click would close it. Two points close into a lens once a segment curves.
 - Enter, double-click, or the bar's finish button ends the path; Esc ends it too. The bar also
   closes and finishes, takes back the last point, or throws the path away.
+- Choosing another tool finishes the path, and drops one of a single point. A pinch takes back the
+  point its first finger placed and leaves the path going, as does leaving the window. Undo and
+  Redo step through the points with the path still going (`undo.ts` keeps which path the pen was on).
 - A path with no curves becomes a line, polyline or polygon (`simplifyPathIfStraight`).
 
 ### 6.2 Points and handles
@@ -303,7 +306,7 @@ chosen, a checkbox otherwise), name, preview, eye, ▲ ▼, delete.
   same with a finger as with a mouse; only what happens on the canvas (handle targets, drag
   thresholds) adapts to touch.
 - **Zoom** is one control: a button reading the level that opens a list - fit the artboard, fit
-  the selection, then presets (25%–800%); wheel and pinch go from 10% to 1600%.
+  the selection, then presets (25%–800%), centred between the panels docked at the sides; wheel and pinch go from 10% to 1600%.
 - **Touch:** handles have ~44px targets (shrunk where points crowd), a drag starts only past a
   threshold (10px touch, 6px pen, 4px mouse) so a tap never nudges or spends an undo step, one
   finger pans empty canvas and two pinch, pan and rotate. Nothing needs a modifier or a keyboard:
@@ -476,7 +479,9 @@ Documents move between browsers as files (`document-files.ts`):
 - **Clipboard:** copy writes `{ "tag": "svg/elements", "elements", "groupNames" }` as text —
   exactly the selection, a member picked inside a group included. Paste takes that, offset by the
   grid step (at least 10) per paste, or SVG markup from anywhere, placed where it says.
-- Shortcuts are ignored while typing in a text or number field, a select or the SVG source.
+- Shortcuts are ignored while typing in a text or number field, a select or the SVG source, and
+  while a menu or a question is open. Undo waits for a drag to end. Space presses a button reached
+  with the keyboard, and pans otherwise.
 
 | Key                   | Action                                                             |
 | --------------------- | ------------------------------------------------------------------ |

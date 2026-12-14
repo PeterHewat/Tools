@@ -10,7 +10,9 @@ import { simplifyPathIfStraight } from "./model.js";
 import { pushUndo } from "./undo.js";
 import { type EditorState, type PathElement, type Point } from "./types.js";
 
+/** Chooses a tool. A path the pen was drawing is finished first; a single point is dropped. */
 export function setTool(tool: EditorState["tool"]): void {
+  endPath();
   setState({ tool, selection: selectOnly(), drawing: null, dropTarget: null });
 }
 

@@ -113,12 +113,14 @@ tick box, a title or a chevron is never lost with the button it pressed. So a ti
 cannot be dragged. What each row's second line names, "needs …" or "unlocks …", is also kept as it
 was at the last settle, with a task done since struck through, so a tick never adds or takes away
 a line and moves a title: a ticked row still says what it unlocks. A task being edited keeps the line it
-was opened with until its editor closes.
+was opened with until its editor closes. A second tap in the same place within half a second does
+nothing when another row has come under it, so a double tap never ticks two tasks.
 
 The view settles three seconds after the last tick or untick, counting only time with no finger
-down and no scrolling. It settles at once when the person opens a task, adds one, or changes
-project or view; opening a task settles every row but its own, which stays where it was shown
-(even ticked, in To do) until its editor closes. Folding a section does not settle it. When it settles, every task moves to the
+down and no scrolling. It settles at once when the person adds a task, closes one, or changes
+project or view. Opening a task does not settle it, since rows leaving above would move the one
+opened: they go when its editor closes. A task opened from All projects stays where it was shown
+(even ticked, in To do), while the project's other rows settle. Folding a section does not settle it. When it settles, every task moves to the
 section it now belongs in: done tasks into Done (or out of All projects),
 tasks that became ready into To do, and reopened tasks and the tasks waiting on them again into
 Blocked. The row at the top of the screen stays where it is while rows above it leave or arrive.
@@ -158,7 +160,7 @@ any other link is picked in the task's editor, in its Needs or Unlocks field.
   Ticking its task keeps it.
 - **Needs** and **Unlocks** in a task's editor work as its tags do: fields holding a
   chip for each task this one needs (comes after), and for each task that needs it, with × to
-  remove the link (or Backspace in the empty field, for the last). Focusing one lists the
+  remove the link (or Backspace in the empty field, for the last). Focus then goes to the next chip's ×. Focusing one lists the
   project's other tasks, and typing narrows the list, marking the part that matches. A task that
   would make a loop is listed with "needs this" (under Needs) or "this needs it" (under Unlocks)
   and cannot be picked; one already linked on that side is not listed. The list offers "Add
@@ -168,6 +170,9 @@ any other link is picked in the task's editor, in its Needs or Unlocks field.
   needs this one (directly below this one when none does), so steps added one after another keep
   the order they were typed in; the new task needs this one. The new task is linked to nothing else. Unlocks adds one step at a time,
   each needing this task, so several are branches, not a chain; a chain is typed with Add a chain of steps.
+  Leaving the field, or closing the task, keeps what was typed without Enter: the whole title of a
+  task links it, and one no task's title holds is added as a new step. Part of some task's title
+  may be a search given up, so it is left in the field and adds nothing.
 
 ## Tags
 
@@ -224,7 +229,8 @@ links open below, each with the same line:
 While it is open, the quick-add field is hidden and the field being typed in is kept above the
 on-screen keyboard. The row stays where it is while the editor is open, even if an edit moves the
 task to another section. A tap outside the task closes the editor, as do its chevron and
-Escape; the tick box and handle on that same task do not. Closing the editor settles the view.
+Escape; the tick box and handle on that same task do not, nor does selecting text with a drag that
+ends outside it. When another tab deletes the open task, the editor closes and the alert line says so. Closing the editor settles the view.
 
 It is not a `.ui-dock` side panel: `bindDock` gives one panel to one button and reopens it on
 reload, which suits Help but not a different task each time. Editing in the row also keeps the
@@ -254,7 +260,7 @@ first.
 The tab's draft (sessionStorage, `readDraft`) keeps the open project or All projects, so a reload
 shows the same thing. The preferences in localStorage (`tools.tasks.prefs`) keep the project a new
 tab opens on (the one last opened) and which of To do, Blocked and Done are unfolded in each
-project. Each change is made to the project as stored, read and written in one transaction, so a
+project; a change is made to what is stored, so two tabs never undo each other's. Each change is made to the project as stored, read and written in one transaction, so a
 change saved in another tab is never written over. Each save tells the app's other open tabs
 (`BroadcastChannel`), which reload what they show; a tab also reloads it when it is shown again or
 restored from the back-forward cache. The app calls `navigator.storage.persist()`.

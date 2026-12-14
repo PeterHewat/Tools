@@ -41,6 +41,7 @@ Options an app may turn on:
   set by default.
 - `onScroll` is called when the editor's scroller scrolls, and `topOffset` is the document offset
   of the line at the top of what is visible.
+- `lineDirection`: each line reads in the direction of its own text, for prose (Notes).
 - `label` names the text for assistive technology and gives it `tabindex="0"`: the text is
   already a tab stop, and the attribute tells checkers such as axe so, which otherwise take a long
   text's scroller for a region the keyboard cannot reach.

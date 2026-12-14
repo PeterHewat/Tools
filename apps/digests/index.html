@@ -221,6 +221,10 @@
             reload.
           </li>
           <li>The trash button empties the text and the file.</li>
+          <li>
+            <kbd>Tab</kbd> types a tab in the text. To leave it from the keyboard, press
+            <kbd>Esc</kbd>, then <kbd>Tab</kbd>.
+          </li>
         </ul>
         <h3>Digests</h3>
         <ul>
@@ -230,7 +234,10 @@
           </li>
           <li>
             Paste an expected digest under Compare, hex in either case or Base64, spaces ignored: it
-            names the algorithm it matches and marks that card.
+            names the algorithm it matches and marks that card. A line from a checksum file (<code
+              >… file.zip</code
+            >), <code>sha256:…</code> and an <code>integrity</code> attribute's
+            <code>sha384-…</code> work as they are.
           </li>
           <li>
             With HMAC on, each card is the HMAC of the input with that hash, keyed by a non-empty

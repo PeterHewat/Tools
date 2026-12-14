@@ -403,7 +403,7 @@ test("Copy puts one result on the clipboard, or selects it when refused", async 
   const first = page.locator("#results .password-item").first();
   await first.getByRole("button", { name: "Copy result 1" }).click();
   await expect(first.locator(".password-row-message")).toHaveText(
-    "Copy blocked: the text is selected"
+    "Copy blocked: the text is selected."
   );
   expect(await page.evaluate(() => getSelection()?.toString())).toBe(
     await first.locator(".password-value").textContent()
