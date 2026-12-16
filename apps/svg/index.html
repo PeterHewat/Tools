@@ -853,10 +853,11 @@
               Primitives row has focus, the SVG attribute it edits is highlighted in yellow, even if
               the shape is not selected. Only shapes the app knows (path, line, rect, circle,
               ellipse, polyline, polygon, text) are kept. Icons import, export and copy the SVG
-              (coordinates are exported as integers), and export it as a PNG at the artboard's size,
-              one pixel to a unit. An imported file's stylesheets, classes, gradients and
-              <code>&lt;use&gt;</code> copies come in as plain shapes; what the app cannot hold
-              (clip paths, masks, filters, embedded images…) is left out, and the import says what.
+              (coordinates are whole numbers, with one or two decimals on an artboard smaller than
+              500 units), and export it as a PNG at the artboard's size, one pixel to a unit. An
+              imported file's stylesheets, classes, gradients and <code>&lt;use&gt;</code> copies
+              come in as plain shapes; what the app cannot hold (clip paths, masks, filters,
+              embedded images…) is left out, and the import says what.
             </li>
             <li>
               <b>Background</b> — the swatch beside the grid paints the whole artboard, alpha

@@ -137,8 +137,8 @@ export function primitiveBodyHtml(el: SceneElement): string {
   );
   if (el.type === "rect") {
     rows.push(
-      `<div class="field-row"><span>Corner X</span><input type="number" data-field="rx" min="0" step="1" value="${Math.round(el.rx)}" /></div>`,
-      `<div class="field-row"><span>Corner Y</span><input type="number" data-field="ry" min="0" step="1" value="${Math.round(el.ry ?? el.rx)}" /></div>`
+      `<div class="field-row"><span>Corner X</span><input type="number" data-field="rx" min="0" step="1" value="${Math.round(el.rx * 100) / 100}" /></div>`,
+      `<div class="field-row"><span>Corner Y</span><input type="number" data-field="ry" min="0" step="1" value="${Math.round((el.ry ?? el.rx) * 100) / 100}" /></div>`
     );
   }
   if (MARKER_TYPES.includes(el.type)) {

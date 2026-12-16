@@ -440,6 +440,8 @@ Documents move between browsers as files (`document-files.ts`):
   only the document: `<svg>` with `xmlns`, `viewBox`, `width` and `height`; the background rect if
   any; `<defs>` for markers and gradients; the elements in z-order, grouped in `<g>`. No image, no
   grid, no editor metadata. Pretty-printed, as the SVG panel shows it. Named `Name.svg`.
+  Coordinates are rounded by the artboard's longer side (`coordinateFormat`): to whole units from
+  500, to one decimal from 50 and to two below, so a 24-unit icon keeps its shape.
 - **Import** reads `path`, `line`, `polyline`, `polygon`, `rect`, `circle` (as an ellipse), `ellipse` and `text`,
   with nested `<g>`. A path's `Q`, `T`, `S` and `A` commands and implicit repeats are read, arcs
   converted to cubics (`arc.ts`), and each `M` starts an outline (§5.4). `fill-rule` and
