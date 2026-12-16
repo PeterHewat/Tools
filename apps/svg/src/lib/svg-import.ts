@@ -211,7 +211,8 @@ function parsePathD(d: string): { points: Anchor[]; closed: boolean }[] {
       while (i < tokens.length && !isCommand(tokens[i])) i++;
     }
   }
-  for (const p of points) if (hasTwoHandles(p)) p.smooth = handlesInLine(p);
+  const step = coordinateStep(points);
+  for (const p of points) if (hasTwoHandles(p)) p.smooth = handlesInLine(p, step);
   return outlines
     .map((o, k) => ({
       points: points.slice(o.start, outlines[k + 1]?.start ?? points.length),
@@ -220,13 +221,22 @@ function parsePathD(d: string): { points: Anchor[]; closed: boolean }[] {
     .filter((o) => o.points.length);
 }
 
+/** What a path's coordinates were rounded to: 1 when they are all whole, down to 0.001. */
+function coordinateStep(points: readonly Anchor[]): number {
+  const all = points.flatMap((p) => [p, p.hIn, p.hOut]).flatMap((p) => (p ? [p.x, p.y] : []));
+  // Adding up relative commands leaves a little dust on each.
+  const onStep = (scale: number) =>
+    all.every((n) => Math.abs(n * scale - Math.round(n * scale)) < 1e-6);
+  return onStep(1) ? 1 : onStep(10) ? 0.1 : onStep(100) ? 0.01 : 0.001;
+}
+
 /**
  * Whether a point's two handles lie on one line through it, pointing away from each other:
  * a smooth point, whose pair should mirror when dragged. Anything else is a cusp, and dragging
  * one of its handles must not swing the other round. The slack allows for coordinates that
- * were rounded to whole units on export, which bends a short handle by a visible angle.
+ * were rounded to `step` on export, which bends a short handle by a visible angle.
  */
-function handlesInLine(p: Anchor): boolean {
+function handlesInLine(p: Anchor, step: number): boolean {
   const ax = p.hIn!.x - p.x;
   const ay = p.hIn!.y - p.y;
   const bx = p.hOut!.x - p.x;
@@ -234,7 +244,7 @@ function handlesInLine(p: Anchor): boolean {
   const la = Math.hypot(ax, ay);
   const lb = Math.hypot(bx, by);
   if (ax * bx + ay * by >= 0) return false;
-  return Math.abs(ax * by - ay * bx) <= 0.05 * la * lb + 0.75 * (la + lb);
+  return Math.abs(ax * by - ay * bx) <= 0.05 * la * lb + 0.75 * step * (la + lb);
 }
 
 let colorCtx: CanvasRenderingContext2D | null = null;

@@ -1,6 +1,12 @@
 import { getState, setState, findElement, selectOnly } from "./state.js";
 import { undoStepper } from "./undo.js";
-import { elementToSvgMarkup, buildDefsMarkup, formatExportSvg } from "./svg-export.js";
+import {
+  buildDefsMarkup,
+  coordinateFormat,
+  elementToSvgMarkup,
+  formatExportSvg,
+} from "./svg-export.js";
+import type { Formatter } from "./model.js";
 import { sanitizeName, elementIdFromSvgId, groupIdFromSvgId } from "./svg-names.js";
 import { importSvgFile } from "./svg-import.js";
 import { groupsOf, selectedGroups } from "./groups.js";
@@ -255,10 +261,11 @@ function hideSvgError(): void {
   editor.dom.classList.remove("invalid");
 }
 
-function sameElement(a: SceneElement, b: SceneElement): boolean {
+/** Whether two shapes are written alike, coordinates rounded as `fmt` does. */
+function sameElement(a: SceneElement, b: SceneElement, fmt: Formatter): boolean {
   return (
     a.type === b.type &&
-    elementToSvgMarkup(a) === elementToSvgMarkup(b) &&
+    elementToSvgMarkup(a, fmt) === elementToSvgMarkup(b, fmt) &&
     buildDefsMarkup([a]) === buildDefsMarkup([b]) &&
     sanitizeName(a.name) === sanitizeName(b.name) &&
     groupsOf(a).join("/") === groupsOf(b).join("/")
@@ -297,9 +304,11 @@ function applySvgText(): void {
   hideSvgError();
   const st = getState();
   const old = new Map(st.elements.map((e) => [e.id, e]));
+  // As the markup was written, before any edit to its size.
+  const fmt = coordinateFormat(st.artboard);
   const next = parsed.elements.map((n) => {
     const o = old.get(n.id);
-    if (o && sameElement(o, n)) return o;
+    if (o && sameElement(o, n, fmt)) return o;
     // The markup does not carry a lock: an edited shape keeps the one it had.
     return o?.locked ? { ...n, locked: true } : n;
   });

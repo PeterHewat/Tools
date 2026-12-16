@@ -7,7 +7,7 @@ import {
   readProject,
   serializeProject,
 } from "./project-file.js";
-import { elementToSvgMarkup, formatExportSvg } from "./svg-export.js";
+import { coordinateFormat, elementToSvgMarkup, formatExportSvg } from "./svg-export.js";
 import { importSvgFile } from "./svg-import.js";
 import {
   createEllipse,
@@ -93,6 +93,7 @@ describe("export markup", () => {
   test("coordinates are rounded but style values are not", () => {
     const markup = elementToSvgMarkup(
       Object.assign(createRect(10.4, 20.6, 100, 50), { strokeWidth: 1.5 }),
+      Math.round,
       "ID"
     );
     expect(markup).toContain('x="10"');
@@ -101,17 +102,19 @@ describe("export markup", () => {
   });
 
   test("the id is the first attribute so the editor can find it", () => {
-    expect(elementToSvgMarkup(createRect(0, 0, 1, 1), "ID").startsWith('<rect id="ID"')).toBe(true);
+    expect(
+      elementToSvgMarkup(createRect(0, 0, 1, 1), Math.round, "ID").startsWith('<rect id="ID"')
+    ).toBe(true);
   });
 
   test("text content and attributes are escaped", () => {
-    const markup = elementToSvgMarkup(createText(0, 0, "a & b <c>"), "ID");
+    const markup = elementToSvgMarkup(createText(0, 0, "a & b <c>"), Math.round, "ID");
     expect(markup).toContain("a &amp; b &lt;c&gt;");
     expect(markup).not.toMatch(/>a & b/);
   });
 
   test("an unknown element yields nothing rather than broken markup", () => {
-    expect(elementToSvgMarkup({ type: "spline" } as unknown as SceneElement)).toBe("");
+    expect(elementToSvgMarkup({ type: "spline" } as unknown as SceneElement, Math.round)).toBe("");
   });
 });
 
@@ -698,6 +701,66 @@ describe("groups and transforms on import", () => {
     );
     expect(r.elements.map((e) => e.name)).toEqual(["r1", "r3", "r2"]);
     expect(formatExportSvg(doc(r.elements), true).match(/<g id="group-a">/g)).toHaveLength(1);
+  });
+});
+
+describe("small artboards", () => {
+  const sized = (width: number, height: number, elements: SceneElement[]) =>
+    formatExportSvg({ artboard: { width, height }, elements }, true);
+
+  test("coordinates keep the decimals a small drawing needs, by its longer side", () => {
+    const at = (width: number, height: number) => coordinateFormat({ width, height })(1.23456);
+    expect([at(512, 512), at(500, 24), at(499, 24), at(50, 50), at(49, 24), at(1, 1)]).toEqual([
+      1, 1, 1.2, 1.2, 1.23, 1.23,
+    ]);
+  });
+
+  test("a 24-unit icon keeps its shape", () => {
+    const d = "M 12 2 C 6.48 2 2 6.48 2 12 C 2 17.52 6.48 22 12 22 Z";
+    const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+    expect(sized(24, 24, importSvgFile(file).elements)).toContain(`d="${d}"`);
+  });
+
+  test("export -> import -> export is byte-for-byte stable at every precision", () => {
+    // The same numbers every run.
+    let seed = 1;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (const size of [1, 5, 24, 49, 50, 100, 499, 500, 1000]) {
+      for (let i = 0; i < 60; i++) {
+        const n = () => random() * size;
+        const turn = () => ({ rotation: Math.round(random() * 3590) / 10 });
+        const elements = [
+          Object.assign(createRect(n(), n(), n() + size / 4, n() + size / 4), turn()),
+          Object.assign(createEllipse(n(), n(), n() + size / 4, n() + size / 4), turn()),
+          createLine(n(), n(), n(), n()),
+          createPolygon([
+            { x: n(), y: n() },
+            { x: n(), y: n() },
+            { x: n(), y: n() },
+          ]),
+          createPath(
+            [0, 1, 2].map(() => anchor(n(), n(), { x: n(), y: n() }, { x: n(), y: n() })),
+            true
+          ),
+        ];
+        const first = sized(size, size, elements);
+        const back = importSvgFile(first, { keepIds: true });
+        expect(back.artboard).toEqual({ width: size, height: size });
+        expect(sized(size, size, back.elements)).toBe(first);
+      }
+    }
+  });
+
+  test("a corner between short handles stays a corner, a rounded smooth point stays smooth", () => {
+    const points = (d: string) => {
+      const file = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+      return (importSvgFile(file).elements[0] as unknown as { points: Anchor[] }).points;
+    };
+    // 37 degrees off a line: only coordinates rounded to whole units could hide that much.
+    expect(points("M 2.5 12 C 4 10 10 12 12 12 C 13.2 12.9 18 16 20.5 12")[1]!.smooth).toBe(false);
+    expect(points("M 2.5 12 C 4 10 10 11.5 12 12 C 13.2 12.31 18 16 20.5 12")[1]!.smooth).toBe(
+      true
+    );
   });
 });
 

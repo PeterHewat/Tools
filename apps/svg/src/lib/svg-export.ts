@@ -8,6 +8,7 @@ import {
   PAINT_KEYS,
   PAINT_KINDS,
   type PaintKind,
+  type Formatter,
   styleAttrs,
 } from "./model.js";
 import { escapeAttr, escapeXml } from "./utils.js";
@@ -49,12 +50,24 @@ const MARKER_SHAPE_DEFS: Record<string, MarkerDef> = {
 };
 
 /**
- * Geometry is stored as floats internally (needed for smooth dragging and Alt-align), but the
- * exported/previewed SVG reads as clean integers. Only coordinates are rounded; style values
- * like stroke-width stay as the user set them.
+ * Rounds a coordinate for export. Geometry is stored as floats internally (needed for smooth
+ * dragging and Alt-align), but the exported/previewed SVG reads as clean numbers: whole ones
+ * where a unit is too small a part of the drawing to see, and as many decimals as keep the step
+ * that small on a small artboard, where whole ones would bend a 24-unit icon.
  */
-export function elementToSvgMarkup(el: SceneElement, exportId: string = el.id): string {
-  const g = geometryOf(el, Math.round);
+export function coordinateFormat(artboard: { width: number; height: number }): Formatter {
+  const longest = Math.max(Math.round(artboard.width), Math.round(artboard.height));
+  const scale = longest >= 500 ? 1 : longest >= 50 ? 10 : 100;
+  return (n) => Math.round(n * scale) / scale;
+}
+
+/** One shape's tag. Only its coordinates go through `fmt`: a stroke width stays as it was set. */
+export function elementToSvgMarkup(
+  el: SceneElement,
+  fmt: Formatter,
+  exportId: string = el.id
+): string {
+  const g = geometryOf(el, fmt);
   if (!g) return "";
   const attrs = { id: exportId, ...g.attrs, ...styleAttrs(el) };
   const open = Object.entries(attrs)
@@ -164,6 +177,7 @@ function groupExportId(gid: string, names: Readonly<Record<string, string>> = {}
 
 function buildSvgLines(state: ExportDoc): Line[] {
   const ids = exportIds(state.elements);
+  const fmt = coordinateFormat(state.artboard);
   const width = Math.round(state.artboard.width);
   const height = Math.round(state.artboard.height);
   const lines: Line[] = [
@@ -186,7 +200,8 @@ function buildSvgLines(state: ExportDoc): Line[] {
       text: `<rect id="${BACKGROUND_ID}" width="${width}" height="${height}" fill="${bg.color}"${alpha}/>`,
     });
   }
-  emitRange(state.elements, 0, state.elements.length, 0, 1, lines, ids, state.groupNames ?? {});
+  const markup = (el: SceneElement) => elementToSvgMarkup(el, fmt, ids.get(el.id));
+  emitRange(state.elements, 0, state.elements.length, 0, 1, lines, markup, state.groupNames ?? {});
   lines.push({ indent: 0, text: "</svg>" });
   return lines;
 }
@@ -203,18 +218,17 @@ function emitRange(
   depth: number,
   indent: number,
   lines: Line[],
-  ids: Map<string, string>,
+  markup: (el: SceneElement) => string,
   groupNames: Readonly<Record<string, string>>
 ): void {
   for (const block of childBlocks(els, { start, end }, depth)) {
     const gid = groupsOf(els[block.start])[depth];
     if (gid) {
       lines.push({ indent, text: `<g id="${groupExportId(gid, groupNames)}">` });
-      emitRange(els, block.start, block.end, depth + 1, indent + 1, lines, ids, groupNames);
+      emitRange(els, block.start, block.end, depth + 1, indent + 1, lines, markup, groupNames);
       lines.push({ indent, text: "</g>" });
     } else {
-      const el = els[block.start]!;
-      const text = elementToSvgMarkup(el, ids.get(el.id));
+      const text = markup(els[block.start]!);
       if (text) lines.push({ indent, text });
     }
   }

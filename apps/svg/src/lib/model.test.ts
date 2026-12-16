@@ -455,7 +455,7 @@ describe("rotation", () => {
 
   test("a rotated rect exports as a rect with a rotate() transform", () => {
     const rect = rotateElementCopy(createRect(0, 0, 10, 20), Math.PI / 6, 5, 10);
-    const markup = elementToSvgMarkup(rect);
+    const markup = elementToSvgMarkup(rect, Math.round);
     expect(markup.startsWith("<rect ")).toBe(true);
     expect(markup).toContain('transform="rotate(30 5 10)"');
   });

@@ -498,8 +498,8 @@ function updatePrimitiveListValues(state: EditorState): void {
       pattern.placeholder = dashStyle === "custom" ? "6 4" : "none";
     }
     if (el.type === "rect") {
-      setField(li, "rx", Math.round(el.rx));
-      setField(li, "ry", Math.round(el.ry ?? el.rx));
+      setField(li, "rx", Math.round(el.rx * 100) / 100);
+      setField(li, "ry", Math.round((el.ry ?? el.rx) * 100) / 100);
     }
     setField(li, "markerStart", el.markerStart);
     setField(li, "markerEnd", el.markerEnd);

@@ -152,7 +152,7 @@ export function indexedSegments(path: PathElement): { from: number; a: Anchor; b
 
 export type Formatter = (n: number) => number;
 
-/** `fmt` formats each coordinate (identity for live rendering, Math.round for export). */
+/** `fmt` formats each coordinate (identity for live rendering, rounding for export). */
 function pathToD(path: PathElement, fmt: Formatter = (n) => n): string {
   const pts = path.points;
   if (!pts.length) return "";
@@ -312,13 +312,14 @@ function rotateAttr(el: SceneElement, fmt: Formatter): string | null {
       ? { x: fmt(el.x) + fmt(el.width) / 2, y: fmt(el.y) + fmt(el.height) / 2 }
       : rotationCentre(el);
   const [x, y] = el.type === "rect" ? [c.x, c.y] : [fmt(c.x), fmt(c.y)];
-  return `rotate(${Math.round(angle * 10) / 10} ${x} ${y})`;
+  // Without the dust that adding and halving decimals leaves.
+  return `rotate(${Math.round(angle * 10) / 10} ${+x.toFixed(6)} ${+y.toFixed(6)})`;
 }
 
 /**
  * Tag and geometry attributes for an element, shared by the canvas renderer and the SVG
  * exporter so the two can never drift. `fmt` formats coordinates (identity on canvas,
- * Math.round for export); `text` is present only for `<text>`. Null attributes are dropped.
+ * rounding for export); `text` is present only for `<text>`. Null attributes are dropped.
  */
 export function geometryOf(el: SceneElement, fmt: Formatter = (n) => n): Geometry | null {
   switch (el.type) {
