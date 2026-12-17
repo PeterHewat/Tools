@@ -109,6 +109,28 @@ from the two texts and the view's chunks (in JSON mode, the chunks `textChunks` 
 texts), which are the texts' real differences; an approximate diff still gives a correct patch,
 only a less minimal one. Both are disabled while the texts are the same.
 
+### Ignore
+
+Settings has three switches under **Ignore**, all off by default:
+
+- **Line endings**: a carriage return at the end of a line, so CRLF equals LF. The final line
+  break counts as one: a last line with no break equals the same line with one.
+- **Trailing whitespace**: spaces and tabs at the end of a line.
+- **Amount of whitespace**: any run of spaces and tabs equals one, and trailing ones are ignored too,
+  as git's `-b`. Whitespace is never the same as none: `ab` and `a b` still differ.
+
+With any of them on, Text compares in the diff view's `"plain"` layout, as JSON mode does: the
+sides are not lined up, Fold unchanged and View have no effect, and View is disabled. The whole
+texts are compared line by line when typing pauses for 300 ms (`lib/line-compare.ts`): each
+line's key is the line with what is ignored taken out, and a Myers diff over the keys (JSON mode's,
+with its cost cap; past it, what is left is one change and the status line says the changes are
+approximate) gives chunks of whole lines in the texts' own offsets. Lines changed on both sides are
+highlighted as changed, the others as added or removed. Previous, Next and the counter step through
+them, selecting the lines in both sides. The status line says "Ignoring line endings and trailing
+whitespace." or, when nothing else differs, "No differences apart from line endings and trailing
+whitespace."; the notices below are not shown, since they explain what is now ignored. Copy diff
+and Download diff stay exact (`textChunks`), so the patch always gives After.
+
 ### Notices
 
 The status line below the sides explains differences that are hard to see. When the texts differ
@@ -119,7 +141,8 @@ After uses LF." A side whose lines end in more than one way has "mixed line endi
 differs only in Unicode normalisation is "Same text in a different Unicode normalisation"; it says
 NFC or NFD only when each side is entirely that form. Identical texts give "No differences".
 
-A notice names the cause and nothing more: there is no switch to hide it ([Later](#later)). The
+A notice names the cause and nothing more; to compare without line endings or whitespace, turn on
+[Ignore](#ignore), which shows changed lines instead of notices. The
 notices are worked out from the two texts in `lib/notices.ts`, not from the view.
 
 When both sides are JSON objects or arrays and they differ, the status line adds "Both sides are
@@ -203,8 +226,9 @@ The header is one row: the build's "‹ Tools Diff", then **Text | JSON** (a
 `.ui-seg`. In `.ui-header-end`: the Settings cog (`.ui-menu`), "⋯" once something has folded into
 it, the theme switch and Help (`.ui-dock`), both wired by `bindToolHelp("diff")`.
 
-Settings holds Fold unchanged and Wrap long lines (on by default), each a `.ui-switch`, and the JSON
-path style as two items, JavaScript and JSON Pointer, marked with `aria-checked`.
+Settings holds Fold unchanged and Wrap long lines (on by default), the three Ignore switches (off
+by default), each a `.ui-switch`, and the JSON path style as two items, JavaScript and JSON
+Pointer, marked with `aria-checked`.
 
 The header collapses in levels, each at the width where the one before stops fitting, measured on
 the built app in Chromium and WebKit with DejaVu Sans, the font `system-ui` falls back to on the CI
@@ -232,7 +256,8 @@ equal, the status-line notices, the keys, and that nothing is uploaded.
 - **Preferences**, `tools.diff.prefs` in localStorage, read field by field with a default for
   anything missing or unknown (`parsePrefs`, as in the JSON app), so reading them never fails:
   `view` (`"split"`, `"unified"`, or absent for Automatic), `foldUnchanged`, `wrap`, `pathStyle`
-  (`"js"` or `"pointer"`, as the JSON app names it).
+  (`"js"` or `"pointer"`, as the JSON app names it), and `ignore` (`lineEndings`, `trailing`,
+  `amount`, each on only when `true`).
 - **The tab's draft**, `readDraft` / `writeDraft("diff", 1, …)`, written as typing pauses
   (`debounce`, 500 ms) and as the page is left: `before`, `after`, `beforeName`, `afterName` and
   `mode` (`"text"` or `"json"`). Each field is read with a default, so another app can write only
@@ -291,7 +316,7 @@ service worker precaches every chunk anyway).
 `apps/diff/src`:
 
 - `main.ts`: wiring: the diff view and its sides, files and dropping, the draft, hand-offs, Previous
-  / Next and the counter, the status line, JSON mode and the Changes card.
+  / Next and the counter, the status line, the Ignore comparison, JSON mode and the Changes card.
 - `lib/prefs.ts`: `parsePrefs`, `readPrefs`, `writePrefs`.
 - `lib/session.ts`: the draft's fields read with defaults, and written.
 - `lib/files.ts`: reading a `File` for a side: size cap, UTF-8, NUL and UTF-16 checks, language
@@ -299,6 +324,8 @@ service worker precaches every chunk anyway).
 - `lib/notices.ts`: from the two texts, when they differ but are equal once the byte-order mark,
   line endings, final line break, trailing whitespace and Unicode normalisation are set aside, the
   causes that apply, in that order, and the sentence that names them.
+- `lib/line-compare.ts`: pure; the Ignore settings' comparison: each line's key, and the whole-line
+  chunks of a Myers diff over the keys.
 - `lib/patch.ts`: pure; the git-style unified diff from the two texts, the name and the chunks.
 - `lib/json-compare.ts`: the structural comparison over two `JsonNode` trees: exact decimals,
   decoded strings, fingerprints, array pairing (its own Myers diff with the cost cap); returns
@@ -349,7 +376,12 @@ service worker precaches every chunk anyway).
 Pure logic, under `bun test`:
 
 - `prefs`, `session`: missing, wrong-typed and unknown fields fall back to defaults; a draft of
-  another version is refused.
+  another version is refused; settings stored before Ignore read as nothing ignored.
+- `line-compare`: each setting takes out only its own whitespace, and amount never equals none;
+  CRLF against LF is no change once line endings are ignored; a real change among whitespace-only
+  ones is the only chunk, in the texts' own offsets; added and removed lines at the start, middle
+  and end; the final line break as a line ending; with nothing ignored, the same chunks as the diff
+  view; past the cost cap, one change, said to be approximate.
 - `notices`: each cause alone; several together, named in the fixed order; mixed line endings; NFC
   and NFD named only when each side is entirely that form; "No differences"; nothing said for a
   real difference.
@@ -383,7 +415,9 @@ the keyboard, and bars brought back by the setting are reachable too; a paste re
 side's selection is allowed where adding it would pass the cap; Swap; the View menu's three choices, kept across a reload; unified at 390px with
 Before's card; a reload restores the draft, and a draft of another version is refused and left
 alone; a CRLF file against an LF one shows the line-ending notice and ␍; three dropped files are
-refused, one dropped on After fills After, and a PNG is not text; JSON mode with reordered keys
+refused, one dropped on After fills After, and a PNG is not text; undo and redo bring back the
+file name; Ignore line endings on a CRLF and an LF file finds only the real change, re-compares as
+typing pauses, steps through with Next, keeps the patch exact and is kept across a reload; JSON mode with reordered keys
 reports no differences, Next walks the list, and switching back to Text keeps undo history; invalid
 JSON shows its error and Open in JSON opens JSON on that text; Almost JSON in the heading; the
 header's levels at each measured width, one row with no sideways scroll down to 320px; axe in both
@@ -416,11 +450,13 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
   regardless.
 - **Before / After, not Left / Right**, because unified view has no left or right.
 - **Exact editors.** Without them CodeMirror would turn CRLF into LF and Copy would change the text.
-- **No Ignore settings yet.** `@codemirror/merge` maps positions across unchanged text by equal
-  offsets on both sides, re-diffs slices of about 1,000 characters round each edit, and
-  `reconfigure({ diffConfig })` does not recompute; a diff that normalised the texts would show
-  false changes after edits and cut lines. Every character counts, and the notices name the cause
-  of an invisible difference.
+- **Ignore compares in the plain layout, with its own line diff.** `@codemirror/merge` maps
+  positions across unchanged text by equal offsets on both sides and re-diffs slices of about
+  1,000 characters round each edit, so a comparison that ignored whitespace (its `override`) would
+  cut the slices in the wrong places after an edit, once equal lines differ in length, and show
+  false changes; nothing public recomputes the chunks short of making the views again. Comparing
+  the whole texts on each pause, as JSON mode does, is always right, at the cost of alignment and
+  Fold unchanged while it is on. The patch stays exact.
 - **Notices name every cause, in a fixed order, from the texts.** One sentence covers a file that
   differs in its BOM and its line endings at once, and working from the texts rather than the view
   keeps `lib/notices.ts` pure.
@@ -440,9 +476,10 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
   SVG. That is the price of one `Editor` for every app rather than a second one for Diff; all stay
   within their budgets, and none was raised.
 - **A git-style patch with one name.** `a/` and `b/` with the same name let both `git apply` and
-  `patch` apply it to that file; with no Ignore settings the view's chunks are the real
-  differences, so the patch is always correct, if not always minimal. In JSON mode the patch is of
-  the texts, from `textChunks`, since a patch of meaning would need JSON Patch (Later).
+  `patch` apply it to that file; the view's chunks are the real differences, so the patch is
+  always correct, if not always minimal. In JSON mode and with Ignore on, the patch is of the
+  texts, from `textChunks`: a patch of meaning would need JSON Patch (Later), and one without the
+  whitespace would not give After.
 - **Previous / Next written in the wrapper.** The package's `goToNextChunk` moves one editor's
   cursor only; the wrapper selects in both sides, wraps round, and adds Alt-arrow keys because
   Firefox takes F7. In JSON mode they follow the Changes list, which is what the person reads.
@@ -499,9 +536,6 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
 
 ## Later
 
-- **Ignore settings**: line endings, trailing whitespace and amount of whitespace, built by
-  normalising both texts and re-creating the comparison on each pause, or by a diff the app runs
-  itself, so positions stay true after edits.
 - **Compare from other apps**: JSON's "Compare with opened" (the document as opened against as
   edited) and the SVG app comparing a drawing's SVG with its last export, through the draft above.
 - **Apply a change across**: copy a change from one side to the other (the merge view's revert

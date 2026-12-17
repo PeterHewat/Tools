@@ -10,6 +10,7 @@
  */
 import { bindMenu, bindToolHelp, byId, isOn, setOn, setPressed } from "@tools/ui";
 import type { Mode } from "./session.js";
+import { ignoresAny, type Ignore } from "./line-compare.js";
 import type { PathStyle, ViewChoice } from "./prefs.js";
 
 /** Below this width View and Swap fold into "⋯". */
@@ -23,6 +24,7 @@ export interface HeaderState {
   foldUnchanged: boolean;
   wrap: boolean;
   pathStyle: PathStyle;
+  ignore: Ignore;
 }
 
 export interface HeaderActions {
@@ -32,6 +34,7 @@ export interface HeaderActions {
   foldUnchanged(on: boolean): void;
   wrap(on: boolean): void;
   pathStyle(style: PathStyle): void;
+  ignore(what: keyof Ignore, on: boolean): void;
 }
 
 const all = <T extends Element = HTMLButtonElement>(selector: string) => [
@@ -87,6 +90,9 @@ export function bindHeader(actions: HeaderActions): Header {
   for (const b of all("[data-path-style]")) {
     b.addEventListener("click", () => actions.pathStyle(b.dataset.pathStyle as PathStyle));
   }
+  for (const b of all("[data-ignore]")) {
+    b.addEventListener("click", () => actions.ignore(b.dataset.ignore as keyof Ignore, !isOn(b)));
+  }
 
   return {
     show(state) {
@@ -96,12 +102,15 @@ export function bindHeader(actions: HeaderActions): Header {
         b.querySelector(".diff-check")!.textContent = on ? "✓" : "";
       };
       for (const b of all("[data-mode-choice]")) radio(b, b.dataset.modeChoice === state.mode);
-      const json = state.mode === "json";
-      byId<HTMLButtonElement>("view-btn").disabled = json;
+      // JSON and Ignore compare in two plain editors: there is no view to choose.
+      const plain = state.mode === "json" || ignoresAny(state.ignore);
+      byId<HTMLButtonElement>("view-btn").disabled = plain;
       for (const b of all("[data-view-choice]")) {
         radio(b, (b.dataset.viewChoice === "auto" ? null : b.dataset.viewChoice) === state.view);
-        b.disabled = json;
+        b.disabled = plain;
       }
+      for (const b of all("[data-ignore]"))
+        setOn(b, state.ignore[b.dataset.ignore as keyof Ignore]);
       for (const b of all("[data-setting]")) {
         setOn(b, b.dataset.setting === "fold" ? state.foldUnchanged : state.wrap);
       }

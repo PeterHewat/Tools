@@ -1,6 +1,7 @@
 /**
  * Diff: wiring. The header, the two sides (files, drops, copy, download, clear), the draft and
- * preferences, the hand-off to JSON, the status line, and JSON mode's Changes card. What is
+ * preferences, the hand-off to JSON, the status line, the Ignore settings' comparison, and JSON
+ * mode's Changes card. What is
  * compared and how it is said lives in `lib/`; the views are `@tools/editor/diff`.
  */
 import type { Editor, Highlight, Language } from "@tools/editor";
@@ -36,6 +37,7 @@ import {
 import { languageFromText, MAX_SIDE, readSideFile, sizeMessage } from "./lib/files.js";
 import { bindHeader } from "./lib/header.js";
 import { compareJson, type JsonChange } from "./lib/json-compare.js";
+import { compareLines, ignoredText, ignoresAny, type Ignore } from "./lib/line-compare.js";
 import { notice } from "./lib/notices.js";
 import { unifiedPatch } from "./lib/patch.js";
 import { readPrefs, writePrefs, type Prefs } from "./lib/prefs.js";
@@ -92,8 +94,13 @@ let droppedDraft = session.dropped === true;
 
 const wide = matchMedia(WIDE);
 
+/** Text with something ignored: compared line by line here, not by the diff view. */
+function ignoring(): boolean {
+  return mode === "text" && ignoresAny(prefs.ignore);
+}
+
 function layoutFor(): DiffLayout {
-  if (mode === "json") return "plain";
+  if (mode === "json" || ignoring()) return "plain";
   return prefs.view ?? (wide.matches ? "split" : "unified");
 }
 
@@ -148,6 +155,9 @@ function changed(side: Side, user: boolean): void {
   if (mode === "json") {
     jsonCurrent = -1;
     compareSoon();
+  } else if (ignoring()) {
+    lineCurrent = -1;
+    linesSoon();
   }
   showSide(side);
   statusSoon();
@@ -378,11 +388,11 @@ function setMode(next: Mode): void {
     parsedSides = { before: null, after: null };
     tooLargeForJson = { before: false, after: false };
     for (const side of SIDES) {
-      editors[side].setHighlights([]);
       editors[side].setError(null);
       showSide(side);
     }
     changesCard.hidden = true;
+    textComparison();
   }
   showHeader();
   showStatus();
@@ -416,6 +426,17 @@ const header = bindHeader({
     writePrefs(prefs);
     if (mode === "json") showJson();
     showHeader();
+  },
+  ignore(what: keyof Ignore, on: boolean) {
+    prefs = { ...prefs, ignore: { ...prefs.ignore, [what]: on } };
+    writePrefs(prefs);
+    if (mode === "text") {
+      applyLayout();
+      textComparison();
+    }
+    showHeader();
+    showStatus();
+    showCounter();
   },
 });
 
@@ -461,6 +482,19 @@ function step(forward: boolean): void {
     announce.textContent = `Change ${jsonCurrent + 1} of ${count}: ${change.kind} ${changePath(change, prefs.pathStyle)}`;
     return;
   }
+  if (ignoring()) {
+    const count = lineChunks.length;
+    if (!count) return;
+    selectLines(
+      lineCurrent < 0
+        ? forward
+          ? 0
+          : count - 1
+        : (lineCurrent + (forward ? 1 : count - 1)) % count
+    );
+    announce.textContent = `Change ${lineCurrent + 1} of ${count}: ${describeChunk(lineChunks[lineCurrent])}`;
+    return;
+  }
   const index = forward ? diff.next() : diff.previous();
   if (index < 0) return;
   const chunks = diff.chunks;
@@ -470,8 +504,12 @@ function step(forward: boolean): void {
 
 /** "3 of 12" on a change, "– of 12" between changes, "No changes" with none. */
 function showCounter(): void {
-  const count = mode === "json" ? jsonChanges.length : diff.chunks.length;
-  const current = mode === "json" ? jsonCurrent : count ? diff.current() : -1;
+  const [count, current] =
+    mode === "json"
+      ? [jsonChanges.length, jsonCurrent]
+      : ignoring()
+        ? [lineChunks.length, lineCurrent]
+        : [diff.chunks.length, diff.chunks.length ? diff.current() : -1];
   counter.textContent = count
     ? `${current >= 0 ? (current + 1).toLocaleString("en") : "–"} of ${count.toLocaleString("en")}`
     : "No changes";
@@ -512,9 +550,19 @@ function showStatus(): void {
   if (droppedDraft) {
     said.push("The texts were too large to keep across a reload: open them again.");
   }
-  const hard = notice(before, after);
-  if (hard && (before || after)) said.push(hard);
-  if (diff.approximate) said.push("Large and very different: changes are approximate.");
+  if (ignoring()) {
+    const what = ignoredText(prefs.ignore);
+    said.push(
+      before !== after && !lineChunks.length
+        ? `No differences apart from ${what}.`
+        : `Ignoring ${what}.`
+    );
+    if (lineApproximate) said.push("Large and very different: changes are approximate.");
+  } else {
+    const hard = notice(before, after);
+    if (hard && (before || after)) said.push(hard);
+    if (diff.approximate) said.push("Large and very different: changes are approximate.");
+  }
   const bothJson = before !== after && isJsonDocument(before) && isJsonDocument(after);
   if (bothJson) said.push("Both sides are JSON.");
   statusText.textContent = said.join(" ");
@@ -530,6 +578,68 @@ function isJsonDocument(text: string): boolean {
 }
 
 compareJsonBtn.addEventListener("click", () => setMode("json"));
+
+// ---------- Ignore: text compared line by line ----------
+
+let lineChunks: DiffChunk[] = [];
+let lineApproximate = false;
+/** The change selected by Previous / Next; -1 for none. */
+let lineCurrent = -1;
+
+/** Text mode after a change of mode or setting: compared here, or by the diff view again. */
+function textComparison(): void {
+  lineCurrent = -1;
+  if (ignoring()) {
+    runLines();
+    return;
+  }
+  linesSoon.cancel();
+  lineChunks = [];
+  lineApproximate = false;
+  for (const side of SIDES) editors[side].setHighlights([]);
+}
+
+/** Compares the whole texts: the plain editors have no comparison of their own to keep up. */
+function runLines(): void {
+  linesSoon.cancel();
+  const found = compareLines(editors.before.text, editors.after.text, prefs.ignore);
+  lineChunks = found.chunks;
+  lineApproximate = found.approximate;
+  if (lineCurrent >= lineChunks.length) lineCurrent = -1;
+  const highlights: Record<Side, Highlight[]> = { before: [], after: [] };
+  for (const c of lineChunks) {
+    const both = c.toA > c.fromA && c.toB > c.fromB;
+    if (c.toA > c.fromA)
+      highlights.before.push({
+        from: c.fromA,
+        to: c.toA,
+        class: both ? "diff-changed-a" : "diff-removed",
+      });
+    if (c.toB > c.fromB)
+      highlights.after.push({
+        from: c.fromB,
+        to: c.toB,
+        class: both ? "diff-changed-b" : "diff-added",
+      });
+  }
+  editors.before.setHighlights(highlights.before);
+  editors.after.setHighlights(highlights.after);
+  showStatus();
+  showCounter();
+}
+const linesSoon = debounce(runLines, 300);
+
+/** Selects a change's lines in both sides; a side it has no lines in gets the caret there. */
+function selectLines(index: number): void {
+  const c = lineChunks[index];
+  if (!c) return;
+  lineCurrent = index;
+  // Without the last line's break, so the selection ends on the line rather than after it.
+  const end = (from: number, to: number) => (to > from ? to - 1 : from);
+  editors.before.select(c.fromA, end(c.fromA, c.toA), { focus: false });
+  editors.after.select(c.fromB, end(c.fromB, c.toB), { focus: false });
+  showCounter();
+}
 
 // ---------- JSON mode ----------
 
@@ -689,7 +799,8 @@ function patch(): { text: string; name: string } {
   const before = editors.before.text;
   const after = editors.after.text;
   const name = names.before ?? "text.txt";
-  const chunks = mode === "json" ? textChunks(before, after) : diff.chunks;
+  // Ignoring or not, the patch is of the real differences, so it always gives After exactly.
+  const chunks = mode === "json" || ignoring() ? textChunks(before, after) : diff.chunks;
   return { text: unifiedPatch(before, after, name, chunks), name };
 }
 
@@ -746,6 +857,7 @@ for (const side of SIDES) showSide(side);
 // A draft with both sides filled opens in the unified view with Before folded to its heading.
 foldBefore(main.dataset.layout === "unified" && !!restored?.before && !!restored.after);
 if (mode === "json") runJson();
+else if (ignoring()) runLines();
 showHeader();
 showStatus();
 showCounter();
