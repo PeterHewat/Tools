@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { toBase64, utf8 } from "@tools/bytes";
-import { claimTimes, memberNotes } from "./token.js";
+import { chainPem, claimTimes, memberNotes, x5cOf } from "./token.js";
 import { cleanToken, inspectJwt } from "./inspect.js";
 
 const part = (json: string) => toBase64(utf8(json), true);
@@ -118,4 +118,16 @@ test("member notes stay linear on a large payload", () => {
   expect(notes).toHaveLength(1);
   expect(notes[0].at).toBe(text.lastIndexOf("\n"));
   expect(performance.now() - started).toBeLessThan(500);
+});
+
+test("a header's x5c chain, as PEM for Certs; anything else is no chain", () => {
+  const long = "A".repeat(70);
+  expect(x5cOf({ alg: "RS256", x5c: [long, " QUJD\nREVG "] })).toEqual([long, "QUJDREVG"]);
+  expect(chainPem([long, "QUJD"])).toBe(
+    `-----BEGIN CERTIFICATE-----\n${"A".repeat(64)}\nAAAAAA\n-----END CERTIFICATE-----\n` +
+      "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n"
+  );
+  for (const x5c of [undefined, "QUJD", [], [1], ["QUJD", 2]])
+    expect(x5cOf({ alg: "RS256", x5c })).toEqual([]);
+  expect(x5cOf(undefined)).toEqual([]);
 });

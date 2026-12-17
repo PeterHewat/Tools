@@ -119,8 +119,21 @@ function decorate(): void {
     const end = text.indexOf("\n", at);
     return end < 0 ? text.length : end;
   };
-  const notes: Note[] = read.entries.map((entry) => {
+  const notes: Note[] = read.entries.flatMap((entry): Note[] => {
     const { block, item } = entry;
+    const ignored = block.ignored ? ` (${block.ignored} ignored)` : "";
+    // A bundle is named once, at its first line, for all its certificates.
+    if (block.inBundle) {
+      const { index, count } = block.inBundle;
+      if (index) return [];
+      const last = entry.number + count - 1;
+      return [
+        {
+          at: lineEnd(block.from),
+          text: `#${entry.number}${count > 1 ? `–#${last}` : ""} ${block.label}: ${plural(count, "certificate")}${ignored}`,
+        },
+      ];
+    }
     let label: string;
     if (block.kind === "private-key") label = `#${entry.number} private key: not kept`;
     else if (entry.error) label = `#${entry.number} not read`;
@@ -129,7 +142,13 @@ function decorate(): void {
     else
       label = `#${entry.number} ${item!.kind === "request" ? "request " : ""}${nameLabel(item!.subject)}`;
     const warn = block.kind === "private-key" || Boolean(entry.error);
-    return { at: lineEnd(block.from), text: label, ...(warn ? { class: "cm-note-warn" } : {}) };
+    return [
+      {
+        at: lineEnd(block.from),
+        text: label + ignored,
+        ...(warn ? { class: "cm-note-warn" } : {}),
+      },
+    ];
   });
   editor.setNotes(notes);
   const chosen = current();
@@ -333,7 +352,10 @@ async function openFiles(files: File[]): Promise<void> {
 }
 
 byId("open").addEventListener("click", async () => {
-  const files = await pickFiles(".pem,.crt,.cer,.der,.csr,.req,.p12,.pfx,.txt,.json", true);
+  const files = await pickFiles(
+    ".pem,.crt,.cer,.der,.csr,.req,.p7b,.p7c,.p12,.pfx,.txt,.json",
+    true
+  );
   if (files.length) await openFiles(files);
 });
 onFileDrop(document.querySelector("main")!, (files) => void openFiles(files));

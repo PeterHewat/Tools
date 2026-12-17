@@ -2,6 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import { toBase64 } from "@tools/bytes";
 import { errorAt, fileToText, readInput, removeBlock, splitInput } from "./input.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { nameLabel } from "./names.js";
 import { fixture, fixtureText } from "./test-fixtures.js";
 
 const chain = fixtureText("example-chain");
@@ -37,8 +40,6 @@ SSL-Session:
     const text = [
       "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----",
       "-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----",
-      "-----BEGIN PKCS7-----\nAAAA\n-----END PKCS7-----",
-      "-----BEGIN TRUSTED CERTIFICATE-----\nAAAA\n-----END TRUSTED CERTIFICATE-----",
       "-----BEGIN SOMETHING ELSE-----\nAAAA\n-----END SOMETHING ELSE-----",
       "-----BEGIN ENCRYPTED PRIVATE KEY-----\nnot parsed\n-----END ENCRYPTED PRIVATE KEY-----",
       "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n\nnot parsed\n-----END RSA PRIVATE KEY-----",
@@ -46,8 +47,6 @@ SSL-Session:
     expect(splitInput(text).map((block) => [block.kind, block.reason])).toEqual([
       ["skipped", "JWT reads public keys"],
       ["skipped", "CRLs are not read yet"],
-      ["skipped", "PKCS #7 bundles are not read yet"],
-      ["skipped", "OpenSSL trusted certificates are not read yet"],
       ["skipped", "not a certificate or a request"],
       ["private-key", undefined],
       ["private-key", undefined],
@@ -92,6 +91,72 @@ SSL-Session:
     const jwks = JSON.stringify({ keys: [{ kty: "EC", x5c: [b64(leaf!)] }, { kty: "RSA" }] });
     expect(splitInput(jwks).length).toBe(1);
     expect(splitInput('{"alg":"HS256"}')).toEqual([]);
+  });
+});
+
+describe("PKCS #7 bundles and trusted certificates", () => {
+  const subjects = (text: string) =>
+    readInput(text).entries.map((e) =>
+      e.item?.kind === "certificate" ? nameLabel(e.item.subject) : e.error
+    );
+  const chainSubjects = subjects(chain);
+
+  test("a certificates-only bundle is one block and an entry for each certificate", () => {
+    const text = fixtureText("pkcs7-bundle");
+    expect(splitInput(text).map((b) => [b.kind, b.label])).toEqual([["bundle", "PKCS7"]]);
+    const { entries } = readInput(text);
+    expect(
+      entries.map((e) => [e.number, e.block.inBundle?.index, e.block.inBundle?.count])
+    ).toEqual([
+      [1, 0, 3],
+      [2, 1, 3],
+      [3, 2, 3],
+    ]);
+    expect(entries.every((e) => e.block.from === 0 && !e.block.ignored)).toBe(true);
+    // The same certificates as the chain they were bundled from, in the same order.
+    expect(subjects(text)).toEqual(chainSubjects);
+    expect(entries.map((e) => e.item!.der)).toEqual([leaf, inter, root]);
+  });
+
+  test("numbers go on after a bundle", () => {
+    const text = fixtureText("pkcs7-bundle") + "\n" + fixtureText("isrg-root-x1");
+    expect(readInput(text).entries.map((e) => e.number)).toEqual([1, 2, 3, 4]);
+  });
+
+  test("a signed message: its certificate is read, its content and signer said to be ignored", () => {
+    const { entries } = readInput(fixtureText("cms-signed"));
+    expect(entries.map((e) => [e.block.label, e.block.ignored])).toEqual([
+      ["CMS", "signed content, 1 signer info"],
+    ]);
+    expect(subjects(fixtureText("cms-signed"))).toEqual(["Fixture signer"]);
+  });
+
+  test("a bundle as bare Base64 and as a DER file", () => {
+    const der = new Uint8Array(readFileSync(join(import.meta.dir, "fixtures", "pkcs7-bundle.p7b")));
+    expect(subjects(b64(der))).toEqual(chainSubjects);
+    const file = fileToText(der, "chain.p7b");
+    expect("text" in file && file.text.startsWith("# chain.p7b\n-----BEGIN PKCS7-----")).toBe(true);
+    expect(subjects((file as { text: string }).text)).toEqual(chainSubjects);
+  });
+
+  test("what is not a bundle of certificates says why, at the byte at fault", () => {
+    const data = "-----BEGIN PKCS7-----\nMA0GCSqGSIb3DQEHAaAA\n-----END PKCS7-----";
+    const [entry] = readInput(data).entries;
+    expect(entry!.block.kind).toBe("skipped");
+    expect(entry!.error).toBe("#1 (lines 1–3): a PKCS #7 data holds no certificates to read");
+    expect(entry!.errorOffset).toBeGreaterThan(21);
+    const broken = readInput("-----BEGIN PKCS7-----\nAAAA\n-----END PKCS7-----").entries[0]!;
+    expect(broken.error).toMatch(/^#1 \(lines 1–3\): /);
+  });
+
+  test("a trusted certificate is read without OpenSSL's trust settings", () => {
+    const text = fixtureText("trusted-certificate");
+    const [entry] = readInput(text).entries;
+    expect([entry!.block.kind, entry!.block.ignored]).toEqual([
+      "certificate",
+      "OpenSSL's trust settings",
+    ]);
+    expect(entry!.item!.der).toEqual(fixture("isrg-root-x1")[0]!);
   });
 });
 

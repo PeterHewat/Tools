@@ -177,3 +177,23 @@ export function memberNotes(
   }
   return notes;
 }
+
+/**
+ * A header's `x5c` chain: its certificates as standard Base64 DER (RFC 7515 §4.1.6), each with
+ * any whitespace a header wraps it with taken out; empty unless it is an array of strings.
+ */
+export function x5cOf(header: Record<string, unknown> | undefined): string[] {
+  const chain = header?.x5c;
+  if (!Array.isArray(chain) || !chain.length || !chain.every((c) => typeof c === "string"))
+    return [];
+  return (chain as string[]).map((c) => c.replace(/\s+/g, "")).filter(Boolean);
+}
+
+/** The chain as PEM `CERTIFICATE` blocks, 64 characters a line, as Certs reads it. */
+export const chainPem = (chain: readonly string[]): string =>
+  chain
+    .map(
+      (b64) =>
+        `-----BEGIN CERTIFICATE-----\n${b64.replace(/.{64}(?=.)/g, "$&\n")}\n-----END CERTIFICATE-----\n`
+    )
+    .join("");

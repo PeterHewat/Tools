@@ -11,7 +11,7 @@ import {
   showMessage,
   writeDraft,
 } from "@tools/ui";
-import { claimTimes, memberNotes } from "./lib/token.js";
+import { chainPem, claimTimes, memberNotes, x5cOf } from "./lib/token.js";
 import { cleanToken, inspectJwt } from "./lib/inspect.js";
 import type { Inspection, InspectedPart } from "./lib/inspect.js";
 import {
@@ -188,6 +188,8 @@ function decorateToken(inspection: Inspection): void {
     state("time-state", "");
     timeClaims = [];
     byId("to-time").hidden = true;
+    certChain = [];
+    byId("to-certs").hidden = true;
     note("token-status", "Paste a token, or type a payload to start a new one.");
     return;
   }
@@ -203,6 +205,13 @@ function decorateToken(inspection: Inspection): void {
       : (inspection.error ?? "");
   note("token-status", problem, Boolean(problem));
   showTimes(inspection);
+  showChain(inspection);
+}
+/** The header's `x5c` chain, as Certs reads it. */
+let certChain: string[] = [];
+function showChain(inspection: Inspection): void {
+  certChain = x5cOf(inspection.header.object);
+  byId("to-certs").hidden = !certChain.length;
 }
 /** The payload's time claims as Time reads them, one a line: `exp: 1760264100`. */
 let timeClaims: string[] = [];
@@ -681,6 +690,13 @@ toTime.addEventListener("click", (event) => {
   // Time's own draft for this tab, so it opens on these claims.
   writeDraft("time", 1, { view: "convert", input: timeClaims.join("\n"), unit: "s" });
   location.href = toTime.href;
+});
+/** Certs opens on the header's certificate chain, as PEM, with its other fields empty. */
+const toCerts = byId<HTMLAnchorElement>("to-certs");
+toCerts.addEventListener("click", (event) => {
+  event.preventDefault();
+  writeDraft("certs", 1, { input: chainPem(certChain) });
+  location.href = toCerts.href;
 });
 /** "Expires in 2 min" and the notes' "expired 3 min ago" keep up with the clock. */
 function refreshTimes(): void {
