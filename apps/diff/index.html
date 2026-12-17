@@ -99,6 +99,40 @@
               aria-label="Wrap long lines"
             ></button>
           </div>
+          <div class="ui-menu-label">Ignore</div>
+          <div class="ui-menu-row">
+            <span>Line endings</span>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              data-ignore="lineEndings"
+              aria-checked="false"
+              aria-label="Ignore line endings"
+            ></button>
+          </div>
+          <div class="ui-menu-row">
+            <span>Trailing whitespace</span>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              data-ignore="trailing"
+              aria-checked="false"
+              aria-label="Ignore trailing whitespace"
+            ></button>
+          </div>
+          <div class="ui-menu-row">
+            <span>Amount of whitespace</span>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              data-ignore="amount"
+              aria-checked="false"
+              aria-label="Ignore amount of whitespace"
+            ></button>
+          </div>
           <div class="ui-menu-label">JSON paths</div>
           <div role="radiogroup" aria-label="JSON paths">
             <button type="button" class="ui-menu-item" role="radio" data-path-style="js">
@@ -174,6 +208,40 @@
                 data-setting="wrap"
                 aria-checked="true"
                 aria-label="Wrap long lines"
+              ></button>
+            </div>
+            <div class="ui-menu-label">Ignore</div>
+            <div class="ui-menu-row">
+              <span>Line endings</span>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                data-ignore="lineEndings"
+                aria-checked="false"
+                aria-label="Ignore line endings"
+              ></button>
+            </div>
+            <div class="ui-menu-row">
+              <span>Trailing whitespace</span>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                data-ignore="trailing"
+                aria-checked="false"
+                aria-label="Ignore trailing whitespace"
+              ></button>
+            </div>
+            <div class="ui-menu-row">
+              <span>Amount of whitespace</span>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                data-ignore="amount"
+                aria-checked="false"
+                aria-label="Ignore amount of whitespace"
               ></button>
             </div>
             <div role="radiogroup" aria-label="JSON paths">
@@ -409,6 +477,12 @@
           <li>
             Below the texts, the status line explains differences that are hard to see: a byte-order
             mark, line endings, a final line break, trailing whitespace or Unicode normalisation.
+          </li>
+          <li>
+            <b>Ignore</b> (Settings) compares without line endings, trailing whitespace or the
+            amount of whitespace. While one is on, the sides are not lined up and nothing folds:
+            changed lines are highlighted, and Previous and Next step through them. The patch still
+            has every difference.
           </li>
         </ul>
 

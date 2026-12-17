@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -282,6 +283,50 @@ test("undo and redo bring back the file name with the text", async ({ page }) =>
   await page.waitForTimeout(700);
   await page.reload();
   await expect(page.locator("#before-note")).toContainText("second.txt");
+});
+
+test("Ignore line endings finds only the real change, as typing pauses, with an exact patch", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/diff/");
+  await drop(page, "#main", [
+    { name: "windows.txt", text: "one\r\ntwo\r\nthree\r\n" },
+    { name: "unix.txt", text: "one\nTWO\nthree\n" },
+  ]);
+  await expect(page.locator("#counter")).toHaveText(/of 1$/);
+  await page.locator("#settings-btn").click();
+  await page.locator("#settings-menu").getByRole("switch", { name: "Ignore line endings" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#main")).toHaveAttribute("data-layout", "plain");
+  await expect(page.locator("#view-btn")).toBeDisabled();
+  await expect(page.locator("#status-text")).toHaveText("Ignoring line endings.");
+  await expect(page.locator(".diff-changed-b")).toHaveText("TWO");
+  // An edit is compared again once typing pauses.
+  await side(page, "After").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("four\n");
+  await expect(page.locator("#counter")).toHaveText("– of 2");
+  await expect(page.locator(".diff-added")).toHaveText("four");
+  await page.locator("#next").click();
+  await expect(page.locator("#counter")).toHaveText("1 of 2");
+  await expect(page.locator("#announce")).toHaveText("Change 1 of 2: line 2");
+  // The patch has every difference, line endings too, so it gives After.
+  await page.locator("#patch-btn").click();
+  const downloading = page.waitForEvent("download");
+  await page.locator("#download-diff").click();
+  const patch = await readFile(await (await downloading).path(), "utf8");
+  expect(patch).toContain("\n-one\r\n");
+  expect(patch).toContain("\n+one\n");
+  // Kept across a reload, as a setting.
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.locator("#status-text")).toHaveText("Ignoring line endings.");
+  await page.locator("#settings-btn").click();
+  await page.locator("#settings-menu").getByRole("switch", { name: "Ignore line endings" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#main")).toHaveAttribute("data-layout", "split");
+  await expect(page.locator(".diff-changed-b")).toHaveCount(0);
 });
 
 test("JSON mode with reordered keys reports no differences, and Text keeps undo", async ({
