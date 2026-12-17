@@ -34,6 +34,12 @@
  * isrg-root-x1.pem and lets-encrypt-r12.pem: downloaded from https://letsencrypt.org/certs/isrgrootx1.pem
  *   and https://letsencrypt.org/certs/2024/r12.pem; their SHA-256 matches the crt.sh entries
  *   letsencrypt.org/certificates links to.
+ * Bundles and trusted certificates, from those (the signer's key was thrown away):
+ *   openssl crl2pkcs7 -nocrl -certfile example-chain.pem -out pkcs7-bundle.pem
+ *   openssl crl2pkcs7 -nocrl -certfile example-chain.pem -outform DER -out pkcs7-bundle.p7b
+ *   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout signer.key -out signer.pem -subj "/CN=Fixture signer" -days 3650
+ *   printf 'hello\n' | openssl cms -sign -signer signer.pem -inkey signer.key -nodetach -outform PEM -out cms-signed.pem
+ *   openssl x509 -in isrg-root-x1.pem -addtrust serverAuth -trustout -out trusted-certificate.pem
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";

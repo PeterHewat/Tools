@@ -256,6 +256,48 @@ test("Certs opens a DER file as PEM and refuses PKCS #12", async ({ page }) => {
   );
 });
 
+test("Certs opens a PKCS #7 bundle into its certificates, and names what it ignores", async ({
+  page,
+}) => {
+  await page.goto("/Tools/certs/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#open").click();
+  await (
+    await chooser
+  ).setFiles([
+    {
+      name: "chain.p7b",
+      mimeType: "application/x-pkcs7-certificates",
+      buffer: readFileSync("apps/certs/src/lib/fixtures/pkcs7-bundle.p7b"),
+    },
+  ]);
+  await expect(input(page)).toContainText("# chain.p7b");
+  await expect(input(page)).toContainText("-----BEGIN PKCS7-----");
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.locator(".cm-note")).toHaveText(["#1–#3 PKCS7: 3 certificates"]);
+  // The same three as the chain, and checked as one: the leaf is signed by #2.
+  await expect(check(page, "Signature")).toContainText("Signed by #2 (Example Intermediate CA)");
+  await paste(page, fixture("cms-signed"));
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.locator(".cm-note")).toHaveText([
+    "#1 CMS: 1 certificate (signed content, 1 signer info ignored)",
+  ]);
+});
+
+test("JWT opens Certs on the header's x5c chain", async ({ page }) => {
+  await page.goto("/Tools/jwt/");
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const x5c = [0, 1, 2].map((i) => der(CHAIN, i).toString("base64"));
+  const token = part({ alg: "RS256", x5c }) + "." + part({ sub: "x" }) + ".c2ln";
+  await expect(page.locator("#to-certs")).toBeHidden();
+  await page.getByRole("textbox", { name: "JSON Web Token", exact: true }).fill(token);
+  await page.locator("#to-certs").click();
+  await expect(page).toHaveURL(/\/certs\/$/);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(input(page)).toContainText("-----BEGIN CERTIFICATE-----");
+  await expect(page.locator("#hostname")).toHaveValue("");
+});
+
 test("Certs opens Time on the certificate's validity, and Codec on its DER", async ({ page }) => {
   await page.goto("/Tools/certs/");
   await page.locator("#example").click();

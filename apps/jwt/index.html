@@ -50,6 +50,9 @@
           <section class="ui-card" aria-labelledby="header-title">
             <div class="ui-row">
               <h2 id="header-title" class="jwt-title-header">Header</h2>
+              <a class="ui-btn ui-btn--small jwt-link" id="to-certs" href="../certs/" hidden
+                ><svg data-ui-icon="certificate"></svg>Certs</a
+              >
               <button
                 type="button"
                 class="ui-btn ui-icon-btn"
@@ -188,6 +191,10 @@
             <code>exp</code>, <code>nbf</code> and <code>iat</code> as local dates and how long ago
             or ahead they are. The notes are not part of the JSON: they are not copied or signed.
             JSON written on one line gets no notes.
+          </li>
+          <li>
+            <b>Time</b> opens the Time app on the payload's dates. <b>Certs</b>, shown when the
+            header has an <code>x5c</code> certificate chain, opens the Certs app on it.
           </li>
           <li>
             With the token cleared, typing a payload starts a new token with a default header.

@@ -79,6 +79,10 @@ export const ICONS = {
   calendar: line(
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'
   ),
+  /** A certificate with its seal: the Certs app's own mark. */
+  certificate: line(
+    '<path d="M13 17H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6M8 8h8M8 11h4"/><circle cx="17" cy="16" r="2.5"/><path d="M15.5 18.3 15 22l2-1 2 1-.5-3.7"/>'
+  ),
   barcode: line('<path d="M3 5v14M6.5 5v14M10 5v14M13 5v14M17 5v14M21 5v14"/>'),
   /** Pick a colour from what is on screen (the colour picker). */
   dropper: line(

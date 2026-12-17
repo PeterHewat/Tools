@@ -225,13 +225,18 @@
           </li>
           <li>
             Open, or drop anywhere on the page: <code>.pem</code>, <code>.crt</code>,
-            <code>.cer</code>, <code>.der</code>, <code>.csr</code>, <code>.req</code>, up to 1 MiB
-            each. A DER file is added as PEM. PKCS #12 (<code>.p12</code>, <code>.pfx</code>) is
-            refused: it is password-protected and holds private keys.
+            <code>.cer</code>, <code>.der</code>, <code>.csr</code>, <code>.req</code>,
+            <code>.p7b</code>, <code>.p7c</code>, up to 1 MiB each. A DER file is added as PEM. PKCS
+            #12 (<code>.p12</code>, <code>.pfx</code>) is refused: it is password-protected and
+            holds private keys.
           </li>
           <li>
-            Other PEM blocks (public keys, CRLs, PKCS #7) are named and skipped. A private key is
-            never read; Remove private key deletes it from the input.
+            A PKCS #7 bundle gives each certificate it holds; its signed content and signers are not
+            read. OpenSSL's trusted certificates are read without their trust settings.
+          </li>
+          <li>
+            Other PEM blocks (public keys, CRLs) are named and skipped. A private key is never read;
+            Remove private key deletes it from the input.
           </li>
           <li>Example loads a chain made for this tool, valid until 2049.</li>
           <li>

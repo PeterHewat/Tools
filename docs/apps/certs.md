@@ -22,11 +22,19 @@ One input holds any number of blocks, read in order:
   Session-ID or other stray text never makes a false block.
 - JSON: an array of Base64 strings, an object with an `x5c` array (a JWK or a JWT header), or a JWK
   Set (`{ "keys": [ { "x5c": [...] } ] }`), gives each string in order.
+- PKCS #7 and CMS bundles ([RFC 5652](https://www.rfc-editor.org/rfc/rfc5652) SignedData): PEM
+  `PKCS7` and `CMS`, bare Base64, or a `.p7b` / `.p7c` file (`lib/pkcs7.ts`). A bundle is one
+  block in the input and one entry for each certificate it carries, numbered on from the blocks
+  before it; the editor names it once, "#2–#4 PKCS7: 3 certificates". Signed content, signer infos,
+  CRLs and other kinds of certificate are not read, and the note says which were there ("(signed
+  content, 1 signer info ignored)"); nothing in the bundle is verified. Other PKCS #7 content
+  types, such as enveloped data, are skipped with that reason ("a PKCS #7 enveloped data holds no
+  certificates to read"), and a bundle with no certificates is skipped too.
+- OpenSSL's `TRUSTED CERTIFICATE`: the certificate at its start, with the trust settings OpenSSL
+  keeps after it ignored and noted.
 
 Other PEM blocks are listed and skipped: `PUBLIC KEY` ("JWT reads public keys"), `X509 CRL`
-("CRLs are not read yet"), `PKCS7` and `CMS` ("PKCS #7 bundles are not read yet"),
-`TRUSTED CERTIFICATE` ("OpenSSL trusted certificates are not read yet") and anything unknown. Bare
-Base64 or a DER file that is PKCS #7 is listed and skipped the same way. A block whose label holds
+("CRLs are not read yet") and anything unknown. A block whose label holds
 `PRIVATE KEY` (`PRIVATE KEY`, `RSA PRIVATE KEY`, `ENCRYPTED PRIVATE KEY`, `PGP PRIVATE KEY BLOCK`,
 …) is never parsed. It is flagged with "Not kept in this tab while it holds a private key" and
 **Remove private key**, which deletes the block from the input: while such a block is in the
@@ -34,9 +42,10 @@ input, the input is not written to the draft. Text outside blocks is ignored, so
 `openssl s_client -showcerts` transcript works as it is.
 
 **Open** chooses files, and files dropped anywhere on the page are read the same way, up to 1 MiB
-each: `.pem`, `.crt`, `.cer`, `.der`, `.csr`, `.req`. A file that is UTF-8 text is added as text.
-Any other file is read as DER and, when its structure is a certificate or a request, added as PEM
-under the label that structure takes (`CERTIFICATE` or `CERTIFICATE REQUEST`), with the file name
+each: `.pem`, `.crt`, `.cer`, `.der`, `.csr`, `.req`, `.p7b`, `.p7c`. A file that is UTF-8 text is
+added as text. Any other file is read as DER and, when its structure is a certificate, a request or
+a PKCS #7 bundle, added as PEM under the label that structure takes (`CERTIFICATE`,
+`CERTIFICATE REQUEST` or `PKCS7`), with the file name
 in a comment line above it, so the input stays text and a reload shows the same thing. PKCS #12 is
 refused, by extension (`.p12`, `.pfx`) and by structure (a SEQUENCE starting with INTEGER 3 then a
 ContentInfo): it is password-protected and holds private keys.
@@ -272,6 +281,9 @@ DER as Base64. The Chain card has **Copy all** (PEM, input order).
   converter reads, by writing Time's draft (`{ view: "convert", input, unit: "s" }`), as JWT does.
 - **Certs → Codec**: Codec opens on the selected certificate's DER (`{ source: "base64", value }`),
   as Digests does.
+- **JWT → Certs**: when a token's header has an `x5c` chain, JWT's Header card shows **Certs**,
+  which writes Certs' draft for the tab with the chain as PEM `CERTIFICATE` blocks and every other
+  field empty (`{ input }`), and follows the link.
 - **Certs → JWT** is by copying: Copy public key gives the PEM JWT's public-key field reads. Writing
   JWT's draft would replace the token in it.
 - There is no link to Digests: Certs shows the fingerprints itself, and Digests hashes text or a
@@ -304,8 +316,10 @@ codecs are:
 - `oids.ts`: OID names, one table.
 - `input.ts`: splits the text into blocks (PEM, bare Base64 when there is no armour and no JSON,
   JSON `x5c` and JWK Sets) with their offsets; maps a failing byte back to its Base64 character;
-  recognises PKCS #7 and PKCS #12 by structure; turns a DER file into PEM under the label its
-  structure takes. Uses `fromBase64` and `toBase64` from `@tools/bytes`.
+  recognises PKCS #7 and PKCS #12 by structure; opens a bundle into an entry per certificate;
+  turns a DER file into PEM under the label its structure takes.
+- `pkcs7.ts`: a SignedData bundle's certificates and their offsets, and a count of what else it
+  holds. Uses `fromBase64` and `toBase64` from `@tools/bytes`.
 - `x509.ts`: `parseCertificate` and `parseRequest`, from DER to a plain model that keeps the TBS
   bytes as they arrived.
 - `names.ts`: Name to strict RFC 4514 and to attributes; `extensions.ts`: a decoder per OID, and
@@ -359,8 +373,8 @@ to 158 for both.
 
 Certs reads and checks what is supplied. It does not build a trust decision: no root store, no
 policy processing, no name-constraint enforcement down a chain, no Certificate Transparency log
-lookups. It does not generate keys or requests, issue or sign certificates, read private keys,
-PKCS #7 bundles or PKCS #12, or fetch anything.
+lookups. It does not generate keys or requests, issue or sign certificates, read private keys or
+PKCS #12, verify a PKCS #7 bundle's signatures, or fetch anything.
 
 ## Decisions
 
@@ -393,8 +407,8 @@ PKCS #7 bundles or PKCS #12, or fetch anything.
   kept in the draft, and a reload shows the same result.
 - **Addresses are text, not links.** Opening an OCSP or CA issuers address tells the CA who is
   looking, which should be a choice.
-- **A narrow first release.** PKCS #7 bundles, `TRUSTED CERTIFICATE`, the structure tree, decoding
-  the embedded SCT list, Microsoft UPN names and the JWT → Certs link wait. DER, X.509, PKCS #10,
+- **A narrow first release.** The structure tree, decoding the embedded SCT list and Microsoft UPN
+  names wait. DER, X.509, PKCS #10,
   extensions, RFC 9525 matching, chains and four signature families are already one build.
 - **Time opens on the selected certificate only.** Time reads a label only as a name followed by
   `:` or `=` (`apps/time/src/convert.ts`), so `#1 notBefore` is not a label; two lines for one
@@ -508,9 +522,6 @@ PKCS #7 bundles or PKCS #12, or fetch anything.
   [mixed content](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content)).
   A relay operated by Tools would need its own decision: restricted to these requests, no private
   networks, bounded sizes and timeouts, explicit action only, never a general URL proxy.
-- PKCS #7 and CMS bundles (`.p7b`, `.p7c`, PEM `PKCS7` and `CMS`): each certificate in a
-  certificates-only bundle, with signed content, signer infos and CRLs ignored and noted.
-- `TRUSTED CERTIFICATE`: the certificate, with OpenSSL's trust settings after it ignored and noted.
 - Structure: the whole DER as a tree that folds, one node a line (offset, tag, length and a short
   reading of the value), as a list of `<details>`.
 - Decoding the embedded SCT list, which is TLS-encoded rather than ASN.1: a count with each log ID
@@ -518,8 +529,6 @@ PKCS #7 bundles or PKCS #12, or fetch anything.
 - Other names called by name rather than OID, such as Microsoft's UPN (1.3.6.1.4.1.311.20.2.3).
 - Private keys recognised in other forms (bare Base64 PKCS #8 or PKCS #1, a JWK with `d`), so
   they too are never kept in the draft.
-- **JWT → Certs**: when a token's header has `x5c`, JWT shows a **Certs** link that writes Certs'
-  draft for the tab with the chain as PEM blocks and the other fields empty, and follows it.
 - Reading CRLs, and `PUBLIC KEY` blocks on their own.
 - Compare two certificates field by field, perhaps through Diff.
 - Name constraints and policies checked down a chain.

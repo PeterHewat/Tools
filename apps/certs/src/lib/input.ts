@@ -1,10 +1,12 @@
 /**
  * The input, split into blocks: PEM, JSON `x5c` strings and JWK Sets, or bare Base64 when there is
  * neither. Each block keeps where it is in the text, so notes, highlights and errors land on it.
+ * A PKCS #7 bundle is one block and as many entries as it holds certificates.
  */
 
 import { fromBase64, toBase64 } from "@tools/bytes";
 import { DerError, TAG, parseDer } from "./der.js";
+import { readBundle } from "./pkcs7.js";
 import {
   describeParsed,
   parseCertificate,
@@ -14,7 +16,7 @@ import {
   type Request,
 } from "./x509.js";
 
-export type BlockKind = "certificate" | "request" | "skipped" | "private-key";
+export type BlockKind = "certificate" | "request" | "bundle" | "skipped" | "private-key";
 
 export interface Block {
   kind: BlockKind;
@@ -30,15 +32,18 @@ export interface Block {
   reason?: string;
   /** For Base64 that could not be read: the character at fault. */
   errorAt?: number;
+  /** What in the block is not read: a bundle's signers, a trusted certificate's trust settings. */
+  ignored?: string;
+  /** A certificate taken from a bundle: which of how many, and where its DER starts in the bundle's. */
+  inBundle?: { index: number; count: number; offset: number };
 }
 
 const SKIPPED: Record<string, string> = {
   "PUBLIC KEY": "JWT reads public keys",
   "X509 CRL": "CRLs are not read yet",
-  PKCS7: "PKCS #7 bundles are not read yet",
-  CMS: "PKCS #7 bundles are not read yet",
-  "TRUSTED CERTIFICATE": "OpenSSL trusted certificates are not read yet",
 };
+const BUNDLE_LABELS = new Set(["PKCS7", "CMS"]);
+const TRUSTED = "TRUSTED CERTIFICATE";
 const CERTIFICATE_LABELS = new Set(["CERTIFICATE", "X509 CERTIFICATE"]);
 const REQUEST_LABELS = new Set(["CERTIFICATE REQUEST", "NEW CERTIFICATE REQUEST"]);
 
@@ -120,6 +125,12 @@ function pemBlocks(text: string): Block[] {
       blocks.push(blockFromBytes(base, decodeBody(text, bodyFrom, endAt), "certificate"));
     else if (REQUEST_LABELS.has(label))
       blocks.push(blockFromBytes(base, decodeBody(text, bodyFrom, endAt), "request"));
+    else if (BUNDLE_LABELS.has(label))
+      blocks.push(blockFromBytes(base, decodeBody(text, bodyFrom, endAt), "bundle"));
+    else if (label === TRUSTED)
+      blocks.push(
+        trustedBlock(blockFromBytes(base, decodeBody(text, bodyFrom, endAt), "certificate"))
+      );
     else
       blocks.push({
         ...base,
@@ -130,7 +141,27 @@ function pemBlocks(text: string): Block[] {
   return blocks;
 }
 
-/** A DER value's block kind by its structure; PKCS #7 and #12 are skipped with a reason. */
+/**
+ * OpenSSL's `TRUSTED CERTIFICATE`: a certificate, then the trust settings OpenSSL keeps with it,
+ * which are ignored.
+ */
+function trustedBlock(block: Block): Block {
+  if (!block.der) return block;
+  try {
+    const { node, trailing } = parseDer(block.der, []);
+    if (!trailing) return block;
+    return {
+      ...block,
+      der: block.der.subarray(0, node.end),
+      ignored: "OpenSSL's trust settings",
+    };
+  } catch {
+    // Read as it is, so the certificate's reader says what is wrong.
+    return block;
+  }
+}
+
+/** A DER value's block kind by its structure; PKCS #12 is skipped with a reason. */
 function byStructure(der: Uint8Array): { kind: BlockKind; reason?: string } {
   switch (structureOf(der)) {
     case "certificate":
@@ -138,7 +169,7 @@ function byStructure(der: Uint8Array): { kind: BlockKind; reason?: string } {
     case "request":
       return { kind: "request" };
     case "pkcs7":
-      return { kind: "skipped", reason: "PKCS #7 bundles are not read yet" };
+      return { kind: "bundle" };
     case "pkcs12":
       return { kind: "skipped", reason: "PKCS #12 is password-protected and holds private keys" };
     default:
@@ -272,7 +303,7 @@ export type Item = Certificate | Request;
 
 /** One block of the input, read: what it holds, or why it could not be read. */
 export interface Entry {
-  /** 1-based, counting every block. */
+  /** 1-based, counting every block, and each certificate in a bundle. */
   number: number;
   block: Block;
   item?: Item;
@@ -296,8 +327,38 @@ export function readInput(text: string): ReadInput {
   const lineOf = lineNumbers(text);
   let shown = 0,
     leftOut = 0;
-  splitInput(text).forEach((block, index) => {
-    const number = index + 1;
+  let number = 0;
+  const blocks = splitInput(text).flatMap((block) => {
+    if (block.kind !== "bundle" || !block.der) return [block];
+    let bundle;
+    try {
+      bundle = readBundle(block.der);
+    } catch (error) {
+      const known = error instanceof DerError;
+      return [
+        {
+          ...block,
+          kind: "skipped" as const,
+          reason: known ? error.message : "its structure cannot be read",
+          ...(known ? { errorAt: errorAt(text, block, error.at) } : {}),
+        },
+      ];
+    }
+    const { certificates, ignored } = bundle;
+    if (!certificates.length)
+      return [
+        { ...block, kind: "skipped" as const, reason: "a PKCS #7 bundle with no certificates" },
+      ];
+    return certificates.map(({ der, offset }, index) => ({
+      ...block,
+      kind: "certificate" as const,
+      der,
+      ...(ignored ? { ignored } : {}),
+      inBundle: { index, count: certificates.length, offset },
+    }));
+  });
+  blocks.forEach((block) => {
+    number++;
     if (block.kind !== "certificate" && block.kind !== "request") {
       entries.push({
         number,
@@ -333,7 +394,7 @@ export function readInput(text: string): ReadInput {
         number,
         block,
         error: `#${number}: ${known ? error.message : "its structure cannot be read"}`,
-        errorOffset: errorAt(text, block, known ? error.at : 0),
+        errorOffset: errorAt(text, block, (block.inBundle?.offset ?? 0) + (known ? error.at : 0)),
       });
     }
   });
@@ -381,7 +442,7 @@ export function fileToText(bytes: Uint8Array, name: string): { text: string } | 
         error: `${name}: PKCS #12 is password-protected and holds private keys. Export the certificate as PEM.`,
       };
     case "pkcs7":
-      return { error: `${name}: PKCS #7 bundles are not read yet.` };
+      return { text: `# ${name}\n${pem(bytes, "PKCS7")}` };
     default:
       return { error: `${name}: not a certificate or a request.` };
   }
