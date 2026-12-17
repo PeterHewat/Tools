@@ -254,6 +254,36 @@ test("a CRLF file against an LF one says so; three dropped files are refused", a
   await expect(side(page, "After")).toHaveText('{"a": 1}');
 });
 
+test("undo and redo bring back the file name with the text", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/diff/");
+  const before = page.locator("#before-note");
+  await drop(page, ".cm-merge-a .cm-content", [{ name: "first.txt", text: "one\n" }]);
+  await drop(page, ".cm-merge-a .cm-content", [{ name: "second.txt", text: "two\n" }]);
+  await expect(before).toContainText("second.txt");
+  await page.locator("#before-clear").click();
+  await expect(before).not.toContainText(".txt");
+  await side(page, "Before").click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(side(page, "Before")).toHaveText("two");
+  await expect(before).toContainText("second.txt");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(side(page, "Before")).toHaveText("one");
+  await expect(before).toContainText("first.txt");
+  await page.keyboard.press("ControlOrMeta+y");
+  await expect(before).toContainText("second.txt");
+  // The same text under another name is a step of its own.
+  await drop(page, ".cm-merge-a .cm-content", [{ name: "copy.txt", text: "two\n" }]);
+  await expect(before).toContainText("copy.txt");
+  await side(page, "Before").click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(before).toContainText("second.txt");
+  // The draft keeps the name undo brought back.
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.locator("#before-note")).toContainText("second.txt");
+});
+
 test("JSON mode with reordered keys reports no differences, and Text keeps undo", async ({
   page,
 }) => {

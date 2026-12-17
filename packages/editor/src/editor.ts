@@ -15,6 +15,7 @@ import {
   historyKeymap,
   indentLess,
   indentMore,
+  invertedEffects,
   isolateHistory,
 } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
@@ -164,6 +165,13 @@ export interface EditorOptions {
   keys?: readonly EditorKey[];
   /** The text changed; `user` when typed, pasted or undone rather than set with `setText`. */
   onChange?: (user: boolean) => void;
+  /**
+   * The app's own value that goes with the text, such as the name of the file it came from: set
+   * with `setText`, and put back by undo and redo with the step that set it. Null by default.
+   */
+  tag?: unknown;
+  /** Undo or redo put back another `tag`. Called before `onChange` when the text changed too. */
+  onTag?: (tag: unknown) => void;
   /** The caret or selection moved (also after a change). */
   onSelection?: () => void;
   onFocus?: (focused: boolean) => void;
@@ -189,9 +197,12 @@ export interface Editor {
    * scroll and folds stay put where the text did not change: an "edit" is one step of undo (a
    * Format, a Fix), a "sync" is not (the text follows something else, as the SVG app's source
    * follows its drawing). "new" replaces all of it, caret at the start, history started again
-   * (a file opened).
+   * (a file opened). `tag`, unless undefined, becomes the editor's `tag` in the same step: undoing an
+   * "edit" puts the one before it back, even when the text was the same.
    */
-  setText(text: string, how?: SetTextMode): void;
+  setText(text: string, how?: SetTextMode, tag?: unknown): void;
+  /** The app's value that goes with the text now (the `tag` option). */
+  readonly tag: unknown;
   /**
    * Selects a stretch, unfolding what hides it. `scroll`: "center" (default) brings it to the
    * middle of the view, "top" to the top, "nearest" just into view, false leaves the scroll.
@@ -528,6 +539,26 @@ const closeBracketsLanguageData = (chars: string): Extension =>
 /** Marks transactions made by `setText`, so `onChange` can tell them from typing. */
 const fromCode = Annotation.define<boolean>();
 
+/** The `tag` option: set by `setText`, put back by undo and redo. */
+const setTag = StateEffect.define<unknown>();
+const tagField = StateField.define<unknown>({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setTag)) value = e.value;
+    return value;
+  },
+});
+/** What undoing a step that set the tag sets it back to; redo inverts that again. */
+const tagHistory = invertedEffects.of((tr) =>
+  tr.effects.some((e) => e.is(setTag)) ? [setTag.of(tr.startState.field(tagField))] : []
+);
+
+/** What carries over into a view made again: its undo history and its tag. */
+interface Carried {
+  history: unknown;
+  tag: unknown;
+}
+
 function languageExtension(language: Language, size: number): Extension {
   if (size > MAX_STRUCTURED) return [];
   if (language === "json") return json();
@@ -597,15 +628,16 @@ export function editorSlots(options: EditorOptions = {}): EditorSlots {
 /**
  * Every extension an editor is made of, for a text of `size` characters: the one list behind
  * `createEditor` and the diff view's editors (`diff.ts`), so all of them behave alike. The
- * settings an `Editor` can change later sit in `slots`. `undoHistory`, an earlier view's
- * `historyOf`, carries its undo history into a view made again for the same text.
+ * settings an `Editor` can change later sit in `slots`. `carried`, an earlier view's
+ * `historyOf`, carries its undo history and tag into a view made again for the same text.
  */
 export function editorExtensions(
   options: EditorOptions,
   slots: EditorSlots,
   size = options.text?.length ?? 0,
-  undoHistory?: unknown
+  carried?: unknown
 ): Extension[] {
+  const from = carried as Carried | undefined;
   const { language, colours, indent, gutter, undo, readOnly, wrap } = slots;
   /** An `onFolds` call is waiting for the next frame. */
   let foldsPending = false;
@@ -629,8 +661,10 @@ export function editorExtensions(
         ],
     // Inside the compartment, so a "new" text still drops what was carried in.
     undo.of(
-      undoHistory === undefined ? history() : [history(), historyField.init(() => undoHistory)]
+      from?.history === undefined ? history() : [history(), historyField.init(() => from.history)]
     ),
+    tagField.init(() => (from ? from.tag : (options.tag ?? null))),
+    tagHistory,
     drawSelection(),
     dropCursor(),
     EditorState.allowMultipleSelections.of(true),
@@ -658,6 +692,11 @@ export function editorExtensions(
       drop: (e) => e.dataTransfer?.types.includes("Files") ?? false,
     }),
     EditorView.updateListener.of((u) => {
+      // Only undo and redo: a tag the app set itself is one it knows.
+      const restored = u.transactions.some(
+        (tr) => !tr.annotation(fromCode) && tr.effects.some((e) => e.is(setTag))
+      );
+      if (restored) options.onTag?.(u.state.field(tagField));
       if (u.docChanged) {
         const user = u.transactions.some((tr) => tr.docChanged && !tr.annotation(fromCode));
         options.onChange?.(user);
@@ -693,8 +732,9 @@ export function editorExtensions(
   return extensions;
 }
 
-/** A view's undo history, to carry into a view made again (`editorExtensions`). */
-export const historyOf = (state: EditorState): unknown => state.field(historyField, false);
+/** A view's undo history and tag, to carry into a view made again (`editorExtensions`). */
+export const historyOf = (state: EditorState): unknown =>
+  ({ history: state.field(historyField, false), tag: state.field(tagField) }) satisfies Carried;
 
 export function createEditor(parent: HTMLElement, options: EditorOptions = {}): Editor {
   const slots = editorSlots(options);
@@ -732,6 +772,9 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
     get text() {
       return view.state.doc.toString();
     },
+    get tag() {
+      return view.state.field(tagField);
+    },
     get lineCount() {
       return view.state.doc.lines;
     },
@@ -748,7 +791,7 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
       return view.hasFocus;
     },
 
-    setText(next, how = "edit") {
+    setText(next, how = "edit", tag?: unknown) {
       // As the editor will hold it (exact text keeps its own line ends), so what differs is found.
       if (view.state.facet(EditorState.lineSeparator) === undefined)
         next = next.replace(/\r\n?/g, "\n");
@@ -760,12 +803,17 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
       }
       const current = view.state.doc.toString();
       const languageEffect = reconfigureLanguageFor(next.length);
+      const tagEffect = tag === undefined ? [] : [setTag.of(tag)];
       if (how === "new") {
         // Everything replaced, with the history dropped and started again.
         view.dispatch({
           changes: { from: 0, to: current.length, insert: next },
           selection: EditorSelection.cursor(0),
-          effects: [undo.reconfigure([]), ...(languageEffect ? [languageEffect] : [])],
+          effects: [
+            undo.reconfigure([]),
+            ...(languageEffect ? [languageEffect] : []),
+            ...tagEffect,
+          ],
           annotations: [fromCode.of(true), Transaction.addToHistory.of(false)],
           scrollIntoView: true,
         });
@@ -773,10 +821,11 @@ export function wrapView(view: EditorView, slots: EditorSlots): Editor {
         return;
       }
       const change = minimalChange(current, next);
-      if (!change) return;
+      // The same text under another tag is still a step of its own.
+      if (!change && !(tagEffect.length && tag !== view.state.field(tagField))) return;
       view.dispatch({
-        changes: change,
-        effects: languageEffect ? [languageEffect] : [],
+        ...(change && { changes: change }),
+        effects: [...(languageEffect ? [languageEffect] : []), ...tagEffect],
         annotations: [
           fromCode.of(true),
           how === "edit" ? isolateHistory.of("full") : Transaction.addToHistory.of(false),

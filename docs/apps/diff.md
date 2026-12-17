@@ -41,7 +41,9 @@ start another line), and what went wrong or what JSON
 mode found. Then its own buttons: **Open** (`pickFiles`), **Copy** (`copyText`), **Download**
 (`downloadText`, named after the opened file or `before.txt` / `after.txt`) and **Clear**. On a
 narrow side the buttons wrap under the name. Opening, dropping and clearing are one undo step in
-that editor (`setText(text, "edit")`).
+that editor (`setText(text, "edit", tag)`), and so is Swap on each side. The side's file name and
+language are the editor's `tag`, so undoing the step brings back the name and language that went
+with the text before it, and redo the ones it set.
 
 Dropped files: one file on a side's editor fills that side; one file anywhere else fills Before if
 it is empty, otherwise After; two files fill Before then After, in the order the browser gives
@@ -509,6 +511,4 @@ comparison of anything but JSON. Text and JSON are separate modes, and neither r
 - **Word-level changes** for prose, where a reflowed paragraph shows as every line changed.
 - **Ignore case**, and ignoring lines that match a pattern (timestamps in logs).
 - **XML and SVG structural comparison**, ignoring attribute order.
-- **The file name following undo.** Undoing an Open, a drop, Clear or Swap brings the text back but
-  keeps the name and colours the step set, which then name the restored text.
 - **Keeping marks across a layout change** in `@tools/editor/diff`, should a second app need it.

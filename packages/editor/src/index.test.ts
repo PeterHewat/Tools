@@ -8,6 +8,18 @@ const make = (text: string, options: EditorOptions = {}) => {
   return createEditor(parent, { text, language: "json", ...options });
 };
 
+/** Ctrl and a key, as a person presses it in the text. */
+function key(dom: HTMLElement, k: string) {
+  dom.querySelector(".cm-content")!.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: k,
+      code: `Key${k.toUpperCase()}`,
+      ctrlKey: true,
+      bubbles: true,
+    })
+  );
+}
+
 const DOC = '{\n  "a": [\n    1,\n    2\n  ],\n  "b": {\n    "c": true\n  }\n}';
 
 describe("createEditor", () => {
@@ -35,6 +47,37 @@ describe("createEditor", () => {
     const ed = make("abc", { onChange: (user) => seen.push(user) });
     ed.setText("abcd");
     expect(seen).toEqual([false]);
+  });
+
+  test("undo and redo put back the tag an edit set, and say so", () => {
+    const tags: unknown[] = [];
+    const ed = make("abc", { tag: "a.json", onTag: (t) => tags.push(t) });
+    expect(ed.tag).toBe("a.json");
+    ed.setText("xyz", "edit", "b.json");
+    // Not for a tag the app set itself.
+    expect([ed.tag, tags]).toEqual(["b.json", []]);
+    key(ed.dom, "z");
+    expect([ed.text, ed.tag, tags]).toEqual(["abc", "a.json", ["a.json"]]);
+    key(ed.dom, "y");
+    expect([ed.text, ed.tag, tags]).toEqual(["xyz", "b.json", ["a.json", "b.json"]]);
+  });
+
+  test("the same text under another tag is a step of its own; no tag leaves it", () => {
+    const ed = make("abc", { tag: "a.json" });
+    ed.setText("abc", "edit", "b.json");
+    ed.setText("abd");
+    expect(ed.tag).toBe("b.json");
+    key(ed.dom, "z");
+    key(ed.dom, "z");
+    expect([ed.text, ed.tag]).toEqual(["abc", "a.json"]);
+  });
+
+  test("a new text sets the tag with no step to undo", () => {
+    const ed = make("abc");
+    expect(ed.tag).toBeNull();
+    ed.setText("xyz", "new", "b.json");
+    key(ed.dom, "z");
+    expect([ed.text, ed.tag]).toEqual(["xyz", "b.json"]);
   });
 
   test("a rewrite keeps the caret where the text did not change", () => {
