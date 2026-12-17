@@ -46,7 +46,7 @@ import { printJson, printedSize } from "./lib/print.js";
 import { SAMPLE } from "./lib/sample.js";
 import { csvToJson, looksLikeCsv } from "./lib/csv-read.js";
 import { type CsvSheet } from "./lib/tables.js";
-import { bindFind } from "./lib/find.js";
+import { bindFind } from "@tools/editor/find";
 
 const formatBtn = byId<HTMLButtonElement>("format");
 const minifyBtn = byId<HTMLButtonElement>("minify");
@@ -150,6 +150,8 @@ const find = bindFind([editor, exportView], () => ({
   // As the view holds it: the CSV's CRLF line ends are one character there.
   text: mode === "json" ? documentText() : exportedText() === null ? "" : exportView.text,
   mode,
+  // Only the document is edited; a conversion is read-only.
+  editable: mode === "json",
 }));
 
 // ---------- Storage ----------

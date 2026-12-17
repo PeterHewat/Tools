@@ -24,7 +24,9 @@ diff view below makes its views its own way and wraps them the same.
 
 A feature that only some apps need goes behind a subpath of the package, in its own module, so
 apps that do not import it never bundle its CodeMirror package: `@tools/editor/diff` builds on
-`editorExtensions` and `wrapView`, and `@tools/editor/markdown` supplies a `CustomLanguage`.
+`editorExtensions` and `wrapView`, `@tools/editor/markdown` supplies a `CustomLanguage`, and `@tools/editor/find` binds an app's find
+bar (markup with fixed ids, styled by `@tools/editor/find.css`) to its editors: find as typed with
+Match case, and Replace / All when the view shown is editable (JSON, Notes).
 `src/index.ts` is what every app gets; `src/editor.ts` is internal.
 
 Options an app may turn on:

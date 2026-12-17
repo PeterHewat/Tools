@@ -665,6 +665,56 @@ test("search ignores case and accents, and marks the rows and the opened note", 
   await expect(rowTitles(page)).toHaveText(["Errands", "Plans"]);
 });
 
+test("find and replace in a note: Mod-F, Replace, All as one undo, and Escape", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await importNote(page, "Pets", "cat dog cat bird cat");
+  const findbar = page.locator("#findbar");
+  const count = page.locator("#find-count");
+
+  // From the preview, the menu item switches to Edit and opens the bar.
+  await page.locator("#view-preview").click();
+  await page.locator("#note-menu-button").click();
+  await page.locator("#find-item").click();
+  await expect(findbar).toBeVisible();
+  await expect(page.locator("#view-edit")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#find-input")).toBeFocused();
+  await page.locator("#find-input").fill("cat");
+  await expect(count).toHaveText("1 of 3");
+  await expect(page.locator("#replace-row")).toBeVisible();
+
+  const text = noteText(page, "Pets");
+  await page.locator("#replace-input").fill("fox");
+  // Typing chose the first match, so Replace replaces it and moves on.
+  await page.locator("#replace-one").click();
+  await expect(text).toHaveText("fox dog cat bird cat");
+  await expect(count).toHaveText("1 of 2");
+  // With the caret moved off the match, the first press only chooses one.
+  await text.press("ControlOrMeta+End");
+  await page.locator("#replace-one").click();
+  await expect(text).toHaveText("fox dog cat bird cat");
+  await page.locator("#replace-all").click();
+  await expect(text).toHaveText("fox dog fox bird fox");
+  await expect(count).toHaveText("Replaced 2");
+  await expect(page.locator("#save-state")).toHaveText("Saved");
+
+  // Replace all is one step of undo.
+  await text.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveText("fox dog cat bird cat");
+
+  // Escape closes the bar; Mod-F in the editor opens it again.
+  await page.keyboard.press("Escape");
+  await expect(findbar).toBeHidden();
+  await expect(page.locator("#editor .cm-find")).toHaveCount(0);
+  await text.focus();
+  await page.keyboard.press("ControlOrMeta+f");
+  await expect(findbar).toBeVisible();
+  await expect(page.locator("#editor .cm-find")).toHaveCount(2);
+});
+
 test("Edit, Split and Preview, and Mod-E between Edit and Preview", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/Tools/notes/");

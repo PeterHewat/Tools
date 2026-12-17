@@ -122,14 +122,24 @@ Sort, chosen in Settings and kept in the prefs, is **Changed** (newest first, th
 order). Rows show the 24-hour time for today's notes (`14:05`) and the date otherwise
 (`2026-11-02`).
 
+### Find and replace
+
+Mod-F (or Find and replace in the note's menu) opens the shared find bar (`@tools/editor/find`)
+over the note, switching a Preview to Edit first. It finds as typed, with Match case, and the
+count says "3 of 12". Replace replaces the chosen match and moves to the next; with the caret moved off it, the first
+press only chooses one; All replaces every match as one undo step and says how many. Enter
+in the replace field is Replace, Mod-Enter is All. Escape or the close button closes it; while it
+is open, Escape closes it rather than clearing search marks. Another note, or another tab's
+change to this one, moves the matches with the text.
+
 ### Keys
 
 Mod-K search (it opens the list, the drawer or the phone's list screen first), Mod-Alt-N new note,
 Mod-E switch between Edit and Preview, Mod-S save now (and keep the browser's Save page dialog
 away), Mod-B and Mod-I wrap the selection in `**` and `*` (or remove them), Enter in a list item
 continues the list (`- `, `1. ` counting on, `- [ ] `) or a quote, and Enter on an empty item ends
-the list, Backspace after a list or quote marker removes the marker. Escape in the editor clears
-search marks. In the list, the arrow keys, Home and End move between rows. Help lists them.
+the list, Backspace after a list or quote marker removes the marker. Mod-F find and replace, F3 / Shift-F3 next and previous match. Escape closes find, or in the
+editor clears search marks. In the list, the arrow keys, Home and End move between rows. Help lists them.
 
 Mod-Alt-N off a Mac acts only when `event.key` is `n` or `N`: on Windows AltGr arrives as
 Ctrl+Alt, so checking the key code would catch someone typing `ń`. On a Mac, Option composes
@@ -649,7 +659,6 @@ rich-text editing, attachments and an image library, links between notes, a devi
 ## Later
 
 - Tags on notes, with a filter in the list, as in Tasks.
-- Find and replace within a note.
 - Pinned notes at the top of the list.
 - Syntax colours in the preview's code blocks, from `@tools/editor`'s languages.
 - Print, through the preview and a print stylesheet.

@@ -230,8 +230,79 @@
             <button type="button" class="ui-menu-item" id="copy-formatted-item">
               <svg data-ui-icon="copy" aria-hidden="true"></svg>Copy formatted
             </button>
+            <button type="button" class="ui-menu-item" id="find-item">
+              <svg data-ui-icon="search" aria-hidden="true"></svg>Find and replace
+            </button>
             <button type="button" class="ui-menu-item" id="delete-item">
               <svg data-ui-icon="trash" aria-hidden="true"></svg>Delete
+            </button>
+          </div>
+        </div>
+        <div class="findbar hidden" id="findbar" role="search">
+          <div class="find-row">
+            <input
+              class="ui-input find-input"
+              id="find-input"
+              type="search"
+              placeholder="Find"
+              aria-label="Find"
+              spellcheck="false"
+            />
+            <span class="ui-label find-count" id="find-count" aria-live="polite"></span>
+            <button
+              type="button"
+              class="ui-btn toggle case-toggle"
+              id="find-case"
+              aria-pressed="false"
+              title="Match case"
+              aria-label="Match case"
+            >
+              Aa
+            </button>
+            <div class="ui-seg find-steps" role="group" aria-label="Matches">
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="find-prev"
+                title="Previous match (Shift+Enter)"
+                aria-label="Previous match (Shift+Enter)"
+              >
+                <svg data-ui-icon="chevron-up" aria-hidden="true"></svg>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-icon-btn"
+                id="find-next"
+                title="Next match (Enter)"
+                aria-label="Next match (Enter)"
+              >
+                <svg data-ui-icon="chevron-down" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <button
+              type="button"
+              class="ui-btn ui-icon-btn"
+              id="find-close"
+              title="Close (Esc)"
+              aria-label="Close (Esc)"
+            >
+              <svg data-ui-icon="close" aria-hidden="true"></svg>
+            </button>
+          </div>
+          <div class="find-row" id="replace-row" hidden>
+            <input
+              class="ui-input find-input"
+              id="replace-input"
+              type="text"
+              placeholder="Replace with"
+              aria-label="Replace with"
+              spellcheck="false"
+            />
+            <button type="button" class="ui-btn" id="replace-one" title="Replace (Enter)">
+              Replace
+            </button>
+            <button type="button" class="ui-btn" id="replace-all" title="Replace all (Ctrl+Enter)">
+              All
             </button>
           </div>
         </div>
@@ -284,6 +355,12 @@
             Each note is saved when typing pauses, when you switch notes or leave the page. The
             status line says <b>Saved</b>; if storage refuses, it says why, with Retry and
             <b>Download .md</b>.
+          </li>
+          <li>
+            <b>Find and replace</b> (in the note's menu, or <kbd>Ctrl</kbd>+<kbd>F</kbd>) searches
+            the open note. <b>Replace</b> replaces the chosen match and moves to the next (with the
+            caret moved off it, it only chooses one); <b>All</b> replaces every match as one undo
+            step.
           </li>
           <li><b>Light / dark</b>: the sun or moon beside Help switches every tool's theme.</li>
         </ul>
@@ -345,6 +422,18 @@
             <td>Search</td>
           </tr>
           <tr>
+            <td><kbd>Ctrl</kbd>+<kbd>F</kbd></td>
+            <td>Find and replace in the note</td>
+          </tr>
+          <tr>
+            <td><kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd>, <kbd>F3</kbd></td>
+            <td>Next / previous match</td>
+          </tr>
+          <tr>
+            <td><kbd>Enter</kbd> / <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in Replace</td>
+            <td>Replace / replace all</td>
+          </tr>
+          <tr>
             <td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td>
             <td>New note</td>
           </tr>
@@ -372,7 +461,9 @@
           </tr>
           <tr>
             <td><kbd>Esc</kbd></td>
-            <td>Clear search marks in the note; in an empty search, back to the note</td>
+            <td>
+              Close find, or clear search marks in the note; in an empty search, back to the note
+            </td>
           </tr>
           <tr>
             <td><kbd>↑</kbd> / <kbd>↓</kbd> in the list</td>
