@@ -210,7 +210,10 @@ noreferrer"`; a `#fragment` link scrolls the preview to `user-content-<fragment>
 The preview re-renders when typing pauses for 300ms. A note over 1,000,000 characters waits for a
 1s pause and the status line says "Large note". Over 5,000,000 characters the preview waits for a
 **Refresh** button, and opening such a note shows "A note this long is previewed when you press
-Refresh." The editor is CodeMirror, so a large note edits smoothly.
+Refresh." So does a note whose last render took over 500ms, whatever its length: some text is
+slow for its size (a list nested 2,000 deep is 4 MB that takes about 2 s to parse). Refresh
+renders and measures again, and opening a note starts its measure afresh. The editor is
+CodeMirror, so a large note edits smoothly.
 
 ## Storage
 
@@ -626,8 +629,11 @@ images; Mod-Alt-N; the two copies; axe in both themes.
 - **`NoteRecord`, not `Note`.** `@tools/editor` already exports `Note`.
 - **Copy formatted follows Show images.** A copy should not load remote images the preview does
   not; without `ClipboardItem` the item is hidden rather than failing.
-- **A Refresh button above 5,000,000 characters.** Past that, re-rendering after every pause would
-  make typing stall.
+- **A Refresh button above 5,000,000 characters, or after a render over 500ms.** Past that,
+  re-rendering after every pause would make typing stall. The time is measured rather than
+  guessed from the text: parsing is slow on long runs of indentation, not only on length, and a
+  measure catches any such text. Parsing in a worker would avoid even the one render that finds
+  it out, at the cost of a second bundle and the parser sent to it.
 - **A phone opens a note in its last view.** Someone reading on the phone keeps reading; a new
   note has nothing to preview, so it opens in Edit.
 - **Catalog: `art: true`, `status: "stable"`, `listed: true`.** It was listed from the start as a
@@ -650,7 +656,3 @@ rich-text editing, attachments and an image library, links between notes, a devi
 - Links between notes (`[[Title]]`), if the collection grows into needing them.
 - Import an export that was unpacked and zipped again, with `notes.json` inside one top-level
   folder rather than at the root.
-- Pathologically deep Markdown parsed without blocking typing. A list nested 3,000 deep (9 MB of
-  indentation) takes about 6 s to parse and render on the main thread (2,000 deep: about 2 s;
-  1,000: 0.3 s), and the preview freezes the page meanwhile. The idea: cap the nesting the preview
-  renders, or parse in a worker off the main thread.

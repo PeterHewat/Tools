@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { buildNodes, createPreview, previewDelay, tickEdit } from "./preview.js";
+import { SLOW_RENDER, buildNodes, createPreview, previewDelay, tickEdit } from "./preview.js";
 
 function make() {
   const ticks: [number, boolean][] = [];
@@ -156,6 +156,10 @@ describe("previewDelay", () => {
     expect(previewDelay(1_000_001)).toBe(1000);
     expect(previewDelay(5_000_000)).toBe(1000);
     expect(previewDelay(5_000_001)).toBeNull();
+  });
+  test("a slow last render waits for Refresh, whatever the length", () => {
+    expect(previewDelay(10, SLOW_RENDER)).toBe(300);
+    expect(previewDelay(10, SLOW_RENDER + 1)).toBeNull();
   });
 });
 

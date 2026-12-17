@@ -8,8 +8,16 @@ import { renderMarkdown, type RNode } from "./lib/render.js";
 
 const VOID = new Set(["hr", "br", "img", "input"]);
 
-/** How long to wait after typing before re-rendering; null above 5,000,000 characters: Refresh. */
-export function previewDelay(length: number): number | null {
+/** A render that took longer than this, in ms, froze the page: the next waits for Refresh. */
+export const SLOW_RENDER = 500;
+
+/**
+ * How long to wait after typing before re-rendering; null when it waits for Refresh: above
+ * 5,000,000 characters, or when the last render of this note was slow. Length alone misses
+ * text that is slow for its size, such as a list nested a thousand deep.
+ */
+export function previewDelay(length: number, lastRender = 0): number | null {
+  if (lastRender > SLOW_RENDER) return null;
   if (length <= 1_000_000) return 300;
   if (length <= 5_000_000) return 1000;
   return null;

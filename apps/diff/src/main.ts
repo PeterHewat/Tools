@@ -51,6 +51,12 @@ type Side = "before" | "after";
 const SIDES: readonly Side[] = ["before", "after"];
 const NAME: Record<Side, string> = { before: "Before", after: "After" };
 
+/** What a side's text came with, kept as its editor's tag so undo and redo put it back. */
+interface SideTag {
+  name: string | null;
+  language: Language;
+}
+
 /** Wide enough for two texts side by side; below it, Automatic is unified. */
 const WIDE = "(width >= 720px)";
 
@@ -127,6 +133,8 @@ function sideOptions(side: Side, text: string) {
       side === "before"
         ? "Paste or type the text before, or drop a file"
         : "Paste or type the text after, or drop a file",
+    tag: { name: names[side], language: languages[side] } satisfies SideTag,
+    onTag: (tag: unknown) => restoreTag(side, tag as SideTag),
     onChange: (user: boolean) => changed(side, user),
     onSelection: () => showCounter(),
   };
@@ -143,6 +151,15 @@ function changed(side: Side, user: boolean): void {
   }
   showSide(side);
   statusSoon();
+  saveSoon();
+}
+
+/** Undo or redo went back past an Open, a drop, Clear or Swap: the name and language it set too. */
+function restoreTag(side: Side, tag: SideTag): void {
+  names[side] = tag.name;
+  setLanguage(side, tag.language);
+  // The text may be the same, so no change follows to show the name.
+  showSide(side);
   saveSoon();
 }
 
@@ -217,8 +234,8 @@ function fill(side: Side, text: string, name: string | null, language: Language)
   names[side] = name;
   fileErrors[side] = null;
   setLanguage(side, language);
-  // One step of undo in that editor.
-  editors[side].setText(text, "edit");
+  // One step of undo in that editor, which takes the name and language back with the text.
+  editors[side].setText(text, "edit", { name, language } satisfies SideTag);
   showSide(side);
   if (side === "before" && text) foldBefore(main.dataset.layout === "unified");
 }

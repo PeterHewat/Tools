@@ -45,6 +45,11 @@ Options an app may turn on:
 - `label` names the text for assistive technology and gives it `tabindex="0"`: the text is
   already a tab stop, and the attribute tells checkers such as axe so, which otherwise take a long
   text's scroller for a region the keyboard cannot reach.
+- `tag`: a value of the app's that goes with the text, such as the name of the file it came from.
+  `setText(text, how, tag)` sets it in the same step as the text, and undo and redo put back the
+  one that went with each step, even a step that set the same text under another tag; `onTag` is
+  called when they do (before `onChange`, if the text changed too), and `editor.tag` reads it.
+  Diff keeps each side's file name and language in it.
 - `language` also takes a `CustomLanguage` (`{ extension }`, opaque to apps) that a subpath such
   as `@tools/editor/markdown` supplies, so the main entry imports no language it does not use.
 
@@ -61,7 +66,7 @@ the [Diff app](apps/diff.md). `createDiffView(parent, options)` gives two `Edito
   package as a `Text` split on `\n` only, so its `\r`s stay;
 - `"plain"`: two editors without the merge extensions, for an app comparing in its own way.
 
-`setLayout` makes the views again and carries each side's text, selection, undo history and
+`setLayout` makes the views again and carries each side's text, selection, undo history, tag and
 settings across. Marks, highlights, notes and errors are not carried; the app sets them again.
 
 `setFoldUnchanged(on)` folds long unchanged stretches as the package does (`margin: 3`,

@@ -123,6 +123,22 @@ describe("createDiffView", () => {
     expect(view.before.text).toBe(BEFORE);
   });
 
+  test("a layout change keeps a side's tag, and undo still puts back the one before", () => {
+    const tags: unknown[] = [];
+    const after = document.createElement("div");
+    document.body.append(after);
+    const { view } = make(BEFORE, AFTER, {
+      after: { text: AFTER, exact: true, parent: after, onTag: (t) => tags.push(t) },
+    });
+    // Only undo and redo report one, even with the merge view's own transactions alongside.
+    view.after.setText("other\n", "edit", "other.txt");
+    expect(tags).toEqual([]);
+    view.setLayout("unified");
+    expect(view.after.tag).toBe("other.txt");
+    undo(view.after.dom);
+    expect([view.after.text, view.after.tag, tags]).toEqual([AFTER, null, [null]]);
+  });
+
   test("unified: After shows Before's removed lines, and Before's edits re-compare", async () => {
     const { view, afterParent } = make(BEFORE, AFTER, { layout: "unified" });
     expect([...afterParent.querySelectorAll(".cm-deletedLine")].map((l) => l.textContent)).toEqual([

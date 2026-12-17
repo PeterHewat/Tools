@@ -101,6 +101,8 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   let opening = false;
   let marked = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** How long the last render of this note took, in ms. */
+  let lastRender = 0;
   let frame = 0;
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -140,7 +142,9 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   function renderNow(still = false) {
     clearTimeout(timer);
     const { scrollTop } = preview.element;
+    const start = performance.now();
     preview.render(editor.text, { images: options.images() });
+    lastRender = performance.now() - start;
     refresh.hidden = true;
     if (still) preview.element.scrollTop = scrollTop;
     else if (view === "split") preview.followOffset(editor.topOffset);
@@ -155,7 +159,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       refresh.hidden = true;
       return;
     }
-    if (previewDelay(text.length) === null) refresh.hidden = false;
+    if (previewDelay(text.length, lastRender) === null) refresh.hidden = false;
     else renderNow();
   }
 
@@ -163,7 +167,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   function settleSoon() {
     clearTimeout(timer);
     const length = editor.text.length;
-    timer = setTimeout(settle, previewDelay(length) ?? 1000);
+    timer = setTimeout(settle, previewDelay(length, lastRender) ?? 1000);
   }
 
   refresh.addEventListener("click", () => renderNow());
@@ -235,6 +239,8 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       editor.setMarks([]);
       marked = false;
       updateLabel();
+      // Another note's render time says nothing about this one's.
+      lastRender = 0;
       // Too long to render as it opens: the last note's preview must not stay in its place.
       if (previewDelay(text.length) === null)
         preview.placeholder("A note this long is previewed when you press Refresh.");
