@@ -80,7 +80,15 @@ const storedNotes = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<
-        { id: string; title: string; text: string; created: number; updated: number; rev: number }[]
+        {
+          id: string;
+          title: string;
+          text: string;
+          created: number;
+          updated: number;
+          rev: number;
+          pinned: boolean;
+        }[]
       >((resolve, reject) => {
         const open = indexedDB.open("tools-notes");
         open.onerror = () => reject(open.error);
@@ -634,6 +642,39 @@ test("renaming is saved like the text and kept after a reload", async ({ page })
   await page.reload();
   await expect(page.locator("#note-title")).toHaveValue("Groceries");
   await expect(noteText(page, "Groceries")).toHaveText("milk");
+});
+
+test("Pin to top keeps a note above the others, after a reload too, until Unpin", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/Tools/notes/");
+  await addNote(page, "Alpha", "a");
+  await addNote(page, "Beta", "b");
+  await addNote(page, "Gamma", "c");
+  await expect(rowTitles(page)).toHaveText(["Gamma", "Beta", "Alpha"]);
+  const pinItem = page.locator("#pin-item");
+
+  await page.locator(".notes-row", { hasText: "Alpha" }).click();
+  const before = (await storedNotes(page)).find((n) => n.title === "Alpha")!;
+  await page.locator("#note-menu-button").click();
+  await expect(pinItem).toHaveText("Pin to top");
+  await pinItem.click();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Gamma", "Beta"]);
+  const alpha = page.locator(".notes-row", { hasText: "Alpha" });
+  await expect(alpha.getByRole("img", { name: "Pinned" })).toBeVisible();
+  // Saved at once, the changed time as it was.
+  await expect
+    .poll(async () => (await storedNotes(page)).find((n) => n.title === "Alpha"))
+    .toMatchObject({ pinned: true, updated: before.updated, rev: before.rev + 1 });
+
+  await page.reload();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Gamma", "Beta"]);
+  await page.locator("#note-menu-button").click();
+  await expect(pinItem).toHaveText("Unpin");
+  await pinItem.click();
+  await expect(rowTitles(page)).toHaveText(["Gamma", "Beta", "Alpha"]);
+  await expect(page.getByRole("img", { name: "Pinned" })).toHaveCount(0);
 });
 
 test("search ignores case and accents, and marks the rows and the opened note", async ({

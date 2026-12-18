@@ -18,6 +18,7 @@ const note = (id: string, rev = 1): NoteRecord => ({
   created: 1,
   updated: 2,
   rev,
+  pinned: false,
 });
 
 /** The session with a pane and bars that only remember what they were told. */
@@ -123,7 +124,7 @@ describe("Delete", () => {
 
   test("a note this version cannot read is not deleted, and the status line says so", async () => {
     const { session, saves } = await setUp([note("a"), note("b")], "a");
-    const newer = { v: 2, note: { ...note("a", 2), extra: 1 } };
+    const newer = { v: 3, note: { ...note("a", 2), extra: 1 } };
     stored().set("a", newer);
     await session.deleteOpen();
     expect(session.openId).toBe("a");
@@ -149,7 +150,7 @@ describe("another tab's change", () => {
       await session.saveNow();
     };
     // Use theirs, while another note in the store cannot be read.
-    stored().set("z", { v: 2, note: {} });
+    stored().set("z", { v: 3, note: {} });
     await press("Use theirs");
     expect(bars.get("conflict")?.message).toBe(
       "Changed in another tab. The stored notes could not be read; try again."

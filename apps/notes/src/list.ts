@@ -148,6 +148,7 @@ export function createList(options: ListOptions): NoteList {
     button: HTMLButtonElement;
     title: HTMLElement;
     time: HTMLElement;
+    pin: SVGSVGElement;
     snippet: HTMLElement;
     /** What it was last filled from. */
     note: NoteRecord | null;
@@ -171,15 +172,22 @@ export function createList(options: ListOptions): NoteList {
     const time = span("notes-row-time");
     const snippet = span("notes-row-snippet");
     snippet.dir = "auto";
+    // Part of the row's name: "Shopping, Pinned, 14:05, …".
+    const pin = iconSvg("pin", "notes-row-pin");
+    pin.removeAttribute("aria-hidden");
+    pin.setAttribute("role", "img");
+    pin.setAttribute("aria-label", "Pinned");
     button.append(title, time, snippet);
     const li = document.createElement("li");
     li.append(button);
-    return { li, button, title, time, snippet, note: null, words: "", day: "" };
+    return { li, button, title, time, pin, snippet, note: null, words: "", day: "" };
   }
 
   function fill(r: Row, note: NoteRecord, words: readonly string[], now: Date) {
     fillTitle(r.title, note);
-    r.time.textContent = listTime(note.updated, now);
+    const time = listTime(note.updated, now);
+    if (note.pinned) r.time.replaceChildren(r.pin, time);
+    else r.time.textContent = time;
     const line = rowLine(note, words);
     r.snippet.replaceChildren(...marked(line.text, line.marks));
   }

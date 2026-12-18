@@ -110,11 +110,12 @@ describe("snippet", () => {
 });
 
 describe("sortNotes", () => {
-  const n = (title: string, created: number, updated: number) => ({
+  const n = (title: string, created: number, updated: number, pinned = false) => ({
     title,
     text: "",
     created,
     updated,
+    pinned,
   });
   const notes = [n("Note 10", 1, 3), n("Note 2", 3, 1), n("note 1", 2, 2)];
   test("changed", () => {
@@ -133,6 +134,23 @@ describe("sortNotes", () => {
   });
   test("title numeric", () => {
     expect(sortNotes(notes, "title").map((x) => x.title)).toEqual(["note 1", "Note 2", "Note 10"]);
+  });
+  test("pinned notes first, each group in the sort", () => {
+    const some = [...notes, n("Pinned old", 0, 0, true), n("Pinned new", 9, 9, true)];
+    expect(sortNotes(some, "changed").map((x) => x.title)).toEqual([
+      "Pinned new",
+      "Pinned old",
+      "Note 10",
+      "note 1",
+      "Note 2",
+    ]);
+    expect(sortNotes(some, "title").map((x) => x.title)).toEqual([
+      "Pinned new",
+      "Pinned old",
+      "note 1",
+      "Note 2",
+      "Note 10",
+    ]);
   });
   test("does not mutate", () => {
     sortNotes(notes, "title");

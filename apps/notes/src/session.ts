@@ -81,6 +81,8 @@ export interface NoteSession {
   deleteOpen(): Promise<unknown> | undefined;
   /** A task box in the preview was ticked; ignored when the preview was behind the text. */
   tick(at: number, checked: boolean): void;
+  /** Pins or unpins the open note, saved at once; its changed time stays as it was. */
+  pin(pinned: boolean): Promise<unknown> | undefined;
   /** The open note as it is in the pane, or null. */
   current(): NoteRecord | null;
   /** Edits the store refused, or that wait for a choice in a bar. */
@@ -102,6 +104,8 @@ export function createSession(o: SessionOptions): NoteSession {
   let saveState: SaveState = { kind: "none" };
 
   const find = (id: string) => state.notes.find((n) => n.id === id);
+  /** Pins belong to the stored note: one never stored is not pinned. */
+  const pinnedOf = (id: string) => find(id)?.pinned ?? false;
   const upsert = (note: NoteRecord) => {
     state.notes = find(note.id)
       ? state.notes.map((n) => (n.id === note.id ? note : n))
@@ -152,6 +156,7 @@ export function createSession(o: SessionOptions): NoteSession {
       created: session.created,
       updated: Date.now(),
       rev: session.rev,
+      pinned: pinnedOf(session.id),
     };
   }
 
@@ -193,6 +198,7 @@ export function createSession(o: SessionOptions): NoteSession {
           text: pane.editor.text,
           created: s.created,
           updated: Date.now(),
+          pinned: pinnedOf(s.id),
         },
         s.rev,
         force
@@ -347,6 +353,49 @@ export function createSession(o: SessionOptions): NoteSession {
     void saveNow();
   }
 
+  function pin(pinned: boolean) {
+    const s = session;
+    if (!storage || !s) return;
+    saveSoon.cancel();
+    return queued(async () => {
+      if (session !== s) return;
+      if (s.blocked) {
+        bars.focus();
+        return;
+      }
+      // Edits first, as a save of their own, so the pin does not move the changed time.
+      if (!(await saveOnce())) return;
+      let outcome: SaveOutcome;
+      try {
+        outcome = await saveNote(
+          {
+            id: s.id,
+            title: pane.title.value,
+            text: pane.editor.text,
+            created: s.created,
+            updated: find(s.id)?.updated ?? Date.now(),
+            pinned,
+          },
+          s.rev
+        );
+      } catch (error) {
+        showSave({ kind: "failed", reason: saveFailureReason(error) });
+        return;
+      }
+      if (outcome.kind !== "saved") {
+        block(s, outcome.kind);
+        return;
+      }
+      s.rev = outcome.note.rev;
+      upsert(outcome.note);
+      if (session === s) {
+        showSave(restingState(s));
+        keepDraft();
+      }
+      o.renderList();
+    });
+  }
+
   // ---- Other tabs ----
 
   /**
@@ -458,6 +507,7 @@ export function createSession(o: SessionOptions): NoteSession {
         text: pane.editor.text,
         created: now,
         updated: now,
+        pinned: false,
       };
       try {
         const outcome = await saveNote(copy, 0);
@@ -648,6 +698,7 @@ export function createSession(o: SessionOptions): NoteSession {
     newNote,
     deleteOpen,
     tick,
+    pin,
     current,
     stuck: () =>
       storage && !!session?.dirty && (session.blocked !== null || saveState.kind === "failed"),

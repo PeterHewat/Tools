@@ -30,6 +30,8 @@ export interface NoteMenuActions {
   copyMarkdown(): void;
   copyFormatted(): void;
   remove(): void;
+  /** Pin to top, or Unpin when the note is pinned. */
+  pin(): void;
 }
 
 export interface NotePaneOptions {
@@ -67,6 +69,8 @@ export interface NotePane {
   setOpen(open: boolean): void;
   /** Closes find and its marks; false when it was not open. */
   closeFind(): boolean;
+  /** The note menu offers Unpin for a pinned note, Pin to top otherwise. */
+  setPinned(pinned: boolean): void;
   setView(view: View): void;
   /** The editor's accessible name follows the title. */
   updateLabel(): void;
@@ -228,6 +232,8 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   item("copy-formatted-item", () => options.menu.copyFormatted());
   item("delete-item", () => options.menu.remove());
   item("find-item", () => find!.show());
+  item("pin-item", () => options.menu.pin());
+  const pinLabel = byId("pin-label");
   // Copy formatted needs ClipboardItem; without it the item is not offered.
   byId("copy-formatted-item").hidden = typeof ClipboardItem === "undefined";
 
@@ -320,6 +326,9 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       marked = ranges.length > 0;
       const first = ranges[0];
       if (first) editor.select(first.from, first.to, { scroll: "center" });
+    },
+    setPinned(pinned) {
+      pinLabel.textContent = pinned ? "Unpin" : "Pin to top";
     },
     closeFind() {
       if (!find!.open) return false;

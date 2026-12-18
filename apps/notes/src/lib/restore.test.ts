@@ -10,6 +10,7 @@ const note = (id: string, over: Partial<NoteRecord> = {}): NoteRecord => ({
   created: 100,
   updated: 200,
   rev: 3,
+  pinned: false,
   ...over,
 });
 

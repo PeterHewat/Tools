@@ -66,7 +66,8 @@ the widths (`PHONE` 600, `DRAWER` 760, `SPLIT` 760), and a test keeps styles.css
 
 ## Notes
 
-- A note has an ID, a title, its text, when it was created and changed, and a revision number.
+- A note has an ID, a title, its text, when it was created and changed, a revision number, and
+  whether it is pinned.
   The title is separate from the text, so renaming never edits the Markdown. Two notes may share a
   title. Titles are capped at 200 characters: the field stops there, and an imported title is cut.
   A note with no title is listed by its first line of text, muted, with Markdown markers taken
@@ -82,6 +83,12 @@ the widths (`PHONE` 600, `DRAWER` 760, `SPLIT` 760), and a test keeps styles.css
   which puts back exactly the record the delete removed, ID and dates included, and opens it. If
   another tab stored the note again meanwhile, Undo opens that one rather than writing over it.
   The bar stays until another delete or an import replaces it: there is no timer to beat.
+- **Pin to top** in the note menu (**Unpin** on a pinned note) keeps the note above the others
+  whatever the sort, each group in that sort, with a pin by its time in the row ("Pinned" to a
+  screen reader). The pin is saved at once, after any edits waiting, as a save of its own that
+  leaves the changed time as it was. It travels with the note: Export all, Import and other tabs
+  keep it. A copy (Save mine as a copy) and a note never stored are not pinned; without storage
+  the item is hidden.
 - The note menu also holds **Download .md**, **Copy Markdown** and **Copy formatted**: the preview
   as `text/html` with the Markdown as `text/plain`, through `ClipboardItem`. The copy leaves out the
   app's own attributes (classes, IDs, `data-` and `aria-label`), task boxes become ☐ and ☑, and an
@@ -238,10 +245,11 @@ interface NoteRecord {
   created: number;
   updated: number;
   rev: number;
+  pinned: boolean;
 }
 
 interface StoredRecord {
-  v: number; // STORED_VERSION, 1
+  v: number; // STORED_VERSION, 2 (version 1 had no pinned: read as false)
   note: NoteRecord;
 }
 ```
@@ -292,8 +300,9 @@ search, and any unsaved title and text. A setting is changed in what is stored, 
 it with this tab's copy, so two tabs never undo each other's. A tab opens the note its draft names, with its edits, else `lastNote`, else the first in the
 sort.
 
-**Saved format.** The store fails closed on a record whose `v` is not `STORED_VERSION`, or that
-does not read as a note. The manifest is only read by Import, so a manifest of an unknown version
+**Saved format.** The store fails closed on a record whose `v` is newer than `STORED_VERSION`, or
+that does not read as a note. Version 2 added `pinned`; a version 1 record reads as not pinned,
+and is written as version 2 at its next save. The manifest is only read by Import, so a manifest of an unknown version
 is a named import problem, not a store failure. Notes is released, so it follows Tasks (AGENTS.md's
 saved formats): a change to a note's shape bumps `STORED_VERSION` (`lib/records.ts`, read in `decodeRecords`) and
 `FILE_VERSION` for the manifest (`lib/transfer.ts`, read in `parseImport`), each reading the
@@ -303,7 +312,7 @@ previous one; a newer version is refused.
 
 - **Cannot read what is stored** (a newer or unreadable record): `showStoreFailure` from
   `@tools/ui`, as Tasks shows it, titled "Your notes cannot be read", naming each problem ("Stored
-  record 3 has format version 2; this version of the app reads 1."), with **Download what is
+  record 3 has format version 3; this version of the app reads version 2 and earlier."), with **Download what is
   stored** (the records as JSON, exactly as read, `notes-stored-YYYY-MM-DD.json`) and **Clear
   storage**, behind a confirm: "Delete every note stored in this browser? Download them first if
   you may want them." The header's controls are disabled.
@@ -327,14 +336,15 @@ Private windows that do give IndexedDB lose it on closing, and the page cannot t
   ```json
   {
     "format": "tools-notes",
-    "version": 1,
+    "version": 2,
     "exported": "2026-12-08T09:30:00.000Z",
     "notes": [
       {
         "file": "Shopping.md",
         "title": "Shopping",
         "created": "2026-11-02T08:00:00.000Z",
-        "updated": "2026-12-01T17:12:40.000Z"
+        "updated": "2026-12-01T17:12:40.000Z",
+        "pinned": false
       }
     ]
   }
@@ -357,7 +367,7 @@ Private windows that do give IndexedDB lose it on closing, and the page cannot t
 - **Import** (the Notes menu, or files dropped anywhere on the page, which shows what a drop
   will do while they are held over it) takes `.md`, `.markdown` and `.txt`
   files, several at once, and `.zip` files. A zip with a `notes.json` of this format at its root
-  restores titles and dates; a Markdown entry the manifest does not list is imported as a loose
+  restores titles, dates and pins (a version 1 manifest has no pins); a Markdown entry the manifest does not list is imported as a loose
   file and counted in the summary. A `notes.json` of another format is an ordinary file, and such a
   zip imports every Markdown or text entry at any depth, folders ignored. Import does not read
   `__MACOSX/` entries or dot-files. A loose file or an entry without the manifest takes its title
@@ -659,7 +669,6 @@ rich-text editing, attachments and an image library, links between notes, a devi
 ## Later
 
 - Tags on notes, with a filter in the list, as in Tasks.
-- Pinned notes at the top of the list.
 - Syntax colours in the preview's code blocks, from `@tools/editor`'s languages.
 - Print, through the preview and a print stylesheet.
 - Links between notes (`[[Title]]`), if the collection grows into needing them.

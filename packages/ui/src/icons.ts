@@ -100,6 +100,8 @@ export const ICONS = {
   edit: line('<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
   /** Move a task to the top (Tasks). */
   "to-top": line('<path d="M5 4h14M12 20V9M7 13l5-5 5 5"/>'),
+  /** A note pinned above the others (Notes). */
+  pin: line('<path d="M12 16v5M8 3h8M10 3v6l-3 3v2h10v-2l-3-3V3"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -9,6 +9,7 @@ const note = (id: string, rev: number): NoteRecord => ({
   created: 1,
   updated: 2,
   rev,
+  pinned: false,
 });
 
 describe("syncOpen", () => {

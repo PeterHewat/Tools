@@ -9,7 +9,7 @@ import type { NoteRecord } from "./types.js";
  * The version of a stored record's format. Notes is released: a change to a note's shape bumps it
  * and reads the previous version in `decodeRecords`; a record from a newer version is refused.
  */
-export const STORED_VERSION = 1;
+export const STORED_VERSION = 2;
 
 export interface StoredRecord {
   v: number;
@@ -36,14 +36,15 @@ export function decodeRecords(records: readonly unknown[]): Decoded {
   records.forEach((record, i) => {
     const r = record as Partial<StoredRecord> | null;
     const object = typeof r === "object" && r !== null;
-    if (!object || r.v !== STORED_VERSION) {
+    // Version 1 had no `pinned`.
+    if (!object || (r.v !== 1 && r.v !== STORED_VERSION)) {
       const v = object ? r.v : undefined;
       problems.push(
-        `Stored record ${i + 1} has format version ${JSON.stringify(v) ?? "(none)"}; this version of the app reads ${STORED_VERSION}.`
+        `Stored record ${i + 1} has format version ${JSON.stringify(v) ?? "(none)"}; this version of the app reads version ${STORED_VERSION} and earlier.`
       );
       return;
     }
-    const note = readNote(r.note);
+    const note = readNote(r.note, r.v);
     if (note) notes.push(note);
     else problems.push(`Stored record ${i + 1} is not a readable note.`);
   });

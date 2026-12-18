@@ -230,6 +230,10 @@
             <button type="button" class="ui-menu-item" id="copy-formatted-item">
               <svg data-ui-icon="copy" aria-hidden="true"></svg>Copy formatted
             </button>
+            <button type="button" class="ui-menu-item" id="pin-item">
+              <svg data-ui-icon="pin" aria-hidden="true"></svg
+              ><span id="pin-label">Pin to top</span>
+            </button>
             <button type="button" class="ui-menu-item" id="find-item">
               <svg data-ui-icon="search" aria-hidden="true"></svg>Find and replace
             </button>
@@ -355,6 +359,11 @@
             Each note is saved when typing pauses, when you switch notes or leave the page. The
             status line says <b>Saved</b>; if storage refuses, it says why, with Retry and
             <b>Download .md</b>.
+          </li>
+          <li>
+            <b>Pin to top</b>, in the note's menu, keeps a note above the others in the list,
+            whatever the sort. <b>Unpin</b> puts it back. Pinning does not change when the note was
+            last changed.
           </li>
           <li>
             <b>Find and replace</b> (in the note's menu, or <kbd>Ctrl</kbd>+<kbd>F</kbd>) searches
