@@ -98,6 +98,13 @@
   -webkit-user-select: all;
   user-select: all;
 }
+/* Dots are not the result: nothing to select. */
+.password-value[data-hidden] {
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* Mid-roll, a row's height is held (main.ts): a longer passphrase is cut off, not let out. */
 .password-list[data-rolling] .password-value {
   overflow: hidden;
