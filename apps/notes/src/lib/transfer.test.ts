@@ -29,6 +29,7 @@ const note = (over: Partial<NoteRecord>): NoteRecord => ({
   created: Date.UTC(2026, 10, 2, 8),
   updated: Date.UTC(2026, 11, 1, 17, 12, 40),
   rev: 3,
+  pinned: false,
   ...over,
 });
 
@@ -108,7 +109,7 @@ test("exportAll writes one .md per note and the manifest", async () => {
   const manifest = JSON.parse(new TextDecoder().decode(read.entries[0].data));
   expect(manifest).toEqual({
     format: "tools-notes",
-    version: 1,
+    version: 2,
     exported: now.toISOString(),
     notes: [
       {
@@ -116,18 +117,21 @@ test("exportAll writes one .md per note and the manifest", async () => {
         title: "Shopping",
         created: "2026-11-02T08:00:00.000Z",
         updated: "2026-12-01T17:12:40.000Z",
+        pinned: false,
       },
       {
         file: "shopping (2).md",
         title: "shopping",
         created: "2026-11-02T08:00:00.000Z",
         updated: "2026-12-01T17:12:40.000Z",
+        pinned: false,
       },
       {
         file: "Plan.md",
         title: "",
         created: "2026-11-02T08:00:00.000Z",
         updated: "2026-12-01T17:12:40.000Z",
+        pinned: false,
       },
     ],
   });
@@ -147,13 +151,19 @@ test("withUnsaved puts the open note's edits in place of its stored record", () 
 test("an export imports back with its titles and dates", async () => {
   const notes = [
     note({}),
-    note({ id: "n2", title: "", text: "# Plan\r\n", created: 5000, updated: 7000 }),
+    note({ id: "n2", title: "", text: "# Plan\r\n", created: 5000, updated: 7000, pinned: true }),
   ];
   const { filename, bytes } = await exportAll(notes, new Date(), deflate);
   const r = ok(await parseImport([{ name: filename, bytes, modified: 0 }], inflate));
   expect(r.notes).toEqual([
-    { title: "Shopping", text: "- milk\n", created: notes[0].created, updated: notes[0].updated },
-    { title: "", text: "# Plan\n", created: 5000, updated: 7000 },
+    {
+      title: "Shopping",
+      text: "- milk\n",
+      created: notes[0].created,
+      updated: notes[0].updated,
+      pinned: false,
+    },
+    { title: "", text: "# Plan\n", created: 5000, updated: 7000, pinned: true },
   ]);
   expect(r.skipped).toBe(0);
   expect(r.loose).toBe(0);
@@ -182,6 +192,7 @@ const shoppingManifest = (
       title: "Shopping",
       created: "2026-11-02T08:00:00.000Z",
       updated: "2026-12-01T17:12:40.000Z",
+      pinned: false,
       ...item,
     },
   ],
@@ -200,17 +211,35 @@ test("a .md the manifest does not list is imported as a loose file", async () =>
   ]);
   const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
   expect(r.notes.map((n) => n.title)).toEqual(["Shopping", "Loose"]);
-  expect(r.notes[1]).toEqual({ title: "Loose", text: "loose", created: +when, updated: +when });
+  expect(r.notes[1]).toEqual({
+    title: "Loose",
+    text: "loose",
+    created: +when,
+    updated: +when,
+    pinned: false,
+  });
   expect(r.loose).toBe(1);
   expect(r.skipped).toBe(1);
 });
 
 test("a manifest of another version is a named problem", async () => {
-  const zip = await manifestZip(shoppingManifest({ version: 2 }));
+  const zip = await manifestZip(shoppingManifest({ version: 3 }));
   const p = problems(await parseImport([asFile("b.zip", zip)], inflate));
   expect(p).toHaveLength(1);
   expect(p[0]).toContain("b.zip");
-  expect(p[0]).toContain("version 2");
+  expect(p[0]).toContain("version 3, from a newer version");
+});
+
+test("a version 1 manifest has no pins: its notes come in unpinned", async () => {
+  const zip = await manifestZip(shoppingManifest({ version: 1 }, { pinned: undefined }));
+  const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(r.notes.map((n) => [n.title, n.pinned])).toEqual([["Shopping", false]]);
+});
+
+test("a version 2 manifest must say whether each note is pinned", async () => {
+  const zip = await manifestZip(shoppingManifest({}, { pinned: "yes" }));
+  const p = problems(await parseImport([asFile("b.zip", zip)], inflate));
+  expect(p).toEqual(["“b.zip”: notes.json: “Shopping.md” does not say whether it is pinned."]);
 });
 
 test("a manifest naming a missing file is a named problem", async () => {
@@ -243,7 +272,9 @@ test("a manifest that is not well formed is a named problem", async () => {
 test("a notes.json of another format is an ordinary file in an ordinary zip", async () => {
   const zip = await manifestZip({ format: "something-else", notes: [] });
   const r = ok(await parseImport([asFile("b.zip", zip)], inflate));
-  expect(r.notes).toEqual([{ title: "Shopping", text: "milk", created: +when, updated: +when }]);
+  expect(r.notes).toEqual([
+    { title: "Shopping", text: "milk", created: +when, updated: +when, pinned: false },
+  ]);
   expect(r.skipped).toBe(1);
   expect(r.loose).toBe(0);
 });
@@ -290,7 +321,9 @@ test("entries Import does not read cannot refuse the zip", async () => {
     patch(24, 200 * 1024 * 1024, 4), // declared 200 MB
   ]) {
     const r = ok(await parseImport([asFile("mixed.zip", zip)], null));
-    expect(r.notes).toEqual([{ title: "Note", text: "n", created: +when, updated: +when }]);
+    expect(r.notes).toEqual([
+      { title: "Note", text: "n", created: +when, updated: +when, pinned: false },
+    ]);
     expect(r.skipped).toBe(1);
   }
 });
@@ -314,7 +347,7 @@ test("decodeText: strict UTF-8, BOM dropped, line ends to \\n", () => {
 test("a loose .txt takes its title from its name and its dates from modified", async () => {
   const r = ok(await parseImport([asFile("dir/Groceries list.txt", utf8("eggs\r\n"), 1234)], null));
   expect(r.notes).toEqual([
-    { title: "Groceries list", text: "eggs\n", created: 1234, updated: 1234 },
+    { title: "Groceries list", text: "eggs\n", created: 1234, updated: 1234, pinned: false },
   ]);
 });
 
@@ -352,8 +385,8 @@ test("zip entries at any depth take the base name as the title", async () => {
   );
   const r = ok(await parseImport([asFile("plain.zip", zip)], inflate));
   expect(r.notes).toEqual([
-    { title: "Note", text: "n", created: +when, updated: +when },
-    { title: "Win", text: "w", created: +when, updated: +when },
+    { title: "Note", text: "n", created: +when, updated: +when, pinned: false },
+    { title: "Win", text: "w", created: +when, updated: +when, pinned: false },
   ]);
   expect(r.skipped).toBe(2);
   expect(r.loose).toBe(0);
@@ -366,6 +399,7 @@ test("a note over 10 MB comes back from Export all", async () => {
     created: 0,
     updated: 0,
     rev: 1,
+    pinned: false,
     text: "a".repeat(MAX_FILE + 1),
   };
   const { filename, bytes } = await exportAll([big], new Date(), null);

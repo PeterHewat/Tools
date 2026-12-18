@@ -6,6 +6,8 @@ export interface NoteRecord {
   created: number;
   updated: number;
   rev: number;
+  /** Listed above the other notes, whatever the sort. */
+  pinned: boolean;
 }
 
 /** The note pane's view on a wide screen. */

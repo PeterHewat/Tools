@@ -141,21 +141,21 @@ export function displayTitle(note: { title: string; text: string }): {
   return { text: "Untitled", fallback: true };
 }
 
+/** The notes in `sort` order, pinned notes first. */
 export function sortNotes<
-  T extends { title: string; text: string; created: number; updated: number },
+  T extends { title: string; text: string; created: number; updated: number; pinned: boolean },
 >(notes: readonly T[], sort: Sort): T[] {
-  const out = [...notes];
-  if (sort === "changed") out.sort((a, b) => b.updated - a.updated);
-  else if (sort === "created") out.sort((a, b) => b.created - a.created);
-  else {
-    out.sort((a, b) =>
-      displayTitle(a).text.localeCompare(displayTitle(b).text, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      })
-    );
-  }
-  return out;
+  const order: (a: T, b: T) => number =
+    sort === "changed"
+      ? (a, b) => b.updated - a.updated
+      : sort === "created"
+        ? (a, b) => b.created - a.created
+        : (a, b) =>
+            displayTitle(a).text.localeCompare(displayTitle(b).text, undefined, {
+              numeric: true,
+              sensitivity: "base",
+            });
+  return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || order(a, b));
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

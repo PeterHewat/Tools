@@ -171,6 +171,13 @@ body.dragging::after {
   line-height: 22px;
 }
 
+.notes-row-pin {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 .notes-row-snippet {
   grid-column: 1 / -1;
   min-height: 1.5em;

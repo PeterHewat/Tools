@@ -11,6 +11,7 @@ const note = (id: string, text = "x"): NoteRecord => ({
   created: 1,
   updated: 2,
   rev: 1,
+  pinned: false,
 });
 
 beforeEach(clearNotes);
@@ -27,9 +28,9 @@ describe("deleteNote", () => {
   });
 
   test("a note it cannot read (a newer format) is refused and left stored", async () => {
-    const newer = { v: 2, note: { ...note("a"), extra: true } };
+    const newer = { v: 3, note: { ...note("a"), extra: true } };
     stored().set("a", newer);
-    await expect(deleteNote("a")).rejects.toThrow("format version 2");
+    await expect(deleteNote("a")).rejects.toThrow("format version 3");
     await Bun.sleep(5);
     expect(stored().get("a")).toEqual(newer);
     const loaded = await loadNotes();

@@ -9,6 +9,7 @@ const note = (id: string, rev = 1): NoteRecord => ({
   created: 1,
   updated: 2,
   rev,
+  pinned: false,
 });
 const { rev: _, ...mine } = note("a");
 
@@ -21,7 +22,7 @@ describe("decodeRecords", () => {
     expect(decodeRecords([])).toEqual({ ok: true, notes: [] });
   });
   test("wrong and missing versions fail closed, naming the record", () => {
-    const records = [encodeRecord(note("a")), { v: 2, note: note("b") }, { note: note("c") }];
+    const records = [encodeRecord(note("a")), { v: 3, note: note("b") }, { note: note("c") }];
     const d = decodeRecords(records);
     expect(d.ok).toBe(false);
     if (d.ok) return;
@@ -29,6 +30,19 @@ describe("decodeRecords", () => {
     expect(d.problems[0]).toContain("record 2");
     expect(d.problems[1]).toContain("record 3");
     expect(d.records).toEqual(records);
+  });
+  test("a version 1 record has no pin: read as not pinned", () => {
+    const { pinned: _p, ...old } = note("a");
+    expect(decodeRecords([{ v: 1, note: { ...old, pinned: true } }])).toEqual({
+      ok: true,
+      notes: [note("a")],
+    });
+  });
+  test("a version 2 record must say whether it is pinned", () => {
+    const { pinned: _p, ...old } = note("a");
+    expect(decodeRecords([{ v: 2, note: old }]).ok).toBe(false);
+    const pinned = { ...note("a"), pinned: true };
+    expect(decodeRecords([encodeRecord(pinned)])).toEqual({ ok: true, notes: [pinned] });
   });
   test("a malformed note fails closed", () => {
     const d = decodeRecords([{ v: STORED_VERSION, note: { id: "x" } }, null]);

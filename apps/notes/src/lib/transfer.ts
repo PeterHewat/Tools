@@ -3,11 +3,12 @@
  *
  * Export all is a zip of one `.md` per note, exactly its text, and `notes.json` beside them:
  *
- *   { "format": "tools-notes", "version": 1, "exported": "<ISO time>",
- *     "notes": [{ "file": "Shopping.md", "title": "Shopping", "created": "<ISO>", "updated": "<ISO>" }] }
+ *   { "format": "tools-notes", "version": 2, "exported": "<ISO time>",
+ *     "notes": [{ "file": "Shopping.md", "title": "Shopping", "created": "<ISO>", "updated": "<ISO>",
+ *                 "pinned": false }] }
  *
- * Import takes `.md`, `.markdown` and `.txt` files and zips. A zip with a manifest of this format
- * restores titles and dates; anything else takes its title from its name and both dates from its
+ * Version 1 had no `pinned`. Import takes `.md`, `.markdown` and `.txt` files and zips. A zip
+ * with a manifest of this format restores titles, dates and pins; anything else takes its title from its name and both dates from its
  * last-modified time. It checks everything before adding anything and names every problem.
  */
 import { displayTitle } from "./search.js";
@@ -15,7 +16,7 @@ import type { NoteRecord } from "./types.js";
 import { readZip, writeZip, type Deflate, type Inflate, type ZipEntry } from "./zip.js";
 
 export const FILE_FORMAT = "tools-notes";
-export const FILE_VERSION = 1;
+export const FILE_VERSION = 2;
 export const MANIFEST = "notes.json";
 /** The largest text file Import takes. */
 export const MAX_FILE = 10 * 1024 * 1024;
@@ -120,6 +121,7 @@ export async function exportAll(
       title: n.title,
       created: new Date(n.created).toISOString(),
       updated: new Date(n.updated).toISOString(),
+      pinned: n.pinned,
     })),
   };
   const bytes = await writeZip(
@@ -161,6 +163,7 @@ export interface NewNote {
   text: string;
   created: number;
   updated: number;
+  pinned: boolean;
 }
 
 export type ImportResult =
@@ -210,6 +213,7 @@ interface ManifestNote {
   title: string;
   created: number;
   updated: number;
+  pinned: boolean;
 }
 
 type Manifest = { ok: true; notes: ManifestNote[] } | { ok: false; problems: string[] } | null;
@@ -228,7 +232,7 @@ function readManifest(entry: ZipEntry): Manifest {
   const m = value as Record<string, unknown>;
   if (m.format !== FILE_FORMAT) return null;
   const fail = (problem: string): Manifest => ({ ok: false, problems: [problem] });
-  if (m.version !== FILE_VERSION)
+  if (m.version !== 1 && m.version !== FILE_VERSION)
     return fail(
       typeof m.version === "number" && m.version > FILE_VERSION
         ? `${MANIFEST} is version ${m.version}, from a newer version of Notes.`
@@ -253,7 +257,11 @@ function readManifest(entry: ZipEntry): Manifest {
     const updated = typeof n.updated === "string" ? Date.parse(n.updated) : NaN;
     if (Number.isNaN(created)) problems.push(`${where} has no valid created date.`);
     if (Number.isNaN(updated)) problems.push(`${where} has no valid updated date.`);
-    if (typeof n.title === "string") notes.push({ file: n.file, title: n.title, created, updated });
+    // Version 1 had no pins.
+    if (m.version !== 1 && typeof n.pinned !== "boolean")
+      problems.push(`${where} does not say whether it is pinned.`);
+    if (typeof n.title === "string")
+      notes.push({ file: n.file, title: n.title, created, updated, pinned: n.pinned === true });
   });
   return problems.length ? { ok: false, problems } : { ok: true, notes };
 }
@@ -283,11 +291,12 @@ function readZipNotes(
     title: string,
     created: number,
     updated: number,
-    limit = MAX_FILE
+    limit = MAX_FILE,
+    pinned = false
   ) => {
     const r = readText(entry.data, limit);
     if ("problem" in r) out.problems.push(`${quote(entry.name)} ${r.problem}.`);
-    else out.notes.push({ title, text: r.text, created, updated });
+    else out.notes.push({ title, text: r.text, created, updated, pinned });
   };
 
   const manifestEntry = entries.find((e) => e.name === MANIFEST);
@@ -305,7 +314,7 @@ function readZipNotes(
             ? `${MANIFEST} lists ${quote(n.file)}, which is not a Markdown or text file.`
             : `${MANIFEST} lists ${quote(n.file)}, which is not in the zip.`
         );
-      else fromEntry(entry, cutTitle(n.title), n.created, n.updated, MAX_BACKUP);
+      else fromEntry(entry, cutTitle(n.title), n.created, n.updated, MAX_BACKUP, n.pinned);
       listed.add(n.file);
     }
   }
@@ -365,6 +374,7 @@ export async function parseImport(
           text: r.text,
           created: file.modified,
           updated: file.modified,
+          pinned: false,
         });
     } else skipped++;
   }

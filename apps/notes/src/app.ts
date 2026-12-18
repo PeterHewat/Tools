@@ -107,6 +107,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
       copyMarkdown: () => void files.copyMarkdown(),
       copyFormatted: () => void files.copyFormatted(),
       remove: () => void session.deleteOpen(),
+      pin: () => void session.pin(!session.current()?.pinned),
     },
     images: () => state.prefs.images,
     keys: [{ key: "Escape", run: () => pane.closeFind() || pane.clearMarks() }],
@@ -127,6 +128,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
     );
 
   function renderList() {
+    pane.setPinned(session.current()?.pinned ?? false);
     list.render({
       notes: shown(),
       openId: session.openId,
@@ -478,6 +480,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
   newButton.disabled = !storage;
   // Without a store there is nothing to delete from; the note stays until the tab closes.
   byId<HTMLButtonElement>("delete-item").hidden = !storage;
+  byId<HTMLButtonElement>("pin-item").hidden = !storage;
   if (!storage)
     bars.set("storage", noStorageMessage(storageError), [
       { label: "Download .md", icon: "export", run: () => files.downloadNote() },
