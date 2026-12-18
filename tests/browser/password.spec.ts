@@ -410,6 +410,59 @@ test("Copy puts one result on the clipboard, or selects it when refused", async 
   );
 });
 
+test("Hide results shows dots until a row's eye; Copy still copies the result", async ({
+  page,
+}) => {
+  await fakeClipboard(page);
+  await page.goto("/Tools/password/");
+  const shown = await values(page);
+  await page.locator("#settings-button").click();
+  await page.locator("#hide").click();
+  await page.keyboard.press("Escape");
+  const rows = page.locator("#results .password-item");
+  const first = rows.first();
+  const value = first.locator(".password-value");
+  // The same results, each the same dots whatever its length, read as "Hidden".
+  await expect(page.locator("#results .password-value[data-hidden]")).toHaveCount(5);
+  await expect(value.locator("[aria-hidden]")).toHaveText("•".repeat(12));
+  await expect(value).toHaveText(`${"•".repeat(12)}Hidden`);
+  await expect(first.locator(".password-spell-button")).toBeDisabled();
+
+  await first.getByRole("button", { name: "Copy result 1" }).click();
+  expect(await page.evaluate(() => (window as Copied).copied)).toBe(shown[0]);
+
+  const eye = first.getByRole("button", { name: "Show result 1" });
+  await eye.click();
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+  await expect(value).toHaveText(shown[0]);
+  await expect(rows.nth(1).locator(".password-value[data-hidden]")).toHaveCount(1);
+  await first.locator(".password-spell-button").click();
+  await expect(first.locator(".password-spell")).toBeVisible();
+  await eye.click();
+  await expect(value).toHaveText(`${"•".repeat(12)}Hidden`);
+  await expect(first.locator(".password-spell")).toBeHidden();
+
+  // A refused copy of a hidden result selects nothing.
+  await page.evaluate(() => ((window as Copied).refuseCopy = true));
+  await first.getByRole("button", { name: "Copy result 1" }).click();
+  await expect(first.locator(".password-row-message")).toHaveText(
+    "Copy blocked: show it to select it."
+  );
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
+
+  // New results come hidden, the roll included; the setting is kept.
+  await eye.click();
+  await page.locator("#generate").click();
+  await expect(page.locator("#results-status")).toHaveText("5 new passwords");
+  await expect(page.locator("#results .password-value[data-hidden]")).toHaveCount(5);
+  await page.reload();
+  await expect(page.locator("#results .password-value[data-hidden]")).toHaveCount(5);
+  await page.locator("#settings-button").click();
+  await page.locator("#hide").click();
+  await expect(page.locator("#results .password-value[data-hidden]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show result 1" })).toHaveCount(0);
+});
+
 test("a reload shows the mode last used from the first paint", async ({ page }) => {
   await page.goto("/Tools/password/");
   await page.locator('[data-mode="pin"]').click();
@@ -499,7 +552,10 @@ test("Password has no automated WCAG A/AA violations in either theme", async ({ 
   await scan("PIN");
   await page.locator("#settings-button").click();
   await scan("Settings");
+  await page.locator("#hide").click();
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Show result 2" }).click();
+  await scan("PINs hidden, one shown");
   await page.locator("#help-toggle").click();
   await scan("Help");
   await page.setViewportSize({ width: 320, height: 800 });

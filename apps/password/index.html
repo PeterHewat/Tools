@@ -93,6 +93,17 @@
               aria-label="Colour characters"
             ></button>
           </div>
+          <div class="ui-menu-row">
+            <span>Hide results</span>
+            <button
+              type="button"
+              class="ui-switch"
+              id="hide"
+              role="switch"
+              aria-checked="false"
+              aria-label="Hide results"
+            ></button>
+          </div>
         </div>
       </div>
     </header>
@@ -418,6 +429,11 @@
             Changing an option draws new results at once; <b>Generate</b> draws a fresh set. Each
             mode keeps its own options. Settings (the cog) choose how many results to show and
             whether digits and symbols are coloured.
+          </li>
+          <li>
+            <b>Hide results</b> (in Settings), for a screen others can see, shows each result as
+            dots, all the same length. Copy still copies it; the eye shows that one, until it is
+            pressed again or new results are drawn. Spell waits until it is shown.
           </li>
           <li>
             Copy puts a result on the clipboard; a click on it selects the whole of it.

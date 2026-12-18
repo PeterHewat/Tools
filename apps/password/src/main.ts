@@ -190,7 +190,11 @@ function roll(done: () => void): void {
   const heights = codes.map((code) => code.getBoundingClientRect().height);
   codes.forEach((code, i) => (code.style.height = `${heights[i]}px`));
   list.dataset.rolling = "";
-  const show = (set: Result[]) => codes.forEach((code, i) => colourText(code, set[i].text));
+  // A hidden row's dots stay as they are.
+  const show = (set: Result[]) =>
+    codes.forEach((code, i) => {
+      if (!hidden(code)) colourText(code, set[i].text);
+    });
   const delays = rollDelays();
   let timer = 0;
   endRoll = () => {
@@ -213,6 +217,28 @@ function roll(done: () => void): void {
 // A press on a row stops the roll first, so Copy, Spell and a selection act on what is shown.
 const settleOnPress = () => endRoll();
 for (const type of ["pointerdown", "click"]) list.addEventListener(type, settleOnPress, true);
+
+/** What a hidden result shows: always this many dots, so its length is not given away. */
+const DOTS = "•".repeat(12);
+
+const hidden = (code: HTMLElement) => code.dataset.hidden !== undefined;
+
+/** Hides a row's result behind the dots, or shows it again. */
+function showHidden(code: HTMLElement, text: string, hide: boolean): void {
+  if (hide) {
+    code.dataset.hidden = "";
+    const dots = document.createElement("span");
+    dots.setAttribute("aria-hidden", "true");
+    dots.textContent = DOTS;
+    const said = document.createElement("span");
+    said.className = "password-sr";
+    said.textContent = "Hidden";
+    code.replaceChildren(dots, said);
+  } else {
+    delete code.dataset.hidden;
+    colourText(code, text);
+  }
+}
 
 /** Digits and symbols in their own colours, letters as they are. */
 function colourText(code: HTMLElement, text: string): void {
@@ -251,7 +277,7 @@ function renderResults(): void {
       item.className = "password-item";
       const code = document.createElement("code");
       code.className = "password-value";
-      colourText(code, result.text);
+      showHidden(code, result.text, prefs.hide);
 
       const copy = document.createElement("button");
       copy.type = "button";
@@ -279,6 +305,27 @@ function renderResults(): void {
         })
       );
       spell.setAttribute("aria-controls", spelt.id);
+      spell.disabled = prefs.hide;
+
+      // With Hide results on: shows this row's result, or hides it again.
+      const eye = document.createElement("button");
+      eye.type = "button";
+      eye.className = "ui-btn ui-icon-btn toggle";
+      eye.setAttribute("aria-label", `Show result ${i + 1}`);
+      eye.title = "Show";
+      eye.append(iconSvg("eye"));
+      setPressed(eye, false);
+      eye.addEventListener("click", () => {
+        const show = hidden(code);
+        showHidden(code, result.text, !show);
+        setPressed(eye, show);
+        eye.title = show ? "Hide" : "Show";
+        spell.disabled = !show;
+        if (!show) {
+          spell.setAttribute("aria-expanded", "false");
+          spelt.hidden = true;
+        }
+      });
 
       const note = document.createElement("span");
       note.className = "password-row-message";
@@ -287,14 +334,20 @@ function renderResults(): void {
       let clearing = 0;
       copy.addEventListener("click", async () => {
         const copied = await copyText(result.text, copy);
-        if (!copied) getSelection()?.selectAllChildren(code);
+        // The dots are not the result: a hidden one is not selected for copying by hand.
+        const selectable = !hidden(code);
+        if (!copied && selectable) getSelection()?.selectAllChildren(code);
         // Cleared, then written a moment later, so a second copy is announced again.
         note.textContent = "";
         setTimeout(() => {
           note.dataset.error = String(!copied);
           // What went wrong stays to be read, so it takes its own line, off the text.
           (copied ? actions : item).append(note);
-          note.textContent = copied ? "Copied" : "Copy blocked: the text is selected.";
+          note.textContent = copied
+            ? "Copied"
+            : selectable
+              ? "Copy blocked: the text is selected."
+              : "Copy blocked: show it to select it.";
         }, 50);
         // Over the text beside it, so it does not stay: as long as the button's own flash.
         clearTimeout(clearing);
@@ -308,6 +361,7 @@ function renderResults(): void {
 
       const actions = document.createElement("div");
       actions.className = "password-actions";
+      if (prefs.hide) actions.append(eye);
       actions.append(copy, spell, note);
       item.append(code, actions, spelt);
       return item;
@@ -570,8 +624,18 @@ bindSwitch(colour, (on) => {
   save();
   // Only how the results look changes: the same results, an open Spell and a row's message kept.
   list.querySelectorAll<HTMLElement>(".password-value").forEach((code, i) => {
-    colourText(code, results[i].text);
+    if (!hidden(code)) colourText(code, results[i].text);
   });
+});
+
+const hide = byId("hide");
+setOn(hide, prefs.hide);
+bindSwitch(hide, (on) => {
+  prefs.hide = on;
+  save();
+  // The same results, every row hidden or every row shown.
+  endRoll();
+  renderResults();
 });
 
 // ---------- First paint ----------

@@ -41,6 +41,8 @@ export interface Prefs {
   pinLength: number;
   count: Count;
   colour: boolean;
+  /** Results shown as dots until a row's eye is pressed, for screens others can see. */
+  hide: boolean;
 }
 
 export const DEFAULT_PREFS: Readonly<Prefs> = {
@@ -60,6 +62,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   pinLength: 6,
   count: 5,
   colour: true,
+  hide: false,
 };
 
 /** An integer clamped to `limit`, or undefined when `value` is not a number. */
@@ -93,6 +96,7 @@ export function parsePrefs(raw: unknown): Prefs {
     pinLength: clampInt(s.pinLength, LIMITS.pinLength) ?? d.pinLength,
     count: COUNTS.find((c) => c === s.count) ?? d.count,
     colour: bool("colour"),
+    hide: bool("hide"),
   };
   // Settings that leave nothing to draw from start again from the four sets' defaults.
   if (!chosenSets(prefs).length) {

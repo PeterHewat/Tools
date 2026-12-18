@@ -170,6 +170,15 @@ reads item by item, each item drawn as a small box. A password or PIN is spelt c
 character ("capital A, b, seven, hash"); a passphrase word by word ("Correct, hyphen, horse, seven,
 …"). Spell is a toggle with `aria-expanded`, closed by default, and closes when the results change.
 
+**Hide results** (Settings, default off) is for a screen others can see. Each result shows as
+twelve dots whatever its length, muted and not selectable, with a visually hidden "Hidden" for a
+screen reader. Copy still copies the result; a refused copy selects nothing and says "Copy
+blocked: show it to select it." Each row gains an eye button (`aria-pressed`, "Show result 2")
+that shows that row's result, coloured as usual, until it is pressed again or new results are
+drawn; Spell is disabled while its row is hidden and closes when the row hides again. The roll
+leaves hidden rows' dots in place, so nothing flashes by. Turning the switch on or off redraws
+the rows for the same results, every row hidden or every row shown.
+
 The results list is not a live region: generating does not read every password aloud. Instead
 Generate announces "5 new passwords" (or passphrases, PINs) in the results' status element,
 visually hidden, written once the roll stops, a moment after it is cleared, so a second press is announced again. An
@@ -204,6 +213,7 @@ type, and clamped to the limits above:
 | `pinLength`                        | integer 4–12                              | 6          |
 | `count`                            | 1 \| 5 \| 10                              | 5          |
 | `colour`                           | boolean                                   | true       |
+| `hide`                             | boolean                                   | false      |
 
 If no set reads as chosen, the four set switches return to their defaults. The Help dock's open
 state is kept per tab by `bindDock`. Nothing else is stored: results live only in the page's
@@ -408,6 +418,5 @@ the network); checking a typed password's strength; other languages' word lists;
 
 - A custom alphabet mode (any characters, with the same exact entropy).
 - Random capitalisation of a passphrase word, counted in bits.
-- A hide-results switch for screens others can see.
 - A typed-password estimate, if a small, honest model turns up and its size is measured.
 - A per-app opt-out of the page-view beacon. A site-wide decision, outside this app.
