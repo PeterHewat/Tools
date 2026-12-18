@@ -109,7 +109,8 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
       remove: () => void session.deleteOpen(),
     },
     images: () => state.prefs.images,
-    keys: [{ key: "Escape", run: () => pane.clearMarks() }],
+    keys: [{ key: "Escape", run: () => pane.closeFind() || pane.clearMarks() }],
+    showText: () => (layout() === "phone" ? setPhoneView("edit") : setView("edit")),
   });
 
   function setPrefs(change: Partial<Prefs>) {

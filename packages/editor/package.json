@@ -7,6 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./diff": "./src/diff.ts",
+    "./find": "./src/find.ts",
+    "./find.css": "./find.css",
     "./markdown": "./src/markdown.ts"
   },
   "scripts": {

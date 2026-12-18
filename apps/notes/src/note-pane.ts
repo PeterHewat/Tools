@@ -4,6 +4,7 @@
  * does; saving, and what a menu item does, are the app's (`app.ts`).
  */
 import { createEditor, type Editor, type EditorKey } from "@tools/editor";
+import { bindFind, type Find } from "@tools/editor/find";
 import { markdownLanguage } from "@tools/editor/markdown";
 import { bindMenu, bindOneLine, byId, composing } from "@tools/ui";
 import { countLine } from "./lib/page.js";
@@ -45,6 +46,8 @@ export interface NotePaneOptions {
   images(): boolean;
   /** Keys tried before the editor's own. */
   keys: readonly EditorKey[];
+  /** Find opened over the preview alone: show the text, which find searches and edits. */
+  showText(): void;
 }
 
 export interface NotePane {
@@ -62,6 +65,8 @@ export interface NotePane {
   say(message: string): void;
   /** Hides the note's parts when no note is open. */
   setOpen(open: boolean): void;
+  /** Closes find and its marks; false when it was not open. */
+  closeFind(): boolean;
   setView(view: View): void;
   /** The editor's accessible name follows the title. */
   updateLabel(): void;
@@ -105,6 +110,9 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   let lastRender = 0;
   let frame = 0;
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the notes opened, so find searches a newly opened note afresh. */
+  let opened = 0;
+  let find: Find | undefined;
 
   const previewShown = () => view !== "edit";
 
@@ -126,6 +134,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
     placeholder: "Write in Markdown",
     keys: options.keys,
     onChange: () => {
+      find?.changed();
       if (opening) return;
       settleSoon();
       options.onText();
@@ -138,6 +147,22 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       });
     },
   });
+
+  find = bindFind(
+    [editor],
+    () => ({ editor, text: editor.text, mode: `note ${opened}`, editable: true }),
+    {
+      // With no note open, Ctrl+F is the browser's.
+      enabled: () => !head.hidden,
+      onOpen: () => {
+        if (view === "preview") options.showText();
+      },
+      // Find's marks went with it; the search's are not put back.
+      onClose: () => {
+        marked = false;
+      },
+    }
+  );
 
   function renderNow(still = false) {
     clearTimeout(timer);
@@ -202,6 +227,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   item("copy-item", () => options.menu.copyMarkdown());
   item("copy-formatted-item", () => options.menu.copyFormatted());
   item("delete-item", () => options.menu.remove());
+  item("find-item", () => find!.show());
   // Copy formatted needs ClipboardItem; without it the item is not offered.
   byId("copy-formatted-item").hidden = typeof ClipboardItem === "undefined";
 
@@ -238,6 +264,8 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       }
       editor.setMarks([]);
       marked = false;
+      opened++;
+      find!.viewChanged();
       updateLabel();
       // Another note's render time says nothing about this one's.
       lastRender = 0;
@@ -260,6 +288,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
           opening = false;
         }
         settleSoon();
+        find!.refresh();
       }
     },
     say(message) {
@@ -268,6 +297,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       noteTimer = setTimeout(() => (note.textContent = ""), 4000);
     },
     setOpen(open) {
+      if (!open) find!.close();
       none.hidden = open;
       head.hidden = !open;
       body.hidden = !open;
@@ -291,8 +321,14 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       const first = ranges[0];
       if (first) editor.select(first.from, first.to, { scroll: "center" });
     },
+    closeFind() {
+      if (!find!.open) return false;
+      find!.close();
+      return true;
+    },
     clearMarks() {
-      if (!marked) return false;
+      // While find is open the marks are its own.
+      if (!marked || find!.open) return false;
       editor.setMarks([]);
       marked = false;
       return true;

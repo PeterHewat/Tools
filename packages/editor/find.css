@@ -1,0 +1,67 @@
+/* The find bar (`@tools/editor/find`): under the header or above the text, find on one row and
+   replace on a second where the text can be edited. Each row stays one line at any width: the
+   fields give way first, down to a few characters. */
+.findbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.find-row[hidden] {
+  display: none;
+}
+
+/* "Aa": match case, the way code editors show it; the size of the icon buttons beside it. */
+.findbar .case-toggle {
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.find-input {
+  height: var(--ui-control);
+  font-size: var(--ui-control-font);
+  flex: 1 1 0;
+  min-width: 4rem;
+}
+
+.find-row > .ui-btn,
+.find-steps {
+  flex: none;
+}
+
+.findbar.no-match #find-input {
+  border-color: var(--danger);
+}
+
+.find-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .findbar {
+    padding-inline: 8px;
+  }
+
+  .find-row {
+    gap: 4px;
+  }
+
+  .find-count {
+    font-size: 0.78rem;
+  }
+}

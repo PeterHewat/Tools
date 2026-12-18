@@ -1,5 +1,6 @@
 /* Notes's own layout. Tokens and controls come from @tools/ui/base.css. */
 @import "@tools/ui/base.css";
+@import "@tools/editor/find.css";
 
 /* The page is the notes: the header on top, the list and the note filling what is left, the bar
    under them when it has something to say. */
@@ -261,6 +262,11 @@ body.dragging::after {
 .notes-title::placeholder {
   color: var(--muted);
   font-weight: 400;
+}
+
+/* Find and replace, between the title row and the text. */
+.notes-pane .findbar {
+  flex: none;
 }
 
 .notes-body {

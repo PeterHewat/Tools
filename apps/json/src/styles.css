@@ -1,5 +1,6 @@
 /* JSON's own layout. Tokens and controls come from @tools/ui/base.css. */
 @import "@tools/ui/base.css";
+@import "@tools/editor/find.css";
 
 /* The page is the editor: header on top, then the tool filling every pixel left. */
 body {
@@ -93,58 +94,6 @@ body {
   background: var(--bg);
   color: var(--muted);
   text-align: center;
-}
-
-/* Find: a bar under the header, and marks drawn in the coloured layer. One line at any width:
-   the field gives way first, down to a few characters. */
-.findbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-top: 0;
-  border-bottom: 1px solid var(--border);
-}
-
-/* "Aa": match case, the way code editors show it; the size of the icon buttons beside it. */
-.findbar .case-toggle {
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  font-weight: 600;
-}
-
-.find-input {
-  height: var(--ui-control);
-  font-size: var(--ui-control-font);
-  flex: 1 1 0;
-  min-width: 4rem;
-}
-
-.findbar > .ui-btn,
-.find-steps {
-  flex: none;
-}
-
-.findbar.no-match .find-input {
-  border-color: var(--danger);
-}
-
-.find-count {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-@media (max-width: 480px) {
-  .findbar {
-    gap: 4px;
-    padding-inline: 8px;
-  }
-
-  .find-count {
-    font-size: 0.78rem;
-  }
 }
 
 .text-area {

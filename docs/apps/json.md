@@ -15,7 +15,7 @@ that is not UTF-8 is refused rather than opened with characters replaced.
 
 Format and Minify keep numbers and strings as written. Fix appears when the text is almost JSON —
 comments, trailing commas, single quotes, unquoted keys, NaN, Python's True / None — and corrects
-those places. An error is underlined where it is. Find searches the view shown. Settings hold the
+those places. An error is underlined where it is. Find searches the view shown, and in the JSON view replaces: one match at a time or all at once, as one undo step. Settings hold the
 indent, key sorting, syntax colours, the status-bar path, and whether a string that holds JSON is
 turned into real JSON.
 
@@ -42,8 +42,7 @@ the test: every document it writes must read back to the same JSON.
 
 ### Editing
 
-- **Replace** in the find bar, with a regex option: the one everyday editor feature the app lacks.
-  CodeMirror's search query does the matching; the app's own bar stays.
+- **Regex** in the find bar, beside Match case.
 - **Check against a JSON Schema**: pick or paste a schema (the app already writes them) and see
   every problem underlined in place and listed, through `@codemirror/lint`.
 - **Complete keys** as you type, from a schema, or from the keys the document already uses at that
