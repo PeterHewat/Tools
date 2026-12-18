@@ -16,9 +16,15 @@ test("fields of the wrong type read as their defaults", () => {
     separator: "/",
     count: 3,
     colour: null,
+    hide: 1,
     words: Number.NaN,
   });
   expect(prefs).toEqual(DEFAULT_PREFS);
+});
+
+test("settings kept before Hide results read it as off", () => {
+  const { hide: _hide, ...before } = DEFAULT_PREFS;
+  expect(parsePrefs({ ...before, colour: false }).hide).toBe(false);
 });
 
 test("words run together are a separator of their own", () => {
@@ -43,6 +49,7 @@ test("good values are kept", () => {
     capitalise: true,
     count: 10,
     colour: false,
+    hide: true,
   };
   expect(parsePrefs(stored)).toEqual(stored as typeof DEFAULT_PREFS);
 });
