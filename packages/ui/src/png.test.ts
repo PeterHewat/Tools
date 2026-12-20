@@ -83,8 +83,9 @@ describe("palette PNG", () => {
     ]).flat();
     const png = chunks(join(await encodePng(300, 1, new Uint8Array(px))));
     expect(png.get("IHDR")![9]).toBe(6);
-    expect([...inflateSync(png.get("IDAT")!).subarray(0, 9)]).toEqual([
-      0, 0, 0, 0, 0, 1, 0, 0, 255,
-    ]);
+    const raw = inflateSync(png.get("IDAT")!);
+    // One row: filter 0 (none) and 2 (up) write the same pixels; whichever deflate packs smaller wins.
+    expect(raw[0] === 0 || raw[0] === 2).toBe(true);
+    expect([...raw.subarray(1, 9)]).toEqual([0, 0, 0, 0, 1, 0, 0, 255]);
   });
 });

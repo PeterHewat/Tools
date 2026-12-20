@@ -85,7 +85,7 @@ function normalize(destination: string): string {
 }
 
 // ASCII controls anywhere; whitespace is only refused before the scheme's colon (below).
-// oxlint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 function parse(s: string): URL | null {

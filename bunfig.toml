@@ -3,3 +3,26 @@
 printWidth = 100
 trailingComma = "es5"
 ignorePatterns = ["bun.lock", "apps/*/public/**"]
+
+# Linting for `bun lint`. Defaults are ESLint and typescript-eslint recommended.
+[lint.rules]
+"no-unused-vars" = ["error", { argsIgnorePattern = "^_", varsIgnorePattern = "^_" }]
+"@typescript-eslint/no-explicit-any" = "error"
+"no-console" = "warn"
+
+[[lint.overrides]]
+files = ["scripts/**/*.ts", "**/*.config.ts", "**/*.config.js"]
+rules = { "no-console" = "off" }
+
+[[lint.overrides]]
+files = ["**/*.ts"]
+rules = { "no-restricted-imports" = [
+  "error",
+  { patterns = [
+    { group = ["@codemirror/*", "@lezer/*"], message = "Import from @tools/editor." },
+  ] },
+] }
+
+[[lint.overrides]]
+files = ["packages/editor/**"]
+rules = { "no-restricted-imports" = "off" }
