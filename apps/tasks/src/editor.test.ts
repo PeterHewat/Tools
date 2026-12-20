@@ -52,8 +52,7 @@ function hooks(setTags: EditorHooks["setTags"]): EditorHooks {
 test("two tags added before the first save lands both stay", async () => {
   let project = projectOf([]);
   const pending: Array<() => void> = [];
-  let editor!: Editor;
-  editor = createEditor(
+  const editor = createEditor(
     task(),
     hooks(
       (_id, tags) =>
@@ -90,8 +89,7 @@ test("two tags added before the first save lands both stay", async () => {
 test("removing a tag while its save is in flight is what gets stored", async () => {
   let project = projectOf([]);
   const pending: Array<() => void> = [];
-  let editor!: Editor;
-  editor = createEditor(
+  const editor = createEditor(
     task(),
     hooks(
       (_id, tags) =>

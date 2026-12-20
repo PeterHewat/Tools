@@ -209,7 +209,8 @@ describe("structure and faults", () => {
         try {
           parseCertificate(flipped);
         } catch (error) {
-          if (!(error instanceof DerError)) throw new Error(`mask ${mask} byte ${i}: ${error}`);
+          if (!(error instanceof DerError))
+            throw new Error(`mask ${mask} byte ${i}: ${error}`, { cause: error });
         }
       }
     expect(() => parseCertificate(new Uint8Array([0x30, 0x00]))).toThrow(

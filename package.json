@@ -10,9 +10,9 @@
   },
   "license": "MIT",
   "private": true,
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": ">=26.0.0"
   },
   "type": "module",
@@ -23,7 +23,7 @@
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "build": "bun scripts/build-site.ts",
-    "lint": "oxlint",
+    "lint": "bun lint",
     "format": "bun fmt --check",
     "format:fix": "bun fmt",
     "typecheck": "bun check --no-script && bun run --filter '*' typecheck",
@@ -40,12 +40,11 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tools/ui": "workspace:*",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@zxing/library": "0.23.0",
     "jsqr": "1.4.0",
-    "oxlint": "^1.98.0",
     "vite": "^8.4.4"
   }
 }

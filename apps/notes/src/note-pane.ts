@@ -4,7 +4,7 @@
  * does; saving, and what a menu item does, are the app's (`app.ts`).
  */
 import { createEditor, type Editor, type EditorKey } from "@tools/editor";
-import { bindFind, type Find } from "@tools/editor/find";
+import { bindFind } from "@tools/editor/find";
 import { markdownLanguage } from "@tools/editor/markdown";
 import { bindMenu, bindOneLine, byId, composing } from "@tools/ui";
 import { countLine } from "./lib/page.js";
@@ -116,8 +116,6 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
   /** Counts the notes opened, so find searches a newly opened note afresh. */
   let opened = 0;
-  let find: Find | undefined;
-
   const previewShown = () => view !== "edit";
 
   const preview = createPreview({
@@ -138,7 +136,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
     placeholder: "Write in Markdown",
     keys: options.keys,
     onChange: () => {
-      find?.changed();
+      find.changed();
       if (opening) return;
       settleSoon();
       options.onText();
@@ -152,7 +150,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
     },
   });
 
-  find = bindFind(
+  const find = bindFind(
     [editor],
     () => ({ editor, text: editor.text, mode: `note ${opened}`, editable: true }),
     {
@@ -231,7 +229,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
   item("copy-item", () => options.menu.copyMarkdown());
   item("copy-formatted-item", () => options.menu.copyFormatted());
   item("delete-item", () => options.menu.remove());
-  item("find-item", () => find!.show());
+  item("find-item", () => find.show());
   item("pin-item", () => options.menu.pin());
   const pinLabel = byId("pin-label");
   // Copy formatted needs ClipboardItem; without it the item is not offered.
@@ -271,7 +269,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       editor.setMarks([]);
       marked = false;
       opened++;
-      find!.viewChanged();
+      find.viewChanged();
       updateLabel();
       // Another note's render time says nothing about this one's.
       lastRender = 0;
@@ -294,7 +292,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
           opening = false;
         }
         settleSoon();
-        find!.refresh();
+        find.refresh();
       }
     },
     say(message) {
@@ -303,7 +301,7 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       noteTimer = setTimeout(() => (note.textContent = ""), 4000);
     },
     setOpen(open) {
-      if (!open) find!.close();
+      if (!open) find.close();
       none.hidden = open;
       head.hidden = !open;
       body.hidden = !open;
@@ -331,13 +329,13 @@ export function createNotePane(options: NotePaneOptions): NotePane {
       pinLabel.textContent = pinned ? "Unpin" : "Pin to top";
     },
     closeFind() {
-      if (!find!.open) return false;
-      find!.close();
+      if (!find.open) return false;
+      find.close();
       return true;
     },
     clearMarks() {
       // While find is open the marks are its own.
-      if (!marked || find!.open) return false;
+      if (!marked || find.open) return false;
       editor.setMarks([]);
       marked = false;
       return true;

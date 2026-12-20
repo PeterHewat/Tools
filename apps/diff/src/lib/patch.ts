@@ -23,7 +23,7 @@ const ESCAPES: Record<string, string> = {
 };
 
 /** What git C-quotes in a file name: a quote, a backslash and the control characters. */
-// oxlint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex
 const QUOTED = /["\\\u0000-\u001f\u007f]/g;
 
 /**

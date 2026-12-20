@@ -66,8 +66,10 @@ function decodeValue(key: Known, raw: string): string {
     bytes = fromUrl(value);
   } catch (error) {
     const bad = /%(?![\da-f]{2})/i.exec(value);
-    if (!bad) throw new Error(`${key}: ${(error as Error).message}`);
-    throw new Error(`Bad percent-encoding in ${key}: ${value.slice(bad.index, bad.index + 3)}`);
+    if (!bad) throw new Error(`${key}: ${(error as Error).message}`, { cause: error });
+    throw new Error(`Bad percent-encoding in ${key}: ${value.slice(bad.index, bad.index + 3)}`, {
+      cause: error,
+    });
   }
   let text: string;
   try {
