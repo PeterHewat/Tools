@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { isPrecached, siteWorker } from "./site-worker.js";
 
 const file = (path: string, text = path) => ({ path, bytes: new TextEncoder().encode(text) });
-const precacheOf = (source: string): string[] =>
-  JSON.parse(/const PRECACHE = (.*);/.exec(source)![1]!) as string[];
+const precacheOf = (source: string) =>
+  JSON.parse(/const PRECACHE = (.*);/.exec(source)![1]!) as Record<string, string>;
 const versionOf = (source: string) => /const VERSION = "(\w+)";/.exec(source)![1];
 
 describe("site worker", () => {
@@ -18,13 +18,18 @@ describe("site worker", () => {
   ];
 
   test("precaches every app and the index, in one sorted list", () => {
-    expect(precacheOf(siteWorker(files))).toEqual([
+    expect(Object.keys(precacheOf(siteWorker(files)))).toEqual([
       "index.html",
       "json/index.html",
       "manifest.webmanifest",
       "svg/assets/app-1234.js",
       "svg/index.html",
     ]);
+  });
+
+  test("each file comes with the start of its SHA-256, to tell what a new build left unchanged", () => {
+    const { "index.html": digest } = precacheOf(siteWorker([file("index.html", "abc")]));
+    expect(digest).toBe("ba7816bf8f01cfea");
   });
 
   test("leaves out itself and the not-found page", () => {
