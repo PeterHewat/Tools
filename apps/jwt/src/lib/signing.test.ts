@@ -8,6 +8,7 @@ import {
   convertSecret,
   describeKey,
   generateKey,
+  isAlgorithm,
   isPrivateKey,
   JsonError,
   pairFormat,
@@ -32,6 +33,19 @@ async function generateExample(algorithm: SigningAlgorithm) {
   return { token, header, payload, key, publicKey, format };
 }
 
+test("Ed25519 is the name RFC 9864 gives EdDSA's one curve, and either reads the other's keys", async () => {
+  const { token, publicKey } = await generateExample("EdDSA");
+  const { input, signature } = inspectJwt(token);
+  expect(isAlgorithm("Ed25519")).toBe(true);
+  const newer = "Ed25519";
+  expect(await verifyInput(input, signature!, publicKey, "pem", newer)).toBe(true);
+  const pair = (await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.privateKey)), alg: "EdDSA" };
+  expect((await checkKey(JSON.stringify(jwk), "jwk", newer, "sign")).type).toBe("private");
+});
 for (const algorithm of ALGORITHMS) {
   test(
     algorithm + " signs, verifies and rejects tampering with public/private key separation",
@@ -40,7 +54,7 @@ for (const algorithm of ALGORITHMS) {
       const decoded = inspectJwt(example.token);
       expect(decoded.valid).toBe(true);
       const bits = algorithm.slice(-3);
-      const hash = algorithm === "EdDSA" ? null : "sha" + bits;
+      const hash = algorithm.startsWith("Ed") ? null : "sha" + bits;
       if (algorithm.startsWith("HS")) {
         expect(
           createHmac(hash!, secretBytes(example.key, example.format))

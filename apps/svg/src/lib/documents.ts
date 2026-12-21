@@ -101,7 +101,7 @@ function storageError(err: unknown): void {
   const message = err instanceof Error ? err.message : String(err);
   if (message === lastStorageError) return;
   lastStorageError = message;
-  window.alert(`Could not access browser storage: ${message}`);
+  void showProblems("Storage failed", `Could not access browser storage: ${message}`);
 }
 
 /** Waits for a storage call: its result, or undefined when it failed (the failure is shown). */
@@ -473,7 +473,7 @@ function showDocument(id: string, data: ProjectFile, version: number, quiet = fa
     const { version: _version, ...doc } = readProject(data);
     replaceDocument(doc);
   } catch (err) {
-    if (!quiet) window.alert(err instanceof Error ? err.message : String(err));
+    if (!quiet) void showProblems("Not opened", err instanceof Error ? err.message : String(err));
     return false;
   }
   // A document opens showing all of its artboard, whatever view it was last left in.
@@ -666,10 +666,14 @@ export async function importDocumentFiles(files: readonly File[]): Promise<void>
   const leftOut = incoming
     .filter((d) => d.skipped?.length)
     .map((d) => `${d.name}: ${listed(d.skipped!)}`);
-  const said: string[] = [];
-  if (problems.length) said.push(`Could not import:\n${problems.join("\n")}`);
-  if (leftOut.length) said.push(`Left out, as the app cannot hold them:\n${leftOut.join("\n")}`);
-  if (said.length) window.alert(said.join("\n\n"));
+  if (problems.length)
+    await showProblems("Not imported", "These files could not be read:", problems);
+  if (leftOut.length)
+    await showProblems(
+      "Imported in part",
+      "The app cannot hold these, so they were left out:",
+      leftOut
+    );
 }
 
 async function addDocuments(incoming: readonly ImportedDocument[]): Promise<void> {

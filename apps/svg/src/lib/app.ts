@@ -21,7 +21,7 @@ import { pushUndo, canUndo, canRedo, undo, redo, undoStepper } from "./undo.js";
 import { formatExportSvg } from "./svg-export.js";
 import { importSvgFile } from "./svg-import.js";
 import { pngSize } from "./png-export.js";
-import { fileBase, isSvgFile, listed } from "./document-files.js";
+import { fileBase, isSvgFile } from "./document-files.js";
 import { canJoin } from "./model.js";
 import {
   THEME_EVENT,
@@ -39,6 +39,7 @@ import {
   openColorPicker,
   renderPng,
   setColorSampler,
+  showProblems,
 } from "@tools/ui";
 import { canPickFromImages, pickFromImages } from "./eyedropper.js";
 import { initRulers, renderRulers } from "./rulers.js";
@@ -336,7 +337,7 @@ pngBtn.addEventListener("click", async () => {
     const png = await renderPng(formatExportSvg(getState(), true), width, height);
     downloadBlob(`${fileBase(currentDoc.name)}.png`, png);
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : String(err));
+    void showProblems("Not exported", err instanceof Error ? err.message : String(err));
   } finally {
     pngBtn.disabled = false;
   }
@@ -355,7 +356,7 @@ byId("btn-import-svg").addEventListener("click", async () => {
   try {
     imported = importSvgFile(await file.text());
   } catch (err) {
-    window.alert(`Could not import ${file.name}: ${err instanceof Error ? err.message : err}`);
+    void showProblems("Not imported", `${file.name}: ${err instanceof Error ? err.message : err}`);
     return;
   }
   const { artboard, background, elements, groupNames, skipped } = imported;
@@ -368,8 +369,10 @@ byId("btn-import-svg").addEventListener("click", async () => {
     background: background ?? s.background,
   }));
   if (skipped.length) {
-    window.alert(
-      `Imported ${file.name}, leaving out what the app cannot hold: ${listed(skipped)}.`
+    void showProblems(
+      "Imported in part",
+      `${file.name} has parts the app cannot hold, left out:`,
+      skipped
     );
   }
 });

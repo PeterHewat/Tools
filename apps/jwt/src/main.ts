@@ -464,7 +464,7 @@ async function verify(
     return {
       text: "Unsupported algorithm",
       state: "error",
-      note: `alg ${JSON.stringify(alg)} cannot be verified here: use HS, RS, PS, ES or EdDSA.`,
+      note: `alg ${JSON.stringify(alg)} cannot be verified here: use HS, RS, PS, ES, EdDSA or Ed25519.`,
     };
   if (inspection.header.object?.crit !== undefined || inspection.header.object?.b64 !== undefined)
     return {

@@ -18,6 +18,10 @@ scans the code. The trash button empties the fields of the type on show, and Und
 until something is typed. [Magnet](magnet.md) opens Codes on a magnet link, as plain text, so a phone's
 torrent client can scan it.
 
+Digits alone, or capitals with digits and a few signs, are written in QR's compact modes, so the
+code has fewer and larger modules. Other ASCII is written as plain bytes; only text beyond ASCII is
+marked as UTF-8, a mark some older scanners do not read.
+
 Colours, shapes, a logo and a frame change how a QR code looks. A barcode takes the colours only.
 Every colour has an opacity; a background at 0% is transparent. A logo can cover the middle, with
 error correction raised so the code can still scan. **Reset design** goes back to a plain code, with Undo until the design

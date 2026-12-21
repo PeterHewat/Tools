@@ -16,7 +16,8 @@ compact as it is pasted.
 
 HS256, HS384 and HS512 use a shared secret, as UTF-8 text, Base64url, Base64, hex or an oct JWK.
 Signing needs at least 32, 48 or 64 bytes. RS, PS, ES and EdDSA verify with the public key and sign
-with the private key, each as PEM or JWK. Generate key makes a fresh secret or key pair for the
+with the private key, each as PEM or JWK. `Ed25519` is RFC 9864's name for EdDSA on that curve; both
+names are read and written, and a key marked with either serves both. Generate key makes a fresh secret or key pair for the
 algorithm. Under each key a line says whether it fits the algorithm; its room is kept while it is empty, so
 the buttons below do not move under a press when the check comes in.
 

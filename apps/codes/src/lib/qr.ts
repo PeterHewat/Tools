@@ -56,16 +56,72 @@ export function capacity(version: number, level: Level): number {
     throw new Error("Invalid QR version or error correction level.");
   return rawWords(version) - ECC[level][version] * BLOCKS[level][version];
 }
-function codewords(bytes: Uint8Array, version: number, level: Level): number[] {
+/** The 45 characters of alphanumeric mode, each worth its place in the list. */
+const ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+
+/** A value and how many bits it is written in. */
+type Field = [value: number, bits: number];
+/** Content as a QR code carries it: everything but its length, whose own size is the version's. */
+interface Segment {
+  header: Field[];
+  /** How many characters (bytes, for text) there are. */
+  count: number;
+  /** Bits the count is written in, for versions 1–9, 10–26 and 27–40. */
+  countBits: readonly [number, number, number];
+  data: Field[];
+}
+
+/** The most compact mode that holds all of the text: digits, then capitals, then bytes. */
+function segmentOf(text: string): Segment {
+  const groups = (size: number) => text.match(new RegExp(`.{1,${size}}`, "gs")) ?? [];
+  if (/^[0-9]+$/.test(text))
+    return {
+      header: [[1, 4]],
+      count: text.length,
+      countBits: [10, 12, 14],
+      data: groups(3).map((g) => [Number(g), g.length * 3 + 1]),
+    };
+  if (/^[0-9A-Z $%*+\-./:]+$/.test(text))
+    return {
+      header: [[2, 4]],
+      count: text.length,
+      countBits: [9, 11, 13],
+      data: groups(2).map((g) => {
+        const [first, second] = [...g].map((c) => ALPHANUMERIC.indexOf(c));
+        return second === undefined ? [first!, 6] : [first! * 45 + second, 11];
+      }),
+    };
+  const bytes = [...new TextEncoder().encode(text)];
+  // ASCII reads the same in every scanner; anything else says it is UTF-8 (ECI assignment 26),
+  // which some older scanners do not understand.
+  const ascii = bytes.every((byte) => byte < 128);
+  return {
+    header: ascii
+      ? [[4, 4]]
+      : [
+          [7, 4],
+          [26, 8],
+          [4, 4],
+        ],
+    count: bytes.length,
+    countBits: [8, 16, 16],
+    data: bytes.map((byte) => [byte, 8]),
+  };
+}
+const countBits = (segment: Segment, version: number) =>
+  segment.countBits[version < 10 ? 0 : version < 27 ? 1 : 2];
+const segmentBits = (segment: Segment, version: number) =>
+  [...segment.header, ...segment.data].reduce((sum, [, length]) => sum + length, 0) +
+  countBits(segment, version);
+
+function codewords(segment: Segment, version: number, level: Level): number[] {
   const bits: number[] = [];
   const append = (value: number, length: number) => {
     for (let i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1);
   };
-  append(7, 4);
-  append(26, 8); // ECI assignment 26: UTF-8.
-  append(4, 4);
-  append(bytes.length, version < 10 ? 8 : 16);
-  for (const byte of bytes) append(byte, 8);
+  for (const field of segment.header) append(...field);
+  append(segment.count, countBits(segment, version));
+  for (const field of segment.data) append(...field);
   const count = capacity(version, level);
   append(0, Math.min(4, count * 8 - bits.length));
   while (bits.length % 8) bits.push(0);
@@ -164,7 +220,7 @@ function penalty(modules: boolean[][]): number {
 export const TOO_LONG =
   "Content is too long for a QR code at this correction level. Shorten it or lower error correction.";
 
-/** Model 2, versions 1–40, byte mode plus UTF-8 ECI. No content is inserted in markup. */
+/** Model 2, versions 1–40, in the most compact mode for the text. No content is inserted in markup. */
 export function encodeQr(
   text: string,
   level: Level = "M",
@@ -178,12 +234,12 @@ export function encodeQr(
     (!Number.isInteger(forcedMask) || forcedMask < 0 || forcedMask > 7)
   )
     throw new Error("Invalid QR mask.");
-  const bytes = new TextEncoder().encode(text);
+  const segment = segmentOf(text);
   let version = minimumVersion;
   for (; version <= 40; version++) {
     if (
-      bytes.length < 2 ** (version < 10 ? 8 : 16) &&
-      16 + (version < 10 ? 8 : 16) + bytes.length * 8 <= capacity(version, level) * 8
+      segment.count < 2 ** countBits(segment, version) &&
+      segmentBits(segment, version) <= capacity(version, level) * 8
     )
       break;
   }
@@ -250,7 +306,7 @@ export function encodeQr(
       set(b, a, bit(encoded, i));
     }
   }
-  const words = codewords(bytes, version, level);
+  const words = codewords(segment, version, level);
   let index = 0;
   for (let right = size - 1; right > 0; right -= 2) {
     if (right === 6) right = 5;

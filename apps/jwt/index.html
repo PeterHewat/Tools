@@ -217,9 +217,9 @@
             Signing needs at least 32, 48 or 64 bytes; verifying accepts any length.
           </li>
           <li>
-            RS, PS, ES and EdDSA verify with the public key and sign with the private key, each as
-            PEM (SPKI public / PKCS#8 private) or JWK. With only a private key, its public half is
-            used to verify.
+            RS, PS, ES and EdDSA (also named Ed25519) verify with the public key and sign with the
+            private key, each as PEM (SPKI public / PKCS#8 private) or JWK. With only a private key,
+            its public half is used to verify.
           </li>
           <li>
             Under each key, a line says whether it is a valid secret, public key or private key for
