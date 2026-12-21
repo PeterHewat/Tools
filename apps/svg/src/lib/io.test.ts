@@ -414,6 +414,99 @@ describe("import", () => {
     expect(r.elements[0]!.fillEnabled).toBe(true);
   });
 
+  test("a stroked shape with no fill attribute keeps SVG's black fill", () => {
+    const [el] = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5" stroke="#f00"/></svg>'
+    ).elements;
+    expect([el!.fillEnabled, el!.fill, el!.stroke]).toEqual([true, "#000000", "#ff0000"]);
+  });
+
+  test("a line, which has no inside, gets no fill it does not name", () => {
+    const [el] = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg"><line x2="5" y2="5" stroke="#f00"/></svg>'
+    ).elements;
+    expect(el!.fillEnabled).toBe(false);
+  });
+
+  test("line ends and joins a stroke leaves out are SVG's: butt and miter", () => {
+    const read = (attrs: string) => {
+      const [el] = importSvgFile(
+        `<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L5 5 L9 0" fill="none" ${attrs}/></svg>`
+      ).elements;
+      return [el!.linecap, el!.linejoin];
+    };
+    expect(read('stroke="#f00"')).toEqual(["butt", "miter"]);
+    expect(read('stroke="#f00" stroke-linecap="round" stroke-linejoin="bevel"')).toEqual([
+      "round",
+      "bevel",
+    ]);
+    // A join the app does not have is drawn as a miter by browsers without it.
+    expect(read('stroke="#f00" stroke-linejoin="arcs"')).toEqual(["butt", "miter"]);
+    // With no stroke to draw, turning one on in the app starts from the app's own.
+    expect(read('stroke="none"')).toEqual(["round", "round"]);
+  });
+
+  test("visibility hides a shape, and a shape inside a hidden group can show itself", () => {
+    const { elements } = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" visibility="hidden"/>' +
+        '<g style="visibility:collapse"><rect width="2" height="2"/>' +
+        '<rect width="3" height="3" visibility="visible"/></g></svg>'
+    );
+    expect(elements.map((e) => !!e.hidden)).toEqual([true, true, false]);
+  });
+
+  test("lengths with units are read in pixels, 96 to the inch", () => {
+    const { artboard, elements } = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8.5in" height="25.4mm">' +
+        '<rect x="1in" y="2.54cm" width="72pt" height="6pc" rx="25.4mm" stroke="#000" stroke-width="3pt"/>' +
+        '<text x="5px" y="101.6Q" style="font-size:12pt">a</text></svg>'
+    );
+    expect(artboard).toEqual({ width: 816, height: 96 });
+    const [rect, text] = elements as unknown as Record<string, number>[];
+    for (const key of ["x", "y", "width", "height", "rx"]) expect(rect![key]).toBeCloseTo(96, 6);
+    expect(rect!.strokeWidth).toBeCloseTo(4, 6);
+    expect(text!.x).toBe(5);
+    expect(text!.y).toBeCloseTo(96, 6);
+    expect(text!.fontSize).toBeCloseTo(16, 6);
+  });
+
+  test("a dash pattern with units is read, not dropped", () => {
+    const [el] = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg"><line x2="9" stroke="#000" stroke-dasharray="6px,3pt"/></svg>'
+    ).elements;
+    expect(el!.dash).toEqual([6, 4]);
+  });
+
+  test("percentages are of the drawing: its width, its height, or its diagonal for a radius", () => {
+    const { elements, skipped } = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="100%">' +
+        '<rect width="100%" height="50%"/><circle cx="50%" cy="25%" r="10%"/></svg>'
+    );
+    expect(elements[0]).toMatchObject({ x: 0, y: 0, width: 300, height: 200 });
+    expect(elements[1]).toMatchObject({ cx: 150, cy: 100 });
+    expect((elements[1] as unknown as { rx: number }).rx).toBeCloseTo(35.355, 3);
+    expect(skipped).toEqual([]);
+  });
+
+  test("percentages inside a nested <svg> or a <symbol> are of its own viewBox", () => {
+    const { elements } = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
+        '<symbol id="s" viewBox="0 0 10 10"><rect width="100%" height="100%"/></symbol>' +
+        '<use href="#s" width="50%" height="50%"/>' +
+        '<svg x="50%" width="25%" height="50" viewBox="0 0 20 20"><rect width="50%" height="50%"/></svg></svg>'
+    );
+    // The symbol fits its 10 units into 100 by 50, evenly and centred.
+    expect(elements[0]).toMatchObject({ x: 25, y: 0, width: 50, height: 50 });
+    expect(elements[1]).toMatchObject({ x: 100, y: 0, width: 25, height: 25 });
+  });
+
+  test("a percentage of a drawing that has no size is reported", () => {
+    const { skipped } = importSvgFile(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100%"><rect width="100%" height="5"/></svg>'
+    );
+    expect(skipped).toEqual(["1 percentage of a drawing with no size of its own"]);
+  });
+
   test("an explicitly stroked shape with fill=none imports with fill off", () => {
     const r = importSvgFile(
       '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5" stroke="#000" fill="none"/></svg>'
