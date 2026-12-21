@@ -258,6 +258,17 @@ test("all tools work offline after a visit and a new deploy replaces the cache",
   await page.locator("#menu-document-btn").click();
   await expect(page.getByRole("textbox", { name: "SVG source (editable)" })).toBeVisible();
   await context.setOffline(false);
+  // A page the network never answers for opens from the cache too, rather than waiting on it.
+  await context.addCookies([{ name: "stalled-pages", value: "1", url: baseURL! }]);
+  await page.goto("/Tools/json/", { timeout: 10_000 });
+  await expect(page.getByRole("textbox", { name: "JSON", exact: true })).toBeVisible();
+  await context.clearCookies({ name: "stalled-pages" });
+  const downloaded: string[] = [];
+  context.on("request", (r) => {
+    const { pathname } = new URL(r.url());
+    // The worker's own file is asked for by the browser, not by the worker.
+    if (r.serviceWorker() && !pathname.endsWith("/sw.js")) downloaded.push(pathname);
+  });
   // Only this test's browser is served the next deploy: the others share the server.
   await context.addCookies([{ name: "next-deploy", value: "1", url: baseURL! }]);
   await page.evaluate(async () => {
@@ -277,8 +288,11 @@ test("all tools work offline after a visit and a new deploy replaces the cache",
   expect(
     await page.evaluate(async () => (await fetch("/Tools/json/assets/old-part.js")).text())
   ).toBe("old part");
+  // That deploy changed the pages alone: the rest came from the cache the browser already had.
+  expect(downloaded).toContain("/Tools/svg/index.html");
+  expect(downloaded.filter((path) => !path.endsWith("/index.html"))).toEqual([]);
   await context.setOffline(true);
-  await page.reload();
+  await page.goto("/Tools/svg/");
   await expect(page.locator("#updated-build")).toHaveCount(1);
   await expect(page.locator("#viewport-svg")).toBeVisible();
 });
