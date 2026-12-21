@@ -41,6 +41,8 @@ export interface ToolsApp {
    * it: a step before `compactHeader`, for an app whose name in full needs the room.
    */
   readonly compactHome?: number;
+  /** The app can show images from any site, so its security policy lets them load. */
+  readonly webImages?: boolean;
   /** Production JavaScript gzip budgets in KiB; entry includes static module preloads. */
   readonly jsBudget?: { readonly entryGzip: number; readonly totalGzip: number };
   readonly status: AppStatus;
@@ -184,6 +186,7 @@ export const APPS: readonly ToolsApp[] = [
     tags: ["notes", "markdown", "writing", "preview", "offline"],
     art: true,
     compactHeader: 599,
+    webImages: true,
     jsBudget: { entryGzip: 169, totalGzip: 169 },
     status: "stable",
     listed: true,

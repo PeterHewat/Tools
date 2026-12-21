@@ -10,6 +10,7 @@
  * root (emitted by the index page's build), scoped to the whole site, and one service worker
  * there, written by the site build once every app is built (see `site-worker.ts`).
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,8 @@ const MANIFEST = "manifest.webmanifest";
 /** Set in CI for production builds; omitted locally and in PR builds. */
 const CF_BEACON_ENV = "TOOLS_CF_BEACON_TOKEN";
 const CF_BEACON_SRC = "https://static.cloudflareinsights.com/beacon.min.js";
+/** Where the beacon sends what it counts. */
+const CF_BEACON_API = "https://cloudflareinsights.com";
 
 /** Vite config for the app at `apps/<slug>`. Fails the build if the catalog does not list it. */
 export function toolsApp(slug: string): UserConfig {
@@ -47,7 +50,7 @@ export function toolsApp(slug: string): UserConfig {
     // URL - the icon, the manifest, the demos - would resolve into the wrong folder.
     appType: "mpa",
     define: siteDefine(),
-    plugins: [pageHead(() => app), appHeader(() => app), pageIcons()],
+    plugins: [pageHead(() => app), appHeader(() => app), pageIcons(), pagePolicy(app)],
     build: {
       outDir: `../../dist/${slug}`,
       emptyOutDir: true,
@@ -65,7 +68,7 @@ export function toolsHome(): UserConfig {
     base: siteBase(),
     appType: "mpa",
     define: siteDefine(),
-    plugins: [pageHead(() => null), pageIcons(), siteManifest()],
+    plugins: [pageHead(() => null), pageIcons(), siteManifest(), pagePolicy(null)],
     // Not emptied: the site build writes the index first, then each app into its own folder.
     build: { outDir: "../../dist", emptyOutDir: false, target: "es2022" },
   };
@@ -258,6 +261,69 @@ export function headTags(
   const beacon = app ? undefined : cfBeaconTag(env);
   if (beacon) tags.push(beacon);
   return tags.map((t) => ({ ...t, injectTo: t.injectTo ?? "head" }));
+}
+
+/**
+ * The page's Content-Security-Policy: what the browser lets it load, run and talk to. Everything is
+ * refused but the site's own files and the page's own `inline` scripts, known by their hash, so
+ * markup that slipped into a page could neither run a script nor send what is on it to another
+ * site by a request. Styles may be inline: CodeMirror writes its own, and they can load nothing the
+ * rest does not allow. `null` is the index page.
+ */
+export function contentPolicy(
+  app: ToolsApp | null,
+  inline: readonly string[],
+  env: Record<string, string | undefined> = process.env
+): string {
+  const hash = (script: string) =>
+    `'sha256-${createHash("sha256").update(script).digest("base64")}'`;
+  const beacon = !app && cfBeaconTag(env) !== undefined;
+  const directives: Record<string, string[]> = {
+    "default-src": ["'none'"],
+    "script-src": ["'self'", ...inline.map(hash), ...(beacon ? [CF_BEACON_SRC] : [])],
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "img-src": ["'self'", "data:", "blob:", ...(app?.webImages ? ["https:", "http:"] : [])],
+    "connect-src": ["'self'", ...(beacon ? [CF_BEACON_API] : [])],
+    "manifest-src": ["'self'"],
+    "worker-src": ["'self'"],
+    "base-uri": ["'none'"],
+    "form-action": ["'none'"],
+  };
+  return Object.entries(directives)
+    .map(([name, sources]) => [name, ...sources].join(" "))
+    .join("; ");
+}
+
+/**
+ * Writes the policy into a page right after its charset, which has to come within the first
+ * kilobyte: a policy in a `<meta>` governs only what follows it. The inline scripts it allows are
+ * those in the page as built, all of them this repo's.
+ */
+export function withPolicy(
+  html: string,
+  app: ToolsApp | null,
+  env: Record<string, string | undefined> = process.env
+): string {
+  const charset = /<meta charset="utf-8"\s*\/?>/i.exec(html);
+  if (!charset)
+    throw new Error('index.html needs a <meta charset="UTF-8"> for its policy to follow');
+  const at = charset.index + charset[0].length;
+  const inline = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) =>
+    m[1]!.replace(/\r\n?/g, "\n")
+  );
+  const policy = contentPolicy(app, inline, env);
+  return `${html.slice(0, at)}<meta http-equiv="Content-Security-Policy" content="${policy}">${html.slice(at)}`;
+}
+
+/** Built pages only: the dev server's hot reload runs scripts and sockets of its own. */
+function pagePolicy(app: ToolsApp | null): Plugin {
+  return {
+    name: "tools-page-policy",
+    apply: "build",
+    // Last of all, once Vite and every other plugin have written the page's scripts.
+    enforce: "post",
+    transformIndexHtml: { order: "post", handler: (html) => withPolicy(html, app) },
+  };
 }
 
 /** Screens up to this wide get "‹" alone when the catalog does not say otherwise. */

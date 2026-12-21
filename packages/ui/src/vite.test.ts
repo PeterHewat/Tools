@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { findApp } from "@tools/catalog";
+import { APPS, findApp } from "@tools/catalog";
 import { SITE, appBase, siteBase } from "@tools/catalog/site";
 import { THEME_BOOT_SCRIPT, THEME_KEY } from "./theme.js";
 import { HOME_LINK_SCRIPT } from "./home-link.js";
 import {
   cfBeaconTag,
   COMPACT_HEADER,
+  contentPolicy,
   headTags,
   headerStartHtml,
   manifestFor,
@@ -14,9 +15,12 @@ import {
   toolsSite,
   withHeaderStart,
   withHelpAbout,
+  withPolicy,
 } from "./vite.js";
 
 const svg = findApp("svg")!;
+const sha256 = (script: string) =>
+  `'sha256-${new Bun.CryptoHasher("sha256").update(script).digest("base64")}'`;
 
 test("the shared About preface uses each catalog name and leaves existing help intact", () => {
   for (const slug of ["svg", "json", "jwt", "codec", "codes", "digests"]) {
@@ -124,6 +128,40 @@ describe("page head", () => {
     ).toBe(true);
     // An app's page may hold a key or a password: no other site's script runs there.
     expect(hasBeacon(headTags(svg, withToken))).toBe(false);
+  });
+
+  test("the security policy lets a page run its own files and the inline scripts named, no more", () => {
+    const directives = (app: Parameters<typeof contentPolicy>[0], env = {}) =>
+      new Map(
+        contentPolicy(app, ["a()"], env)
+          .split("; ")
+          .map((d) => [d.split(" ")[0]!, d.split(" ").slice(1)] as const)
+      );
+    const policy = directives(svg);
+    expect(policy.get("default-src")).toEqual(["'none'"]);
+    expect(policy.get("script-src")).toEqual(["'self'", sha256("a()")]);
+    expect(policy.get("connect-src")).toEqual(["'self'"]);
+    expect(policy.get("img-src")).toEqual(["'self'", "data:", "blob:"]);
+    // Notes shows images from the web, once its setting is on.
+    expect(directives(findApp("notes")!).get("img-src")).toContain("https:");
+  });
+
+  test("only the index, and only when it counts visits, may reach the analytics", () => {
+    const token = { TOOLS_CF_BEACON_TOKEN: "test-token" };
+    expect(contentPolicy(null, [], token)).toContain("https://static.cloudflareinsights.com");
+    expect(contentPolicy(null, [], {})).not.toContain("cloudflare");
+    for (const app of APPS) expect(contentPolicy(app, [], token)).not.toContain("cloudflare");
+  });
+
+  test("the policy goes right after the charset, before anything it governs", () => {
+    // Its inline scripts are found in the page, and hashed as a browser reads them: line ends as \n.
+    const rest = '<script type="module" src="a.js"></script><script>\r\nb()</script></head>';
+    const policy = contentPolicy(svg, ["\nb()"], {});
+    expect(policy).toContain(sha256("\nb()"));
+    expect(withPolicy(`<head><meta charset="UTF-8" />${rest}`, svg, {})).toBe(
+      `<head><meta charset="UTF-8" /><meta http-equiv="Content-Security-Policy" content="${policy}">${rest}`
+    );
+    expect(() => withPolicy("<head></head>", svg, {})).toThrow("charset");
   });
 
   test("every page applies a stored theme from the head, before it paints", () => {
