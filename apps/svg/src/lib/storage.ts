@@ -1,5 +1,6 @@
 // Saved documents live in the browser's IndexedDB (localStorage's ~5 MB cap is too small once
 // reference images are embedded). A light "meta" store lets the list load without the images.
+import { completed, openDatabase, request } from "@tools/ui";
 import type { ProjectFile } from "./types.js";
 import { uid } from "./utils.js";
 
@@ -27,59 +28,17 @@ interface DataRecord {
   data: ProjectFile;
 }
 
-let dbPromise: Promise<IDBDatabase> | null = null;
-
-function openDb(): Promise<IDBDatabase> {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      if (!("indexedDB" in window)) {
-        reject(new Error("This browser has no IndexedDB storage."));
-        return;
-      }
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = (e) => {
-        const db = req.result;
-        if (e.oldVersion < 1) {
-          db.createObjectStore(META, { keyPath: "id" });
-          db.createObjectStore(DATA, { keyPath: "id" });
-        }
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        // A newer version of the app in another tab needs this connection gone before it can upgrade.
-        db.onversionchange = () => {
-          db.close();
-          dbPromise = null;
-        };
-        // Closed by the browser (site data cleared, storage trouble): the next call opens it again.
-        db.onclose = () => {
-          dbPromise = null;
-        };
-        resolve(db);
-      };
-      req.onerror = () => {
-        dbPromise = null;
-        reject(req.error ?? new Error("Could not open the document library."));
-      };
-    });
-  }
-  return dbPromise;
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error("Storage transaction aborted (quota?)"));
-  });
-}
-
-function request<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+const { open: openDb } = openDatabase({
+  name: DB_NAME,
+  version: DB_VERSION,
+  upgrade: (db, oldVersion) => {
+    if (oldVersion < 1) {
+      db.createObjectStore(META, { keyPath: "id" });
+      db.createObjectStore(DATA, { keyPath: "id" });
+    }
+  },
+  openError: "Could not open the document library.",
+});
 
 /** Saved documents, in the order the list shows them. */
 export async function listDocuments(): Promise<DocumentMeta[]> {
@@ -113,7 +72,7 @@ export async function saveDocument(doc: {
   const meta = tx.objectStore(META);
   const existing = await request<DocumentMeta | undefined>(meta.get(doc.id));
   if (existing && doc.base != null && existing.updated !== doc.base) {
-    await done(tx);
+    await completed(tx);
     return "changed";
   }
   const all = existing ? [] : await request<DocumentMeta[]>(meta.getAll());
@@ -128,7 +87,7 @@ export async function saveDocument(doc: {
   if (doc.tags?.length) record.tags = doc.tags;
   meta.put(record);
   tx.objectStore(DATA).put({ id: doc.id, data: doc.data });
-  await done(tx);
+  await completed(tx);
   return record;
 }
 
@@ -168,7 +127,7 @@ export async function importDocuments(
     meta.put(record);
     tx.objectStore(DATA).put({ id: record.id, data: incoming[index]!.data });
   });
-  await done(tx);
+  await completed(tx);
   return [...records, ...all.sort((a, b) => a.order - b.order)];
 }
 
@@ -196,7 +155,7 @@ export async function reorderDocuments(ids: readonly string[]): Promise<void> {
   const all = await request<DocumentMeta[]>(meta.getAll());
   const order = listOrder(all, ids);
   for (const m of all) meta.put({ ...m, order: order.get(m.id)! });
-  await done(tx);
+  await completed(tx);
 }
 
 export async function loadDocument(id: string): Promise<ProjectFile | null> {
@@ -223,11 +182,11 @@ export async function loadDocuments(ids: readonly string[]): Promise<ProjectFile
   if (!ids.length) return [];
   const db = await openDb();
   const tx = db.transaction(DATA);
-  const completed = done(tx);
+  const finished = completed(tx);
   const store = tx.objectStore(DATA);
   const [records] = await Promise.all([
     Promise.all(ids.map((id) => request<DataRecord | undefined>(store.get(id)))),
-    completed,
+    finished,
   ]);
   return records.map((record, index) => {
     if (!record) throw new Error(`Document ${ids[index]} is missing from the library.`);
@@ -240,7 +199,7 @@ export async function deleteDocument(id: string): Promise<void> {
   const tx = db.transaction([META, DATA], "readwrite");
   tx.objectStore(META).delete(id);
   tx.objectStore(DATA).delete(id);
-  await done(tx);
+  await completed(tx);
 }
 
 /** Renames a document, or replaces its tags (none takes the field away). */
@@ -257,7 +216,7 @@ export async function updateMeta(
     if ("tags" in patch && !patch.tags.length) delete next.tags;
     store.put(next);
   }
-  await done(tx);
+  await completed(tx);
 }
 
 export async function duplicateDocument(id: string, newId: string, name: string): Promise<void> {
@@ -277,5 +236,5 @@ export async function duplicateDocument(id: string, newId: string, name: string)
     ...(tags?.length ? { tags: [...tags] } : {}),
   });
   tx.objectStore(DATA).put({ id: newId, data: rec.data });
-  await done(tx);
+  await completed(tx);
 }

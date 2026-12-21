@@ -327,7 +327,9 @@ chosen, a checkbox otherwise), name, preview, eye, ▲ ▼, delete.
 
 - Documents autosave to **IndexedDB** about a second after a change, never mid-drag; Ctrl+S saves
   at once. Two stores: `meta` (id, name, order, updated, tags) and `data` (the document, images
-  included). A dot in the Documents header shows a save is pending.
+  included). A dot in the Documents header shows a save is pending. The app calls
+  `navigator.storage.persist()`, so a browser that agrees does not clear the drawings when it runs
+  short of space.
 - **Two tabs** on one document: each save tells the app's other tabs (`BroadcastChannel`), and one
   with nothing unsaved takes the new version up in place, its view kept. A save checks, in its own
   transaction, that the stored version is the one the tab had (`saveDocument`'s `base`, the
