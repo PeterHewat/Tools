@@ -24,18 +24,21 @@ export function isPrecached(path: string): boolean {
   return path !== "404.html" && path !== SITE_WORKER;
 }
 
+const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+
 /**
  * The worker's source for these files (paths relative to the site root, with their bytes).
- * `VERSION` hashes them all, so any change to any app ships a new worker, and the browser swaps
- * the whole cache for the new build's.
+ * `VERSION` hashes them all and the worker's own code, so any change to any app ships a new worker
+ * with a cache of its own. `PRECACHE` gives each file the start of its SHA-256, by which the worker
+ * knows what it already has from the build before.
  */
 export function siteWorker(files: readonly { path: string; bytes: Uint8Array }[]): string {
   const kept = files.filter((f) => isPrecached(f.path)).sort((a, b) => (a.path < b.path ? -1 : 1));
-  const hash = createHash("sha256");
+  const hash = createHash("sha256").update(SW_SOURCE);
   for (const f of kept) hash.update(f.path).update(f.bytes);
   return (
     `const VERSION = ${JSON.stringify(hash.digest("hex").slice(0, 16))};\n` +
-    `const PRECACHE = ${JSON.stringify(kept.map((f) => f.path))};\n` +
+    `const PRECACHE = ${JSON.stringify(Object.fromEntries(kept.map((f) => [f.path, digest(f.bytes)])))};\n` +
     SW_SOURCE
   );
 }
