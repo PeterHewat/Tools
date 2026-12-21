@@ -107,12 +107,12 @@ describe("page head", () => {
     expect(toolsApp("svg").appType).toBe("mpa");
   });
 
-  test("the analytics beacon is omitted unless a token is set at build time", () => {
+  test("the analytics beacon is on the index alone, and only with a token at build time", () => {
     const env = {};
     expect(cfBeaconTag(env)).toBeUndefined();
     const hasBeacon = (tags: ReturnType<typeof headTags>) =>
       tags.some((t) => String(t.attrs?.src ?? "").includes("cloudflareinsights"));
-    expect(hasBeacon(headTags(svg, env))).toBe(false);
+    expect(hasBeacon(headTags(null, env))).toBe(false);
     const withToken = { TOOLS_CF_BEACON_TOKEN: "test-token" };
     const beacon = cfBeaconTag(withToken)!;
     expect(String(beacon.attrs?.src)).toContain("cloudflareinsights");
@@ -122,6 +122,8 @@ describe("page head", () => {
         (t) => t.attrs?.["data-cf-beacon"] === beacon.attrs?.["data-cf-beacon"]
       )
     ).toBe(true);
+    // An app's page may hold a key or a password: no other site's script runs there.
+    expect(hasBeacon(headTags(svg, withToken))).toBe(false);
   });
 
   test("every page applies a stored theme from the head, before it paints", () => {

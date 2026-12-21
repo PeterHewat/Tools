@@ -1,8 +1,8 @@
 # Security Policy
 
 These are static, client-side tools. There is no server and no account: everything a tool stores
-stays in your own browser, and nothing you draw or import is sent anywhere. The public site may
-send anonymous page-view analytics to Cloudflare.
+stays in your own browser, and nothing you draw or import is sent anywhere. The public site's index
+page may send anonymous page-view analytics to Cloudflare. The tools' own pages load no analytics.
 
 ## Reporting
 

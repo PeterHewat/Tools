@@ -1,8 +1,8 @@
 # Tools
 
 Small, self-contained browser tools. Everything runs client-side — your documents and files stay
-in the browser — and each tool keeps working offline once you have opened it. The public site may
-send anonymous page-view analytics to Cloudflare when you are online.
+in the browser — and each tool keeps working offline once you have opened it. The public site's
+index page may send anonymous page-view analytics to Cloudflare; the tools' own pages send none.
 
 **[peterhewat.github.io/Tools](https://peterhewat.github.io/Tools/)**
 
