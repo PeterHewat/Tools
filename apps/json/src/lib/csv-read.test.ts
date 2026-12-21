@@ -70,6 +70,14 @@ describe("CSV to JSON", () => {
     ]);
   });
 
+  test("a table of hundreds of thousands of rows is read", () => {
+    // Long enough to overflow the stack of anything that takes the rows as arguments, in Bun too.
+    const rows = 700_000;
+    const objects = Array(rows).fill('{ "a": 1, "b": 2 }').join(",\n");
+    // Compared here, so that a failure does not print megabytes.
+    expect(csvToJson("a,b\n" + "1,2\n".repeat(rows), 0) === `[\n${objects}\n]`).toBe(true);
+  });
+
   test("one row, or one column, is not a table", () => {
     expect(csvToJson("a,b")).toBeNull();
     expect(csvToJson("a\nb\nc")).toBeNull();

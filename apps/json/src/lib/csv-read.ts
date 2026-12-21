@@ -121,7 +121,8 @@ export function csvToJson(text: string, indent: number | "\t" = 2): string | nul
   const separator = detectSeparator(text);
   const rows = parseCsv(text, separator).filter((r) => r.length > 1 || r[0] !== "");
   if (rows.length < 2) return null;
-  const width = Math.max(...rows.map((r) => r.length));
+  // Not Math.max(...): a browser's stack does not hold a hundred thousand arguments.
+  const width = rows.reduce((most, r) => Math.max(most, r.length), 0);
   if (width < 2) return null;
   const names = columnNames(rows[0], width);
   const pad = typeof indent === "number" ? " ".repeat(indent) : indent;
