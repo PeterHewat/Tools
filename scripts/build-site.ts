@@ -49,15 +49,14 @@ async function main(): Promise<void> {
   // GitHub Pages serves 404.html for unknown paths; point it at the index.
   await copyFile(join(DIST, "index.html"), join(DIST, "404.html"));
 
-  // With a token, every page counts its visits: a page built without the beacon fails the deploy.
+  // With a token, the index counts its visits, and fails the deploy if built without the beacon. No
+  // app's page may carry it: `checkJsBudget` refuses a script from another site.
   const beacon = cfBeaconTag()?.attrs?.["data-cf-beacon"];
   if (typeof beacon === "string") {
     const marker = beacon.replaceAll('"', "&quot;");
-    for (const page of ["index.html", ...APPS.map((app) => `${app.slug}/index.html`)]) {
-      const html = await readFile(join(DIST, page), "utf8");
-      if (!html.includes(marker) && !html.includes(beacon)) {
-        throw new Error(`${page} has no analytics beacon`);
-      }
+    const html = await readFile(join(DIST, "index.html"), "utf8");
+    if (!html.includes(marker) && !html.includes(beacon)) {
+      throw new Error("index.html has no analytics beacon");
     }
   }
 

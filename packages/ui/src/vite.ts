@@ -209,7 +209,11 @@ export function manifestFor(apps: readonly ToolsApp[] = listedApps()) {
   };
 }
 
-/** Cloudflare Web Analytics beacon, when `TOOLS_CF_BEACON_TOKEN` is set at build time. */
+/**
+ * Cloudflare Web Analytics beacon, when `TOOLS_CF_BEACON_TOKEN` is set at build time. For the index
+ * alone: it is another site's script, with the run of the page it is on, and an app's page may hold
+ * a private key, a password or a note.
+ */
 export function cfBeaconTag(
   env: Record<string, string | undefined> = process.env
 ): HtmlTagDescriptor | undefined {
@@ -251,7 +255,7 @@ export function headTags(
   if (app) tags.push(compactHeaderTag(app), { tag: "script", children: HOME_LINK_SCRIPT });
   // Every page names the one manifest, so installing from any of them installs the whole site.
   tags.push({ tag: "link", attrs: { rel: "manifest", href: `${siteBase()}${MANIFEST}` } });
-  const beacon = cfBeaconTag(env);
+  const beacon = app ? undefined : cfBeaconTag(env);
   if (beacon) tags.push(beacon);
   return tags.map((t) => ({ ...t, injectTo: t.injectTo ?? "head" }));
 }

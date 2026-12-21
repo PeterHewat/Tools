@@ -7,9 +7,8 @@ roadmap, a field of three asterisks as its icon, tags (`password`, `passphrase`,
 `generator`, `random`, `security`), `art: true`, `compactHeader: 526` (no `compactHome`),
 `status: "stable"`, `listed: true`.
 
-Generated results never leave the page. The site's page-view beacon, which every page carries,
-reports the page's address and load timings, not its content. The word list is loaded from the
-site itself. Help says so.
+Generated results never leave the page, which loads no script from another site. The word list is
+loaded from the site itself. Help says so.
 
 ## Layout
 
@@ -247,7 +246,6 @@ character set".
 
 What each mode and option does; how strength is worked out and the labels' assumption; that the
 results are not kept anywhere and never leave the page, and that the clipboard is not cleared;
-what the site's page-view beacon reports (the page's address and load timings, not its content);
 that a typed password cannot be checked here (see Decisions). The word-list credit, as the licence
 requires: "EFF large word list, dice numbers removed", CC BY 3.0 US, linking the list and the
 licence.
@@ -341,8 +339,8 @@ the network); checking a typed password's strength; other languages' word lists;
 - **"Add a digit", with samples**: "Add a number" did not say how much or where; one digit at the
   end of one word, shown as `horse7`, does.
 - **Results first, one column**: the result is what is wanted; the options are a few switches.
-- **No claim of zero network requests**: every page carries the site's analytics beacon, so the
-  promise is narrower and true — results never leave the page, and the beacon sees no content.
+- **No claim of zero network requests**: the page fetches its word list, and its files, from the
+  site, so the promise is narrower and true — results never leave the page.
 - **Chosen sets are on and non-empty**: an emptied symbol set would otherwise enter the count and
   the rule, making the count of valid passwords 0; one definition serves the count, the rule and
   the locked last switch.
@@ -419,4 +417,3 @@ the network); checking a typed password's strength; other languages' word lists;
 - A custom alphabet mode (any characters, with the same exact entropy).
 - Random capitalisation of a passphrase word, counted in bits.
 - A typed-password estimate, if a small, honest model turns up and its size is measured.
-- A per-app opt-out of the page-view beacon. A site-wide decision, outside this app.
