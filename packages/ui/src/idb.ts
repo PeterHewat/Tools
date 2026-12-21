@@ -1,22 +1,26 @@
 /**
- * One IndexedDB database with one object store, as the apps that keep their data in the browser
- * use it: opened lazily, every write one read-write transaction that resolves only once it has
- * completed, and the app's other tabs told on a BroadcastChannel after each change.
+ * IndexedDB as the apps that keep their data in the browser use it. `openDatabase` is the
+ * connection, for an app that runs its own transactions; `openStore` is a database with one object
+ * store, every write one read-write transaction that resolves only once it has completed, and the
+ * app's other tabs told on a BroadcastChannel after each change.
  */
 
-export interface StoreOptions {
+export interface DatabaseOptions {
   /** IndexedDB database name. */
   name: string;
   /** The database's own version, for its stores. */
   version: number;
-  /** The one object store transactions use. */
-  store: string;
   /** Creates or changes the stores when the database is new or older than `version`. */
   upgrade(db: IDBDatabase, oldVersion: number): void;
-  /** BroadcastChannel name. */
-  channel: string;
   /** The message when `indexedDB.open` fails without an error of its own. */
   openError: string;
+}
+
+export interface StoreOptions extends DatabaseOptions {
+  /** The one object store transactions use. */
+  store: string;
+  /** BroadcastChannel name. */
+  channel: string;
 }
 
 export interface OpenedStore {
@@ -35,7 +39,8 @@ export interface OpenedStore {
   persist(): void;
 }
 
-function completed(tx: IDBTransaction): Promise<void> {
+/** Resolves once the transaction has completed; rejects if it fails or is aborted. */
+export function completed(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = (e) =>
@@ -44,18 +49,25 @@ function completed(tx: IDBTransaction): Promise<void> {
   });
 }
 
-function request<T>(req: IDBRequest<T>): Promise<T> {
+/** A request's result. */
+export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-/** Nothing is opened until the first `writing` call. */
-export function openStore(options: StoreOptions): OpenedStore {
+export interface OpenedDatabase {
+  /** The one connection, opened at the first call and again after the browser closes it. */
+  open(): Promise<IDBDatabase>;
+  /** Asks once for storage the browser will not clear under pressure. Refusal changes nothing. */
+  persist(): void;
+}
+
+/** A database and its connection. Opening it asks for storage the browser will keep. */
+export function openDatabase(options: DatabaseOptions): OpenedDatabase {
   let dbPromise: Promise<IDBDatabase> | null = null;
   let persistAsked = false;
-  let channel: BroadcastChannel | null | undefined;
 
   function persist(): void {
     if (persistAsked) return;
@@ -67,7 +79,7 @@ export function openStore(options: StoreOptions): OpenedStore {
     }
   }
 
-  function openDb(): Promise<IDBDatabase> {
+  function open(): Promise<IDBDatabase> {
     persist();
     dbPromise ??= new Promise((resolve, reject) => {
       if (typeof indexedDB === "undefined") {
@@ -97,8 +109,16 @@ export function openStore(options: StoreOptions): OpenedStore {
     return dbPromise;
   }
 
+  return { open, persist };
+}
+
+/** Nothing is opened until the first `writing` call. */
+export function openStore(options: StoreOptions): OpenedStore {
+  const { open, persist } = openDatabase(options);
+  let channel: BroadcastChannel | null | undefined;
+
   async function writing<T>(work: (store: IDBObjectStore) => T | Promise<T>): Promise<T> {
-    const db = await openDb();
+    const db = await open();
     const tx = db.transaction(options.store, "readwrite");
     const done = completed(tx);
     // Keeps a failed request from also surfacing as an unhandled rejection when `done` rejects first.

@@ -29,8 +29,8 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
 ## Shared groundwork and boundaries
 
 - `@tools/ui` supplies themes, headers, panels, menus, dialogs, editor cards, copy/download
-  helpers, the IndexedDB store and storage failure screen Tasks and Notes share, and app build
-  wiring.
+  helpers, the IndexedDB connection SVG, Tasks and Notes share, the store and storage failure
+  screen Tasks and Notes share, and app build wiring.
 - `@tools/editor` supplies CodeMirror behind one API; see the
   [editor description](editor.md) and [ADR 003](adr/003-codemirror-for-code-editing.md).
 - `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url, percent-encoding and Web Crypto

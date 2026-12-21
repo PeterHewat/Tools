@@ -1,7 +1,32 @@
-import { describe, expect, test } from "bun:test";
-import { importedRecords, listOrder, type DocumentMeta } from "./storage.js";
+import { afterEach, describe, expect, test } from "bun:test";
+import { fakeIndexedDB } from "@tools/ui/fake-idb";
+import { importedRecords, listDocuments, listOrder, type DocumentMeta } from "./storage.js";
 
 const meta = (id: string, order: number): DocumentMeta => ({ id, name: id, updated: 0, order });
+
+describe("the library", () => {
+  const saved = {
+    indexedDB: globalThis.indexedDB,
+    storage: Object.getOwnPropertyDescriptor(navigator, "storage"),
+  };
+  afterEach(() => {
+    globalThis.indexedDB = saved.indexedDB;
+    if (saved.storage) Object.defineProperty(navigator, "storage", saved.storage);
+    else Reflect.deleteProperty(navigator, "storage");
+  });
+
+  test("opening it asks, once, for storage the browser will not clear", async () => {
+    let asked = 0;
+    globalThis.indexedDB = fakeIndexedDB() as unknown as IDBFactory;
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: { persist: () => Promise.resolve(++asked > 0) },
+    });
+    expect(await listDocuments()).toEqual([]);
+    expect(await listDocuments()).toEqual([]);
+    expect(asked).toBe(1);
+  });
+});
 
 describe("list order", () => {
   test("the ids given come first, in that order", () => {
