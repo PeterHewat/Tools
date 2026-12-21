@@ -6,12 +6,18 @@
  * - `DOMParser` builds a detached document. Its scripts and event handlers never run, and the
  *   importer only reads values out of it (numbers, `#rrggbb` colours, names and text that are
  *   escaped wherever shown); none of its markup is put into the page.
- * - Entities can only be declared in a DOCTYPE, so refusing one (and any stray `<!ENTITY`) rules
- *   out entity expansion. SVG written by editors does not need one.
+ * - Entities can only be declared inside a DOCTYPE's brackets. One without them, which many
+ *   editors write to name the SVG DTD, is taken out; any other, and any stray `<!ENTITY`, is
+ *   refused, checked on the text that is then parsed. That rules out entity expansion.
  */
+const PLAIN_DOCTYPE = /<!DOCTYPE(?:[^<>[\]"']|"[^"<]*"|'[^'<]*')*>/i;
+
 export function parseSvg(text: string): Document {
-  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error("SVG with a DOCTYPE is not supported");
-  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+  // Blanked rather than cut, so an error still names the line it is on.
+  const plain = text.replace(PLAIN_DOCTYPE, (doctype) => doctype.replace(/[^\n]/g, " "));
+  if (/<!DOCTYPE|<!ENTITY/i.test(plain))
+    throw new Error("SVG with a DOCTYPE that declares entities is not supported");
+  const doc = new DOMParser().parseFromString(plain, "image/svg+xml");
   const err = doc.querySelector("parsererror");
   if (err) {
     const message = err.textContent?.match(/(?:error on )?line \d+[^\n]*/i)?.[0] ?? "Invalid SVG";

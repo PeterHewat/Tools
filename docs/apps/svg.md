@@ -139,8 +139,8 @@ Every element carries a complete style, edited in its row of the Primitives list
 
 The eye on a row hides a shape: it is not drawn, cannot be clicked, marquee-selected, selected with
 Ctrl+A or snapped to, and leaves the selection. It is still in the document and exported as
-`display="none"`, because the SVG panel re-imports its own output; `display="none"` on a shape or
-an ancestor imports as hidden.
+`display="none"`, because the SVG panel re-imports its own output; `display="none"` or
+`visibility="hidden"` on a shape or an ancestor imports as hidden.
 
 ### 5.4 Paths of several outlines
 
@@ -447,9 +447,17 @@ Documents move between browsers as files (`document-files.ts`):
   converted to cubics (`arc.ts`), and each `M` starts an outline (§5.4). `fill-rule` and
   `stroke-dasharray` are read. A `transform` on an element or a `<g>` is baked into the
   coordinates (`transform.ts`); a shape keeps its type when the transform is one it can express
-  (a rotation on a rect becomes its stored angle). Fill defaults to off when a shape has no `fill`
-  at all. A coordinate left out is 0, as SVG has it; a shape with a negative size, which no browser
-  draws, is left out and reported.
+  (a rotation on a rect becomes its stored angle). What a shape leaves out is SVG's default: a
+  black fill (none on a `line`, which has no inside), and butt ends and miter joins on a stroke.
+  `visibility` imports as hidden or shown, as `display="none"` does (§5.3). A coordinate left out is
+  0; a shape with a negative size, which no browser draws, is left out and reported.
+- **Lengths** (`lengths.ts`) in `mm`, `cm`, `in`, `pt`, `pc` and `Q` become pixels, 96 to the inch:
+  positions, sizes, stroke widths, dashes, font sizes and the file's own `width` and `height`. A
+  percentage in a position or size is of the nearest viewport's; in a file with no size of its own
+  there is nothing to take it of, and that is reported. Units that follow the font (`em`) or the
+  window are read as plain numbers.
+- **A DOCTYPE** that only names the SVG DTD is passed over; one that declares anything (`[ … ]`) is
+  refused, which rules out entity expansion (`parse-svg.ts`).
 - **Styles** as a browser would apply them: `<style>` sheets (by class, id, tag or any selector
   `querySelectorAll` reads; @-rules passed over) are applied into each element's `style`, by
   specificity then order, its own `style` last (`applyStylesheets`); a `style` beats a
@@ -470,7 +478,7 @@ Documents move between browsers as files (`document-files.ts`):
 - **What is left out is reported** (`ImportResult.skipped`, "2 clip paths", "1 filter"), and said
   after an import: clip paths, masks, filters, pattern paints, embedded images, HTML blocks, text
   paths, separately placed text runs, mid-line markers, custom markers (drawn as the nearest
-  built-in one), animation, scripts and broken `<use>` references.
+  built-in one), animation, scripts, broken `<use>` references and percentages of no known size.
 - **Export → import → export is byte-for-byte stable** (`io.test.ts`): the SVG panel re-imports
   its own output while typing, and any drift would move shapes.
 

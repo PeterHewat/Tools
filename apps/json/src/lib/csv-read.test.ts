@@ -70,6 +70,13 @@ describe("CSV to JSON", () => {
     ]);
   });
 
+  test("a table of hundreds of thousands of rows is read", () => {
+    // Long enough to overflow the stack of anything that takes the rows as arguments, in Bun too.
+    const rows = 1_000_000;
+    const json = csvToJson("a,b\n" + "1,2\n".repeat(rows), 0)!;
+    expect(json.split("\n")).toHaveLength(rows + 2);
+  });
+
   test("one row, or one column, is not a table", () => {
     expect(csvToJson("a,b")).toBeNull();
     expect(csvToJson("a\nb\nc")).toBeNull();

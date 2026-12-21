@@ -16,6 +16,7 @@ import {
 import { ELEMENT_SELECTOR, uid } from "./utils.js";
 import { normalizeGroups, pruneGroups, ofGroupsInUse } from "./groups.js";
 import { arcToCubics } from "./arc.js";
+import { lengthPx, readLength, resolveLengths, viewBoxOf, viewportSize } from "./lengths.js";
 import { numbersIn, pathTokens } from "./numbers.js";
 import { parseSvg } from "./parse-svg.js";
 import { validGeometry } from "./project-validation.js";
@@ -446,6 +447,12 @@ interface NodeStyle {
   userSpace: PaintKind[];
 }
 
+/** A property that is one of a few words, as the element inherits it; `fallback` for any other. */
+function keyword<T extends string>(node: Element, name: string, words: readonly T[], fallback: T) {
+  const value = inheritedProp(node, name)?.toLowerCase();
+  return words.find((word) => word === value) ?? fallback;
+}
+
 /** `opacity` on the element and on every group around it, multiplied. */
 function throughOpacity(node: Element, svg: Element): number {
   let o = 1;
@@ -468,10 +475,21 @@ function styleFromNode(node: Element, svg: Element, skipped: Skipped): NodeStyle
   const style: StyleCarrier = {
     stroke: "#000000",
     strokeOpacity: 1,
-    strokeWidth: hasStroke ? parseFloat(inheritedProp(node, "stroke-width") || "1") : 0,
+    strokeWidth: hasStroke ? readLength(inheritedProp(node, "stroke-width") || "1") : 0,
     strokeType: "solid",
-    linecap: (inheritedProp(node, "stroke-linecap") as StyleCarrier["linecap"]) || "round",
-    linejoin: (inheritedProp(node, "stroke-linejoin") as StyleCarrier["linejoin"]) || "round",
+    // SVG's own defaults for a stroke that names none; the app's when there is no stroke to draw.
+    linecap: keyword(
+      node,
+      "stroke-linecap",
+      ["butt", "round", "square"],
+      hasStroke ? "butt" : "round"
+    ),
+    linejoin: keyword(
+      node,
+      "stroke-linejoin",
+      ["miter", "round", "bevel"],
+      hasStroke ? "miter" : "round"
+    ),
     fillEnabled: false,
     fillType: "solid",
     fill: "#000000",
@@ -512,12 +530,16 @@ function styleFromNode(node: Element, svg: Element, skipped: Skipped): NodeStyle
     return true;
   };
   if (hasStroke && !paint("stroke", strokeRaw)) style.strokeWidth = 0;
-  // No fill attribute anywhere and no stroke: SVG's default (black fill) is all that is visible.
-  if (fillRaw == null && !hasStroke) style.fillEnabled = true;
-  else if (fillRaw != null && fillRaw !== "none") style.fillEnabled = paint("fill", fillRaw);
+  // No fill named anywhere is SVG's default, black - except on a line, which has no inside to fill.
+  if (fillRaw != null) style.fillEnabled = fillRaw !== "none" && paint("fill", fillRaw);
+  else style.fillEnabled = node.tagName.toLowerCase() !== "line" && paint("fill", "#000000");
   if (inheritedProp(node, "display") === "none") style.hidden = true;
+  if (keyword(node, "visibility", ["visible", "hidden", "collapse"], "visible") !== "visible")
+    style.hidden = true;
   if (inheritedProp(node, "fill-rule") === "evenodd") style.fillRule = "evenodd";
-  const dash = parseDash(inheritedProp(node, "stroke-dasharray"));
+  const dash = parseDash(
+    inheritedProp(node, "stroke-dasharray")?.replace(/[^\s,]+/g, (n) => String(lengthPx(n) ?? n))
+  );
   if (dash) style.dash = dash;
   const ms = inheritedProp(node, "marker-start");
   const me = inheritedProp(node, "marker-end");
@@ -627,7 +649,7 @@ function elementFromNode(
       return createPolygon(parsePoints(node.getAttribute("points")), style);
     case "text": {
       const el = createText(num("x"), num("y"), node.textContent?.trim() ?? "", style);
-      el.fontSize = parseFloat(inheritedProp(node, "font-size") || "48") || 48;
+      el.fontSize = readLength(inheritedProp(node, "font-size")) || 48;
       el.fontFamily = inheritedProp(node, "font-family") || "sans-serif";
       const anchor = inheritedProp(node, "text-anchor");
       el.anchor = anchor === "middle" || anchor === "end" ? anchor : "start";
@@ -780,12 +802,9 @@ const VIEWPORT_ATTRS = new Set([
  * viewBox, scaled evenly and centred. Empty when there is no viewBox to fit.
  */
 function viewBoxFit(viewport: Element, sized: Element): string {
-  const vb = (viewport.getAttribute("viewBox") ?? "")
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  if (vb.length !== 4 || !(vb[2]! > 0) || !(vb[3]! > 0)) return "";
-  const [vx, vy, vw, vh] = vb as [number, number, number, number];
+  const box = viewBoxOf(viewport);
+  if (!box) return "";
+  const { x: vx, y: vy, width: vw, height: vh } = box;
   const size = (a: string) => parseFloat(sized.getAttribute(a) ?? viewport.getAttribute(a) ?? "");
   const w = size("width");
   const h = size("height");
@@ -926,29 +945,24 @@ export function importSvgFile(text: string, { keepIds = false } = {}): ImportRes
   if (!svg) throw new Error("No SVG root found");
   const skipped: Skipped = new Map();
   applyStylesheets(svg);
+  skip(
+    skipped,
+    "percentage of a drawing with no size of its own|percentages of a drawing with no size of its own",
+    resolveLengths(svg)
+  );
   flattenNestedSvgs(svg);
   expandUses(svg, skipped);
   noteSkipped(svg, skipped);
 
   // The artboard is the viewBox's window, moved to the origin with everything in it; failing a
-  // usable viewBox, a plain width and height ("100%" is not a size).
-  const size = (w: number, h: number) =>
-    w > 0 && h > 0 && Number.isFinite(w) && Number.isFinite(h)
-      ? { width: Math.min(w, MAX_ARTBOARD), height: Math.min(h, MAX_ARTBOARD) }
-      : null;
-  const box = (svg.getAttribute("viewBox") ?? "")
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  let artboard = box.length === 4 ? size(box[2]!, box[3]!) : null;
-  const origin: Matrix = artboard ? [1, 0, 0, 1, -box[0]! || 0, -box[1]! || 0] : IDENTITY;
-  if (!artboard) {
-    const plain = (a: string) => {
-      const v = (svg.getAttribute(a) ?? "").trim();
-      return /^[\d.]+(px)?$/.test(v) ? parseFloat(v) : NaN;
-    };
-    artboard = size(plain("width"), plain("height"));
-  }
+  // usable viewBox, a width and height in pixels or a unit that is so many ("100%" is not a size).
+  const size = viewportSize(svg);
+  const artboard = size && {
+    width: Math.min(size.width, MAX_ARTBOARD),
+    height: Math.min(size.height, MAX_ARTBOARD),
+  };
+  const box = viewBoxOf(svg);
+  const origin: Matrix = box ? [1, 0, 0, 1, -box.x || 0, -box.y || 0] : IDENTITY;
 
   // The background is a rect like any other; only its id says it is the document's, and it is
   // read here rather than swept up as a shape.
