@@ -12,12 +12,12 @@
  */
 const PLAIN_DOCTYPE = /<!DOCTYPE(?:[^<>[\]"']|"[^"<]*"|'[^'<]*')*>/i;
 
-export function parseSvg(text: string): Document {
+export function parseSvg(source: string): Document {
   // Blanked rather than cut, so an error still names the line it is on.
-  const plain = text.replace(PLAIN_DOCTYPE, (doctype) => doctype.replace(/[^\n]/g, " "));
-  if (/<!DOCTYPE|<!ENTITY/i.test(plain))
+  const text = source.replace(PLAIN_DOCTYPE, (doctype) => doctype.replace(/[^\n]/g, " "));
+  if (/<!DOCTYPE|<!ENTITY/i.test(text))
     throw new Error("SVG with a DOCTYPE that declares entities is not supported");
-  const doc = new DOMParser().parseFromString(plain, "image/svg+xml");
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const err = doc.querySelector("parsererror");
   if (err) {
     const message = err.textContent?.match(/(?:error on )?line \d+[^\n]*/i)?.[0] ?? "Invalid SVG";
