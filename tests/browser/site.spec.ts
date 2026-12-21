@@ -172,3 +172,39 @@ test("SVG asks in the site's own dialog before deleting a document", async ({ pa
   await expect(dialog).toHaveCount(0);
   await expect(rows).toHaveCount(count - 1);
 });
+
+test("every page runs under a policy it keeps to, which stops another site's script and requests", async ({
+  page,
+}) => {
+  // Every app in turn, each until its network is quiet.
+  test.slow();
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { blockedByPolicy: seen });
+    document.addEventListener("securitypolicyviolation", (e) =>
+      seen.push(`${e.effectiveDirective} ${e.blockedURI}`)
+    );
+  });
+  const blocked = () =>
+    page.evaluate(() => (window as unknown as { blockedByPolicy: string[] }).blockedByPolicy);
+  for (const path of ["", ...APPS.map((app) => `${app.slug}/`)]) {
+    await page.goto(`/Tools/${path}`, { waitUntil: "networkidle" });
+    expect(await blocked(), path).toEqual([]);
+    await page.evaluate(async () => {
+      const outside = document.createElement("script");
+      outside.src = "https://example.invalid/a.js";
+      const inline = document.createElement("script");
+      inline.textContent = "window.ranInline = true";
+      document.head.append(outside, inline);
+      await fetch("https://example.invalid/collect").catch(() => {});
+    });
+    await expect
+      .poll(async () => (await blocked()).toSorted(), { message: path })
+      .toEqual([
+        "connect-src https://example.invalid/collect",
+        "script-src-elem https://example.invalid/a.js",
+        "script-src-elem inline",
+      ]);
+    expect(await page.evaluate(() => "ranInline" in window), path).toBe(false);
+  }
+});

@@ -199,7 +199,8 @@ noreferrer"`; a `#fragment` link scrolls the preview to `user-content-<fragment>
   resolve from their definitions, matched case-insensitively, the first definition winning.
 - **Images** load only from `https:` (and `http:`), with `referrerpolicy="no-referrer"` and
   `loading="lazy"`, and only once **Show images from the web** is on in Settings; it starts off,
-  since loading one tells its server the note was opened. Off, an image is a box reading its alt
+  since loading one tells its server the note was opened. The page's security policy allows images
+  from any site for this (`webImages` in the catalog); the setting is what holds them back. Off, an image is a box reading its alt
   text and the host ("Diagram · images.example.com"), linking to the address. `data:image/png`,
   `jpeg`, `gif`, `webp` and `avif` are shown always: they are already in the note.
 - **Headings** get IDs from their text, slugged as GitHub does (lowercase; letters, numbers, `-`
