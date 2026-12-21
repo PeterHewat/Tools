@@ -58,6 +58,13 @@ describe("toYaml", () => {
     );
   });
 
+  test("an exponent gets the point and sign older readers need to see a number", () => {
+    // YAML 1.1 (PyYAML) reads 1e5 and 1.5e5 as text.
+    expect(toYaml(root("[1e5, 1.5E5, -2e-7, 1.0e+3, 0.5, -0, 100]"))).toBe(
+      "- 1.0e+5\n- 1.5E+5\n- -2.0e-7\n- 1.0e+3\n- 0.5\n- -0\n- 100\n"
+    );
+  });
+
   test("puts an object in a list on the dash line, and keeps big numbers exact", () => {
     expect(toYaml(root('[{"id": 12345678901234567890, "d": "M1 2"}, [1, [2]]]'))).toBe(
       ["- id: 12345678901234567890", "  d: M1 2", "- - 1", "  - - 2", ""].join("\n")

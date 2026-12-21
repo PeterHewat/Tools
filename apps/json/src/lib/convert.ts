@@ -35,11 +35,23 @@ function yamlString(value: string, raw: string): string {
     : yamlEscapes(raw);
 }
 
+/**
+ * A number as every YAML reader takes for one: YAML 1.1 (PyYAML) reads `1e5` as text, and wants a
+ * point and a signed exponent, `1.0e+5`. The digits stay as the document has them.
+ */
+const yamlNumber = (raw: string) =>
+  raw.replace(
+    /^(-?\d+)(\.\d+)?([eE])([+-]?)/,
+    (_, whole: string, fraction: string | undefined, e: string, sign: string) =>
+      `${whole}${fraction ?? ".0"}${e}${sign || "+"}`
+  );
+
 function yamlLines(node: JsonNode): string[] {
   switch (node.kind) {
     case "string":
       return [yamlString(decode(node.raw), node.raw)];
     case "number":
+      return [yamlNumber(node.raw)];
     case "boolean":
     case "null":
       return [node.raw];

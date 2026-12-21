@@ -105,6 +105,7 @@ const ALGORITHM_NAMES: Readonly<Record<string, string>> = {
   ES384: "ECDSA P-384 with SHA-384",
   ES512: "ECDSA P-521 with SHA-512",
   EdDSA: "EdDSA (Ed25519)",
+  Ed25519: "EdDSA with Ed25519",
   none: "none: not signed",
 };
 

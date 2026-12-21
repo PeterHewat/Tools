@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import jsQR from "jsqr";
-import { capacity, encodeQr } from "./qr.js";
+import { encodeQr } from "./qr.js";
 import { wifiContent } from "./content.js";
 import { DEFAULT_DESIGN, qrScene } from "./design.js";
 import { exportSize, sceneSvg } from "./render.js";
@@ -36,12 +36,37 @@ test("all 40 versions decode, including version information and unequal block le
   for (const level of ["L", "M", "Q", "H"] as const) decode("x".repeat(800), level);
   // Decoding forty pictures takes about five seconds, Bun's limit, on a busy CI machine.
 }, 30_000);
+test("digits and capitals take less room than text, and decode whatever is left over", () => {
+  for (const text of ["7", "42", "007", "0123456789012345"]) decode(text, "M");
+  for (const text of ["A", "HTTPS://EXAMPLE.COM/A-B", "50% *+$:. 0Z"]) decode(text, "Q");
+  for (const [text, version] of [
+    ["1234567890".repeat(30), 10],
+    ["ABC 123/".repeat(400), 30],
+  ] as const)
+    decode(text, "L", version);
+  // Lower case and other scripts are still text.
+  for (const text of ["12a", "É1", "１２"]) decode(text, "M");
+});
 test("capacity boundaries and SVG quiet zone", () => {
-  expect(encodeQr("a".repeat(16), "L").version).toBe(1);
-  expect(encodeQr("a".repeat(17), "L").version).toBe(2);
-  const maximum = capacity(40, "L") - 4;
-  expect(encodeQr("a".repeat(maximum), "L").version).toBe(40);
-  expect(() => encodeQr("a".repeat(maximum + 1), "L")).toThrow("too long");
+  // What ISO/IEC 18004 says a version holds: digits, capitals, any ASCII, at each count's length.
+  for (const [version, digits, capitals, ascii] of [
+    [1, 41, 25, 17],
+    [9, 552, 335, 230],
+    [10, 652, 395, 271],
+    [26, 3283, 1990, 1367],
+    [27, 3517, 2132, 1465],
+    [40, 7089, 4296, 2953],
+  ] as const)
+    for (const [character, most] of [
+      ["7", digits],
+      ["A", capitals],
+      ["a", ascii],
+    ] as const) {
+      expect(encodeQr(character.repeat(most), "L").version).toBe(version);
+      const more = () => encodeQr(character.repeat(most + 1), "L").version;
+      if (version === 40) expect(more).toThrow("too long");
+      else expect(more()).toBe(version + 1);
+    }
   expect(() => encodeQr("\ud800")).toThrow();
   expect(() => encodeQr("x", "M", 0)).toThrow();
   expect(() => encodeQr("x", "M", 1, 8)).toThrow();

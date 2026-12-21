@@ -1,3 +1,4 @@
+import { showProblems } from "@tools/ui";
 import {
   getState,
   setState,
@@ -203,7 +204,10 @@ export function combineSelection(op: BooleanOp): void {
   // All straight, and one outline, it is a polygon, as the pen makes one.
   const result = combined && simplifyPathIfStraight(combined);
   if (!result) {
-    window.alert("Nothing would be left of these shapes, so they are unchanged.");
+    void showProblems(
+      "Not combined",
+      "Nothing would be left of these shapes, so they are unchanged."
+    );
     return;
   }
   pushUndo();

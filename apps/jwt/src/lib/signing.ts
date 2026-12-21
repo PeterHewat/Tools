@@ -24,6 +24,8 @@ export const ALGORITHMS = [
   "ES384",
   "ES512",
   "EdDSA",
+  // RFC 9864's name for the same thing: EdDSA alone does not say which curve.
+  "Ed25519",
 ] as const;
 export type SigningAlgorithm = (typeof ALGORITHMS)[number];
 export type KeyFormat = ByteFormat | "jwk" | "pem";
@@ -102,7 +104,7 @@ export function isPrivateKey(value: string): boolean {
 /** The kind of key pair an algorithm needs, as messages name it. */
 function keyKind(algorithm: SigningAlgorithm): string {
   if (algorithm.startsWith("RS") || algorithm.startsWith("PS")) return "an RSA";
-  if (algorithm === "EdDSA") return "an Ed25519";
+  if (algorithm.startsWith("Ed")) return "an Ed25519";
   return "a " + (parameters(algorithm).key as EcKeyImportParams).namedCurve + " EC";
 }
 /** Key types by the DER of their object identifier, as a PEM key names its own type. */
@@ -147,9 +149,9 @@ async function importSigningKey(
     params = parameters(algorithm).key;
   if (format === "jwk") {
     const jwk: JsonWebKey = JSON.parse(value);
-    // RFC 9864 names the curve where RFC 8037 said only EdDSA; the two are one algorithm here.
-    const named = jwk.alg === "Ed25519" ? "EdDSA" : jwk.alg;
-    if (named && named !== algorithm)
+    // The two names of Ed25519 are one algorithm: a key marked with either serves both.
+    const same = (name: string) => (name === "EdDSA" ? "Ed25519" : name);
+    if (jwk.alg && same(jwk.alg) !== same(algorithm))
       throw new Error(`The JWK is for ${jwk.alg}, not ${algorithm}.`);
   }
   if (algorithm.startsWith("HS")) {

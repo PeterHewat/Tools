@@ -118,6 +118,7 @@ test("JWT signs edited JSON again and follows the algorithm through every signin
     "ES384",
     "ES512",
     "EdDSA",
+    "Ed25519",
     "HS256",
   ]) {
     await page.locator("#algorithm").selectOption(algorithm);

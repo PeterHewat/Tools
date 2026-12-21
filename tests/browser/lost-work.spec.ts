@@ -140,11 +140,13 @@ test("a drawing changed in two tabs keeps both versions", async ({ page, context
 });
 
 test("a drawing that cannot be saved is not left without asking", async ({ page }) => {
-  page.on("dialog", (dialog) => void dialog.accept());
   await newDrawing(page);
   await saved(page);
   await refuseWrites(page);
   await drawRect(page, 0.4, 0.5);
+  const failure = page.getByRole("dialog", { name: "Storage failed" });
+  await expect(failure).toBeVisible();
+  await failure.getByRole("button", { name: "OK" }).click();
   await page.locator("#menu-document-btn").click();
   await page.locator("#btn-new-doc").click();
   const ask = page.getByRole("dialog").filter({ hasText: "could not be saved" });
