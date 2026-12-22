@@ -93,7 +93,7 @@ body {
 }
 
 /* Second level: View and Swap fold into "⋯" (FOLD_VIEW in lib/header.ts). */
-@media (width < 588px) {
+@media (width < 597px) {
   .diff-view-btn,
   .diff-swap {
     display: none;
@@ -116,7 +116,7 @@ body {
 
 /* Third level, a phone (PHONE in lib/header.ts): Text / JSON and Settings fold in too. One row:
    ‹, Previous, the counter, Next, then "⋯", the theme switch and Help. */
-@media (width < 482px) {
+@media (width < 488px) {
   .diff-modes,
   .diff-settings-btn {
     display: none;

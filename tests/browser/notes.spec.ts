@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openNotes } from "./notes-page.js";
 
 const errorLists = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -21,7 +22,7 @@ const noteText = (page: Page, name: string) => page.getByRole("textbox", { name,
 
 test("a new note is saved, listed and opens again after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await expect(page.locator("#list-empty")).toContainText("No notes yet.");
   await expect(page.locator("#list-empty").getByRole("button", { name: "New note" })).toBeVisible();
   await expect(page.locator("#list-empty").getByRole("button", { name: "Import" })).toBeVisible();
@@ -112,7 +113,7 @@ const rowTitles = (page: Page) => page.locator(".notes-row .notes-row-title");
 
 test("Delete moves to the next note, and Undo puts the same note back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Shopping", "milk");
   await addNote(page, "Errands", "post");
   await page.locator(".notes-row", { hasText: "Shopping" }).click();
@@ -140,7 +141,7 @@ test("Delete moves to the next note, and Undo puts the same note back", async ({
 
 test("Export all downloads a zip, and importing it adds copies", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Shopping", "milk");
   await addNote(page, "Errands", "post");
 
@@ -173,7 +174,7 @@ test("Export all rescues a first note the store refused", async ({ page }) => {
       throw new DOMException("Storage is full", "QuotaExceededError");
     };
   });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await page.locator("#new-button").click();
   await expect(page.locator("#note-title")).toBeFocused();
   await page.keyboard.type("Rescue");
@@ -197,13 +198,13 @@ test("two tabs on one note: following, then the conflict bar and each choice", a
   context,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Plan", "base");
 
   const other = await context.newPage();
   await other.setViewportSize({ width: 1280, height: 800 });
   await other.clock.install();
-  await other.goto("/Tools/notes/");
+  await openNotes(other);
   await expect(noteText(other, "Plan")).toHaveText("base");
   // Time stands still in the other tab, so its edits wait unsaved until it is asked to save.
   await other.clock.pauseAt(Date.now() + 60_000);
@@ -266,12 +267,12 @@ test("two tabs on one note: following, then the conflict bar and each choice", a
 
 test("a note deleted in another tab can be kept", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Gone", "still here");
 
   const other = await context.newPage();
   await other.setViewportSize({ width: 1280, height: 800 });
-  await other.goto("/Tools/notes/");
+  await openNotes(other);
   await expect(noteText(other, "Gone")).toHaveText("still here");
 
   await page.locator("#note-menu-button").click();
@@ -295,13 +296,13 @@ test("Close on a note deleted in another tab leaves focus on the list", async ({
   context,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Other", "text");
   await addNote(page, "Gone", "base");
 
   const other = await context.newPage();
   await other.setViewportSize({ width: 1280, height: 800 });
-  await other.goto("/Tools/notes/");
+  await openNotes(other);
   await expect(noteText(other, "Gone")).toHaveText("base");
 
   await page.locator("#note-menu-button").click();
@@ -318,7 +319,7 @@ test("Close on a note deleted in another tab leaves focus on the list", async ({
 
 test("text typed just before a reload is there after it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Draft", "first");
   await page.keyboard.type(" second");
   await page.reload();
@@ -333,18 +334,18 @@ test("a deleted note kept by a third tab turns the bar into a conflict, never ov
   context,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Gone", "base");
 
   const editing = await context.newPage();
   await editing.setViewportSize({ width: 1280, height: 800 });
   await editing.clock.install();
-  await editing.goto("/Tools/notes/");
+  await openNotes(editing);
   await expect(noteText(editing, "Gone")).toHaveText("base");
   await editing.clock.pauseAt(Date.now() + 60_000);
   const keeping = await context.newPage();
   await keeping.setViewportSize({ width: 1280, height: 800 });
-  await keeping.goto("/Tools/notes/");
+  await openNotes(keeping);
   await expect(noteText(keeping, "Gone")).toHaveText("base");
 
   await page.locator("#note-menu-button").click();
@@ -373,7 +374,7 @@ test("between the phone and the wide layout the list is a drawer over the note",
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Shopping", "milk");
   await addNote(page, "Errands", "post");
   await page.setViewportSize({ width: 700, height: 800 });
@@ -413,7 +414,7 @@ test("the open drawer keeps focus off the note, and the header's controls close 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Shopping", "milk");
   await page.setViewportSize({ width: 700, height: 800 });
   const listPane = page.locator("#list-pane");
@@ -463,7 +464,7 @@ test("Split is offered by the note area's width, and shows as Edit without room"
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Wide", "# Heading");
   await page.locator("#view-split").click();
   const split = page.locator("#view-split");
@@ -495,7 +496,7 @@ test("on a phone: one screen at a time, Back from a note, and the bar on one row
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Shopping", "- milk");
   await page.setViewportSize({ width: 320, height: 640 });
   const fit = () =>
@@ -591,11 +592,11 @@ test("on a phone, New note refused by the open note's bar leaves the list as it 
   context,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Gone", "base");
   const phone = await context.newPage();
   await phone.setViewportSize({ width: 320, height: 640 });
-  await phone.goto("/Tools/notes/");
+  await openNotes(phone);
   await phone.locator(".notes-row", { hasText: "Gone" }).click();
   await expect(noteText(phone, "Gone")).toHaveText("base");
 
@@ -633,7 +634,7 @@ test("on a phone, New note refused by the open note's bar leaves the list as it 
 
 test("renaming is saved like the text and kept after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Shopping", "milk");
   await page.locator("#note-title").fill("Groceries");
   await expect(rowTitles(page)).toHaveText(["Groceries"]);
@@ -648,7 +649,7 @@ test("Pin to top keeps a note above the others, after a reload too, until Unpin"
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Alpha", "a");
   await addNote(page, "Beta", "b");
   await addNote(page, "Gamma", "c");
@@ -681,7 +682,7 @@ test("search ignores case and accents, and marks the rows and the opened note", 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Plans", "Meet at the Café on Tuesday");
   await addNote(page, "Errands", "post");
   await page.locator("#search").fill("CAFE tues");
@@ -710,7 +711,7 @@ test("find and replace in a note: Mod-F, Replace, All as one undo, and Escape", 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(page, "Pets", "cat dog cat bird cat");
   const findbar = page.locator("#findbar");
   const count = page.locator("#find-count");
@@ -758,7 +759,7 @@ test("find and replace in a note: Mod-F, Replace, All as one undo, and Escape", 
 
 test("Edit, Split and Preview, and Mod-E between Edit and Preview", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(page, "Views", "# Heading\n\nSome *text*.");
   const editor = page.locator("#editor");
   const preview = page.locator("#preview");
@@ -789,7 +790,7 @@ test("Edit, Split and Preview, and Mod-E between Edit and Preview", async ({ pag
 
 test("in Split the preview follows the editor's scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   const text = Array.from(
     { length: 80 },
     (_, i) => `## Section ${i + 1}\n\nThe text of section ${i + 1}.\n`
@@ -864,7 +865,7 @@ test("the preview shows scripts, event attributes and unsafe links as text", asy
     dialogs.push(dialog.message());
     void dialog.dismiss();
   });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(
     page,
     "Unsafe",
@@ -900,7 +901,7 @@ test("the preview shows scripts, event attributes and unsafe links as text", asy
 
 test("ticking a task in the preview writes [x] into the text", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(page, "Tasks", "- [ ] milk\n- [ ] eggs");
   await page.locator("#view-split").click();
   const milk = page.getByRole("checkbox", { name: "milk" });
@@ -927,7 +928,7 @@ test.describe(() => {
       route.fulfill({ contentType: "image/png", body: Buffer.from(PNG, "base64") })
     );
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/Tools/notes/");
+    await openNotes(page);
     await importNote(
       page,
       "Pictures",
@@ -961,7 +962,7 @@ test.describe(() => {
 
 test("Mod-Alt-N opens a new note from anywhere, the title focused", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "First", "text");
   await page.keyboard.press("ControlOrMeta+Alt+n");
   await expect(page.locator("#note-title")).toBeFocused();
@@ -986,7 +987,7 @@ test("Copy Markdown and Copy formatted put the note on the clipboard", async ({
   test.skip(browserName !== "chromium", "Only Chromium lets a test grant clipboard access.");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(page, "Copy", "# Title\n\n**bold** text");
 
   await page.locator("#note-menu-button").click();
@@ -1034,7 +1035,7 @@ test("Notes has no automated WCAG A/AA violations in either theme", async ({ pag
     }
   };
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await expect(page.locator("#list-empty")).toBeVisible();
   await scan("the empty list");
 
@@ -1118,12 +1119,12 @@ test("a note chosen in the drawer but refused by the open note's bar closes the 
   context,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Other", "text");
   await addNote(page, "Gone", "base");
   const narrow = await context.newPage();
   await narrow.setViewportSize({ width: 700, height: 800 });
-  await narrow.goto("/Tools/notes/");
+  await openNotes(narrow);
   await expect(noteText(narrow, "Gone")).toHaveText("base");
 
   // Deleted in the other tab, then edited here: the bar waits for a choice.
@@ -1148,7 +1149,7 @@ test("files dropped anywhere on the page are imported, the editor and preview in
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await addNote(page, "Open", "kept");
   const drop = (selector: string, name: string, text: string) =>
     page.locator(selector).evaluate(

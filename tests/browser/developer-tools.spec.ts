@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { notesStarted } from "./notes-page.js";
 import AxeBuilder from "@axe-core/playwright";
 import { createHmac, createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -1105,6 +1106,7 @@ for (const api of [true, false])
     };
     await card.click();
     await page.waitForURL("**/notes/");
+    await notesStarted(page);
     await page.locator("#new-button").click();
     await page.locator("#note-title").fill("Shopping");
     await expect(page.locator("body")).toHaveAttribute("data-screen", "note");

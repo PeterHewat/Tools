@@ -1,6 +1,7 @@
 /** What every app keeps to: tooltips, the undo bar, and buttons that stay put under the pointer. */
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { openNotes } from "./notes-page.js";
 import { APPS } from "../../packages/catalog/src/index.js";
 
 const box = async (target: Locator) => (await target.boundingBox())!;
@@ -103,7 +104,7 @@ test("Codes opens on an example that does not warn about itself", async ({ page 
 
 test("on a phone, a double tap on Notes' List or New note does one thing", async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   const body = page.locator("body");
   await pressTwice(page, page.locator("#new-button"));
   await expect(body).toHaveAttribute("data-screen", "note");

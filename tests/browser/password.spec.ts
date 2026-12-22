@@ -479,7 +479,7 @@ test("the header fits from 320px to 1280px, in one row with no sideways scroll",
   page,
 }) => {
   await page.goto("/Tools/password/");
-  for (const width of [320, 360, 390, 404, 405, 480, 526, 527, 640, 768, 1024, 1280]) {
+  for (const width of [320, 360, 390, 404, 405, 480, 531, 532, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     const fit = await page.evaluate(() => {
       const header = document.querySelector<HTMLElement>("[data-tools-header]")!;
@@ -499,7 +499,7 @@ test("the header fits from 320px to 1280px, in one row with no sideways scroll",
       page: true,
       header: true,
       end: true,
-      words: width > 526,
+      words: width > 531,
       buttons: width >= 405,
       picker: width < 405,
     });

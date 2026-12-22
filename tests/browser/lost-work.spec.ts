@@ -1,6 +1,7 @@
 /** What is drawn or typed survives a failed save, a second tab, a reload and a bad file. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openNotes } from "./notes-page.js";
 
 const shapes = (page: Page) => page.locator("#layer-document [data-element-id]:not(.hit-area)");
 const saved = (page: Page) => expect(page.locator("#doc-dirty")).toHaveClass(/hidden/);
@@ -266,7 +267,7 @@ test("a task's text that cannot be saved stays until it can", async ({ page }) =
 });
 
 test("leaving Notes with an edit the store refused asks first", async ({ page }) => {
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await page.locator("#new-button").click();
   await page.locator("#note-title").pressSequentially("Shopping");
   await expect(page.locator("#save-state")).toHaveText("Saved");

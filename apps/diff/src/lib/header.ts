@@ -14,9 +14,9 @@ import { ignoresAny, type Ignore } from "./line-compare.js";
 import type { PathStyle, ViewChoice } from "./prefs.js";
 
 /** Below this width View and Swap fold into "⋯". */
-export const FOLD_VIEW = 588;
+export const FOLD_VIEW = 597;
 /** Below this width the phone layout: Text / JSON and Settings fold into "⋯" too. */
-export const PHONE = 482;
+export const PHONE = 488;
 
 export interface HeaderState {
   mode: Mode;

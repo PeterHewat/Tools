@@ -4,7 +4,7 @@ Generate strong passwords, passphrases and PINs in the browser, with their stren
 
 Catalog: slug `password`, name **Password**, blurb as on the
 roadmap, a field of three asterisks as its icon, tags (`password`, `passphrase`, `pin`,
-`generator`, `random`, `security`), `art: true`, `compactHeader: 526` (no `compactHome`),
+`generator`, `random`, `security`), `art: true`, `compactHeader: 531` (no `compactHome`),
 `status: "stable"`, `listed: true`.
 
 Generated results never leave the page, which loads no script from another site. The word list is
@@ -28,9 +28,10 @@ reading order matches what is seen. There is no reordering by CSS. A script in t
 mode from the prefs, so a reload shows that mode's button pressed and its options from the first
 paint; the options cards are shown by `<html data-password-mode>`.
 
-Phone header, in levels measured on the built page in Chromium and WebKit on Linux, with DejaVu
+Phone header, in levels measured on the built page in Chromium, Firefox and WebKit on Linux, with DejaVu
 Sans, the font `system-ui` falls back to on the CI runner and wider than most desktop fonts: the
-bar fits "‹ Tools Password" from 527px, so at 526px and below (`compactHeader`) it reduces to "‹". It needs 397px with the three mode buttons and 292px with the dropdown, so below 405px the
+bar fits "‹ Tools Password" from 532px (in Firefox, the widest), so at 531px and below
+(`compactHeader`) it reduces to "‹". It needs 397px with the three mode buttons and 292px with the dropdown, so below 405px the
 mode buttons become a `.ui-view-picker` select, as in JSON and Time. The header is one row that
 never wraps. Cog, theme switch and Help stay in the bar at every width; nothing needs a "⋯" menu.
 
@@ -398,8 +399,8 @@ the network); checking a typed password's strength; other languages' word lists;
   drawing one is negligible.
 - **Word list as one string**: one newline-joined string parses faster and minifies smaller than
   an array literal of 7776 strings; it is split at load.
-- **No `compactHome`**: dropping "Tools" alone would keep the name for a band of only about 38px
-  (489–526px); one step is simpler and loses little.
+- **No `compactHome`**: dropping "Tools" alone would keep the name for a band of only about 43px
+  (489–531px); one step is simpler and loses little.
 - **Prefs have no version yet**: read field by field, a field that cannot be read takes its
   default and the rest are kept, so nothing fails to open. Released, the first change that cannot
   be read that way adds a version and reads the unversioned shape as the one before it.
