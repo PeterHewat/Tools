@@ -1,14 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { failOnPageErrors, forgetPageErrors } from "./page-errors.js";
 
+failOnPageErrors();
 test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    // WebKit reports the SVG app's viewport key for Android keyboards, which Safari ignores.
-    if (message.text().startsWith('Viewport argument key "interactive-widget"')) return;
-    if (message.type() === "error") errors.push(message.text());
-  });
   await page.addInitScript(() =>
     localStorage.setItem(
       "svg.demos",
@@ -22,12 +17,6 @@ test.beforeEach(async ({ page }) => {
       ])
     )
   );
-  // Assert after each test through an automatically registered assertion hook below.
-  errorLists.set(page, errors);
-});
-const errorLists = new WeakMap<Page, string[]>();
-test.afterEach(async ({ page }) => {
-  expect(errorLists.get(page)).toEqual([]);
 });
 
 test("JSON preserves exact numbers through formatting, conversion, undo and reload", async ({
@@ -62,7 +51,7 @@ test("JSON reloads with the view it was on pressed from the first paint", async 
   await expect(page.locator('.views [data-view="json"]')).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("#view-select")).toHaveValue("yaml");
   // The blocked script is reported as a failed load: expected here, not an error of the page.
-  errorLists.get(page)!.length = 0;
+  forgetPageErrors(page);
 });
 
 test("SVG draws, undoes, redoes and restores a rectangle", async ({ page }) => {

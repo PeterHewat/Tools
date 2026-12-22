@@ -2,19 +2,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { DEFAULT_SYMBOLS } from "../../apps/password/src/lib/charsets.js";
+import { failOnPageErrors, forgetPageErrors } from "./page-errors.js";
 
-const errorLists = new WeakMap<Page, string[]>();
-test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  errorLists.set(page, errors);
-});
-test.afterEach(async ({ page }) => {
-  expect(errorLists.get(page)).toEqual([]);
-});
+failOnPageErrors();
 
 const values = (page: Page) => page.locator("#results .password-value").allTextContents();
 const strength = (page: Page) => page.locator("#strength-shown");
@@ -338,11 +328,7 @@ test.describe("without the site worker", () => {
     await expect(page.locator("#results .password-item")).toHaveCount(5);
     await expect(page.locator("#results-message")).toBeHidden();
     // Chromium logs the aborted request; nothing else may be logged.
-    const errors = errorLists.get(page)!;
-    errorLists.set(
-      page,
-      errors.filter((e) => !e.includes("Failed to load resource"))
-    );
+    forgetPageErrors(page, "Failed to load resource");
   });
 });
 
@@ -472,14 +458,14 @@ test("a reload shows the mode last used from the first paint", async ({ page }) 
   await expect(page.locator('[data-mode="pin"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#options-pin")).toBeVisible();
   await expect(page.locator("#options-password")).toBeHidden();
-  errorLists.set(page, []);
+  forgetPageErrors(page);
 });
 
 test("the header fits from 320px to 1280px, in one row with no sideways scroll", async ({
   page,
 }) => {
   await page.goto("/Tools/password/");
-  for (const width of [320, 360, 390, 404, 405, 480, 526, 527, 640, 768, 1024, 1280]) {
+  for (const width of [320, 360, 390, 404, 405, 480, 531, 532, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     const fit = await page.evaluate(() => {
       const header = document.querySelector<HTMLElement>("[data-tools-header]")!;
@@ -499,7 +485,7 @@ test("the header fits from 320px to 1280px, in one row with no sideways scroll",
       page: true,
       header: true,
       end: true,
-      words: width > 526,
+      words: width > 531,
       buttons: width >= 405,
       picker: width < 405,
     });

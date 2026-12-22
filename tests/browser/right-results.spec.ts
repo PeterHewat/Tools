@@ -19,7 +19,8 @@ test("invisible characters in Codec stay marked after a change above them", asyn
   const text = page.locator("#text .cm-content");
   await text.click();
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.insertText(`${"line\n".repeat(400)}a\u0000b`);
+  // Not a NUL, which Firefox drops from typed text.
+  await page.keyboard.insertText(`${"line\n".repeat(400)}a\u200bb`);
   await expect(page.locator("#text .cm-specialChar")).toHaveCount(1);
   // The caret is at the end, in view; the first line is far above it.
   await page.evaluate(() => {
@@ -32,7 +33,7 @@ test("invisible characters in Codec stay marked after a change above them", asyn
     };
     view.dispatch({ changes: { from: 0, to: 5 } });
   });
-  await expect(page.locator("#text .cm-line", { hasText: "␀" })).toHaveText("a␀b");
+  await expect(page.locator("#text .cm-line", { hasText: "U+200B" })).toHaveText("aU+200Bb");
   expect(errors).toEqual([]);
 });
 
@@ -149,7 +150,10 @@ test("the undo bar gives focus back to where it was once dismissed by key", asyn
   await page.locator("#text-content").fill("hello");
   await page.locator("#clear").click();
   await expect(page.locator("#text-content")).toBeFocused();
-  await page.locator(".ui-undo").getByRole("button", { name: "Dismiss" }).focus();
+  // The last step by key: focus moved only by a script does not show in Firefox.
+  await undo(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".ui-undo").getByRole("button", { name: "Dismiss" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".ui-undo")).toHaveCount(0);
   await expect(page.locator("#text-content")).toBeFocused();

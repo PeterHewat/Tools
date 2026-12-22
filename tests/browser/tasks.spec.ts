@@ -2,20 +2,12 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { failOnPageErrors } from "./page-errors.js";
 
-const errorLists = new WeakMap<Page, string[]>();
+failOnPageErrors();
 test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  errorLists.set(page, errors);
   // The settle waits three seconds after a tick: the tests move the clock on instead.
   await page.clock.install();
-});
-test.afterEach(async ({ page }) => {
-  expect(errorLists.get(page)).toEqual([]);
 });
 
 /** The rows of one list ("To do", "Blocked", "Done"), by their task's title. */

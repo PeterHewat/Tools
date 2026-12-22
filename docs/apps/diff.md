@@ -10,7 +10,7 @@ and the comparison follows every edit. Nothing leaves the page, and it works off
 Catalog entry: slug `diff`, name "Diff", no `title` (the name is not an abbreviation), tags
 `diff`, `compare`, `text`, `json`, `developer`, `status: "stable"`, `listed: true` and `art: true`.
 The blurb is the roadmap's purpose line. The icon is a 24 × 24 path of two offset documents.
-`compactHome: 665` and `compactHeader: 627` are measured on the built app ([Screen](#screen)), and
+`compactHome: 675` and `compactHeader: 637` are measured on the built app ([Screen](#screen)), and
 `jsBudget` is set from the measured build ([Size and speed](#size-and-speed)).
 
 ## Sides
@@ -231,17 +231,17 @@ by default), each a `.ui-switch`, and the JSON path style as two items, JavaScri
 Pointer, marked with `aria-checked`.
 
 The header collapses in levels, each at the width where the one before stops fitting, measured on
-the built app in Chromium and WebKit with DejaVu Sans, the font `system-ui` falls back to on the CI
-runner, which is wider than most desktop fonts. "Fits from" is the narrowest width at which the
+the built app in Chromium, Firefox and WebKit with DejaVu Sans, the font `system-ui` falls back to on the CI
+runner (with its slight hinting: full hinting comes out 1–2px narrower), which is wider than most desktop fonts, and widest in Firefox. "Fits from" is the narrowest width at which the
 row still fits with no sideways scroll:
 
-| Width        | Header                                                                        |
-| ------------ | ----------------------------------------------------------------------------- |
-| 666px and up | "‹ Tools Diff", everything in the bar (fits from 666px)                       |
-| 628–665px    | "‹ Diff" (`compactHome: 665`; fits from 628px)                                |
-| 588–627px    | "‹" (`compactHeader: 627`; fits from 588px)                                   |
-| 482–587px    | View and Swap fold into "⋯" (`FOLD_VIEW` in `lib/header.ts`; fits at 482px)   |
-| below 482px  | the phone row: Text / JSON and Settings fold in too (`PHONE`; 315px at 320px) |
+| Width        | Header                                                                       |
+| ------------ | ---------------------------------------------------------------------------- |
+| 676px and up | "‹ Tools Diff", everything in the bar (fits from 676px)                      |
+| 638–675px    | "‹ Diff" (`compactHome: 675`; fits from 638px)                               |
+| 598–637px    | "‹" (`compactHeader: 637`; fits from 598px)                                  |
+| 490–597px    | View and Swap fold into "⋯" (`FOLD_VIEW` in `lib/header.ts`; fits at 490px)  |
+| below 490px  | the phone row: Text / JSON and Settings fold in too (`PHONE`; fits at 320px) |
 
 The phone row is "‹", Previous, the counter, Next, "⋯", the theme switch and Help, and never
 wraps. "⋯" holds every section and CSS shows those whose controls have left the bar, so the first

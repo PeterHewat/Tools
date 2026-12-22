@@ -15,9 +15,9 @@ import type { PathStyle } from "@tools/json-core/path";
 import type { ViewChoice } from "./prefs.js";
 
 /** Below this width View and Swap fold into "⋯". */
-export const FOLD_VIEW = 588;
+export const FOLD_VIEW = 598;
 /** Below this width the phone layout: Text / JSON and Settings fold into "⋯" too. */
-export const PHONE = 482;
+export const PHONE = 490;
 
 export interface HeaderState {
   mode: Mode;

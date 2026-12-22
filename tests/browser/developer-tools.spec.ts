@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { notesStarted } from "./notes-page.js";
 import AxeBuilder from "@axe-core/playwright";
 import { createHmac, createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -205,6 +206,8 @@ test("JWT cleans pasted tokens, keeps unreadable headers, and guards keys and en
   await expect(page.locator("#secret-hint")).toBeHidden();
   // A private key in the field for sharing is flagged, though it verifies.
   await page.locator("#algorithm").selectOption("ES256");
+  // The new pair's own check: "Signature verified" already stood for the token before.
+  await expect(page.locator("#private-check")).toHaveText("Valid private key");
   await expect(page.locator("#signature-state")).toHaveText("Signature verified");
   await page.locator("#public-key").fill(await page.locator("#private-key").inputValue());
   await expect(page.locator("#public-check")).toHaveText(
@@ -1105,6 +1108,7 @@ for (const api of [true, false])
     };
     await card.click();
     await page.waitForURL("**/notes/");
+    await notesStarted(page);
     await page.locator("#new-button").click();
     await page.locator("#note-title").fill("Shopping");
     await expect(page.locator("body")).toHaveAttribute("data-screen", "note");

@@ -11,7 +11,7 @@ a tracker, the DHT or a peer, and never fetches metadata.
 Catalog entry: slug `magnet`, name **Magnet**, no `title` (the name is not an abbreviation), blurb
 "Inspect torrent files and convert infohashes and magnet links, v1, v2 and hybrid.", tags
 `magnet`, `torrent`, `infohash`, `bittorrent`, `developer`; `art: true`, `status: "stable"`,
-`listed: true`, `compactHome: 401`, `compactHeader: 353`, `jsBudget` 17 KiB entry and total.
+`listed: true`, `compactHome: 402`, `compactHeader: 362`, `jsBudget` 17 KiB entry and total.
 
 ## Screen
 
@@ -54,11 +54,11 @@ it fills. From 640px the fields sit two to a row, with More across both.
   shows no link; while every field is empty it shows neither a link nor an error.
 - **Torrent**: shown only after a `.torrent` file is read (see [Torrent files](#torrent-files)).
 
-The phone header follows the shared levels. "Tools" drops first, at `compactHome` (401), and the
-start reads "‹ Magnet"; then the name goes at `compactHeader` (353), and it reads "‹". Both were
-measured on the built app in Chromium and WebKit on Linux, with DejaVu Sans, the font `system-ui`
-falls back to on the CI runner and wider than most desktop fonts: the full header needs 401px as
-the shared header test measures it, and without "Tools" the row fits from 353px. Nothing folds into a "⋯" menu: at 320px "‹", the two views, Settings, theme
+The phone header follows the shared levels. "Tools" drops first, at `compactHome` (402), and the
+start reads "‹ Magnet"; then the name goes at `compactHeader` (362), and it reads "‹". Both were
+measured on the built app in Chromium, Firefox and WebKit on Linux, with DejaVu Sans, the font `system-ui`
+falls back to on the CI runner and wider than most desktop fonts: the full header needs 402px as
+the shared header test measures it, and without "Tools" the row fits from 363px in Firefox, the widest. Nothing folds into a "⋯" menu: at 320px "‹", the two views, Settings, theme
 and Help fit in one row (284.9px).
 
 Settings holds one switch (`.ui-switch`), for the whole app: **Base32 for v1** (off: the link
@@ -354,7 +354,7 @@ Budget: the built bundle is 15.5 KiB gzip; `jsBudget` is `{ entryGzip: 17, total
 - `packages/bytes`: `fromUrl` and `toUrl`, moved with their tests.
 - `packages/ui`: `formatBytes` at each step up to TB.
 - `catalog.test.ts`, as every app.
-- `tests/browser/magnet.spec.ts`, in Chromium and WebKit: a link read into fields and rebuilt,
+- `tests/browser/magnet.spec.ts`, in Chromium, Firefox and WebKit: a link read into fields and rebuilt,
   fields edited and marked, the Base32 setting and the draft across a reload; torrent files opened
   and dropped, Select only from the file table, padding files, the card after a reload; the Codes
   hand-off; Batch; a draft that cannot be read; the header steps, one row at 390, 360 and 320px

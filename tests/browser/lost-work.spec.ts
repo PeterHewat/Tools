@@ -1,6 +1,7 @@
 /** What is drawn or typed survives a failed save, a second tab, a reload and a bad file. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openNotes } from "./notes-page.js";
 
 const shapes = (page: Page) => page.locator("#layer-document [data-element-id]:not(.hit-area)");
 const saved = (page: Page) => expect(page.locator("#doc-dirty")).toHaveClass(/hidden/);
@@ -161,24 +162,28 @@ test("a drawing that cannot be saved is not left without asking", async ({ page 
   await expect.poll(async () => (await openNames(page)).length).toBeGreaterThan(1);
 });
 
-test("a drawing made while the first visit fetches its demos becomes a document", async ({
-  page,
-}) => {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/svg/demos/**", async (route) => {
-    await held;
-    await route.continue();
+test.describe("without the site worker", () => {
+  // Once it has the page, the worker answers for the demos itself, and they are not held back.
+  test.use({ serviceWorkers: "block" });
+  test("a drawing made while the first visit fetches its demos becomes a document", async ({
+    page,
+  }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/svg/demos/**", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/Tools/svg/");
+    await drawRect(page, 0.4, 0.5);
+    await expect(shapes(page)).toHaveCount(1);
+    release();
+    await saved(page);
+    await page.waitForFunction(() => localStorage.getItem("svg.demos") !== null);
+    await expect(shapes(page)).toHaveCount(1);
+    await page.reload();
+    await expect(shapes(page)).toHaveCount(1);
   });
-  await page.goto("/Tools/svg/");
-  await drawRect(page, 0.4, 0.5);
-  await expect(shapes(page)).toHaveCount(1);
-  release();
-  await saved(page);
-  await page.waitForFunction(() => localStorage.getItem("svg.demos") !== null);
-  await expect(shapes(page)).toHaveCount(1);
-  await page.reload();
-  await expect(shapes(page)).toHaveCount(1);
 });
 
 test("a last document that cannot be opened gives way to another", async ({ page }) => {
@@ -266,7 +271,7 @@ test("a task's text that cannot be saved stays until it can", async ({ page }) =
 });
 
 test("leaving Notes with an edit the store refused asks first", async ({ page }) => {
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await page.locator("#new-button").click();
   await page.locator("#note-title").pressSequentially("Shopping");
   await expect(page.locator("#save-state")).toHaveText("Saved");
