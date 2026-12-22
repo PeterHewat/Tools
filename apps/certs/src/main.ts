@@ -1,4 +1,4 @@
-import { toBase64 } from "@tools/bytes";
+import { toBase64, toPem } from "@tools/bytes";
 import { createEditor, type Note } from "@tools/editor";
 import {
   bindMenu,
@@ -10,6 +10,7 @@ import {
   downloadBlob,
   onFileDrop,
   pickFiles,
+  plural,
   press,
   readDraft,
   registerServiceWorker,
@@ -19,10 +20,8 @@ import {
 import example from "./lib/fixtures/example-chain.pem?raw";
 import { buildChain, type Chain } from "./lib/chain.js";
 import { checksFor, fingerprintsOf, type Fingerprints } from "./lib/checks.js";
-import { plural } from "./lib/der.js";
 import {
   fileToText,
-  pem,
   readInput,
   removeBlock,
   splitInput,
@@ -247,7 +246,7 @@ function render(): void {
     onToTime: (link) => toTime(link),
     onCopyPublicKey: (button) => {
       if (!entry.item) return;
-      void copyText(pem(entry.item.publicKey.der, "PUBLIC KEY"), button).then((ok) => {
+      void copyText(toPem(entry.item.publicKey.der, "PUBLIC KEY"), button).then((ok) => {
         if (!ok) fail("Clipboard unavailable.");
       });
     },
@@ -381,7 +380,7 @@ byId("remove-key").addEventListener("click", () => {
   changed();
 });
 
-const pemOf = (item: Item) => pem(item.der, LABELS[item.kind]);
+const pemOf = (item: Item) => toPem(item.der, LABELS[item.kind]);
 async function copyPem(numbers: number[], button: HTMLElement): Promise<void> {
   const byNumber = new Map(read.entries.map((e) => [e.number, e]));
   const text = numbers

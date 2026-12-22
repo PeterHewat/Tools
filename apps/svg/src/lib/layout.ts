@@ -1,7 +1,7 @@
 import { getState } from "./state.js";
 import { renderRulers, setRulerOffset } from "./rulers.js";
 import { syncActionBar } from "./actionbar.js";
-import { bindDock, byId, readStored, writeStored } from "@tools/ui";
+import { bindDock, byId, isRecord, readStored, writeStored } from "@tools/ui";
 
 /**
  * Where the tools move to the bottom bar: the phone layout's media query in styles.css, which
@@ -84,8 +84,7 @@ const sectionOpen: Record<string, boolean> = {
   primitives: true,
 };
 const storedSections = readStored(SECTIONS_KEY);
-if (storedSections && typeof storedSections === "object")
-  Object.assign(sectionOpen, storedSections);
+if (isRecord(storedSections)) Object.assign(sectionOpen, storedSections);
 
 function applySections(): void {
   docDock.panel.querySelectorAll<HTMLElement>(".doc-section").forEach((sec) => {

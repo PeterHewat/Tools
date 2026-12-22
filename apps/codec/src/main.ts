@@ -4,6 +4,7 @@ import {
   bindToolHelp,
   byId,
   copyText,
+  plural,
   readDraft,
   registerServiceWorker,
   showMessage,
@@ -87,8 +88,7 @@ function update(): void {
     byId<HTMLButtonElement>(format + "-copy").disabled = value === null;
     note(format, value === null ? "Not valid UTF-8: these bytes have no text." : "");
   }
-  byId("count").textContent =
-    bytes.length === 1 ? "1 byte" : bytes.length.toLocaleString() + " bytes";
+  byId("count").textContent = plural(bytes.length, "byte");
   save();
 }
 

@@ -4,6 +4,8 @@
  * departures from DER whose meaning is still clear (long-form lengths, needless leading bytes).
  */
 
+import { formatCount, plural } from "@tools/ui";
+
 export interface DerWarning {
   /** Offset of the value's first byte in the bytes read. */
   at: number;
@@ -50,10 +52,6 @@ export const TAG = {
   GeneralizedTime: 24,
 } as const;
 
-export const count = (n: number): string => n.toLocaleString("en-US");
-export const plural = (n: number, one: string, many = one + "s"): string =>
-  `${count(n)} ${n === 1 ? one : many}`;
-
 /** The value's bytes, without tag and length. */
 export const valueOf = (node: DerNode): Uint8Array =>
   node.bytes.subarray(node.start + node.header, node.end);
@@ -72,8 +70,8 @@ function readNode(
 ): DerNode {
   const start = at;
   if (depth > MAX_DEPTH)
-    throw new DerError(`value at byte ${count(start)} is nested too deeply`, start);
-  if (at >= limit) throw new DerError(`tag at byte ${count(at)} cannot be read`, at);
+    throw new DerError(`value at byte ${formatCount(start)} is nested too deeply`, start);
+  if (at >= limit) throw new DerError(`tag at byte ${formatCount(at)} cannot be read`, at);
   const first = bytes[at++]!;
   const cls = (first >> 6) as TagClass;
   const constructed = (first & 0x20) !== 0;
@@ -82,32 +80,33 @@ function readNode(
     tag = 0;
     for (;;) {
       if (at >= limit || tag > 0xffffff)
-        throw new DerError(`tag at byte ${count(start)} cannot be read`, start);
+        throw new DerError(`tag at byte ${formatCount(start)} cannot be read`, start);
       const b = bytes[at++]!;
       tag = tag * 128 + (b & 0x7f);
       if (!(b & 0x80)) break;
     }
   }
   const lengthAt = at;
-  if (at >= limit) throw new DerError(`length at byte ${count(at)} cannot be read`, at);
+  if (at >= limit) throw new DerError(`length at byte ${formatCount(at)} cannot be read`, at);
   let length = bytes[at++]!;
-  if (length === 0x80) throw new DerError(`indefinite length at byte ${count(lengthAt)}`, lengthAt);
+  if (length === 0x80)
+    throw new DerError(`indefinite length at byte ${formatCount(lengthAt)}`, lengthAt);
   if (length > 0x80) {
     const octets = length & 0x7f;
     if (octets > 6 || at + octets > limit)
-      throw new DerError(`length at byte ${count(lengthAt)} cannot be read`, lengthAt);
+      throw new DerError(`length at byte ${formatCount(lengthAt)} cannot be read`, lengthAt);
     length = 0;
     for (let i = 0; i < octets; i++) length = length * 256 + bytes[at++]!;
     if (bytes[lengthAt + 1] === 0 || length < 0x80)
       warnings.push({
         at: lengthAt,
-        message: `length at byte ${count(lengthAt)} is in a longer form than it needs`,
+        message: `length at byte ${formatCount(lengthAt)} is in a longer form than it needs`,
       });
   }
   const end = at + length;
   if (end > limit)
     throw new DerError(
-      `length at byte ${count(lengthAt)} runs past the end (${plural(bytes.length, "byte")})`,
+      `length at byte ${formatCount(lengthAt)} runs past the end (${plural(bytes.length, "byte")})`,
       lengthAt
     );
   const header = at - start;
@@ -162,12 +161,15 @@ export function expect(
   cls: TagClass = 0
 ): DerNode {
   if (!node || node.cls !== cls || node.tag !== tag)
-    throw new DerError(`expected ${what} at byte ${count(node?.start ?? at)}`, node?.start ?? at);
+    throw new DerError(
+      `expected ${what} at byte ${formatCount(node?.start ?? at)}`,
+      node?.start ?? at
+    );
   // A universal SEQUENCE or SET is always constructed, and any other universal type never is
   // in DER: a constructed string is BER.
   if (cls === 0 && node.constructed !== (tag === TAG.SEQUENCE || tag === TAG.SET))
     throw new DerError(
-      `${tagName(node)} at byte ${count(node.start)} is ${node.constructed ? "constructed" : "not constructed"}`,
+      `${tagName(node)} at byte ${formatCount(node.start)} is ${node.constructed ? "constructed" : "not constructed"}`,
       node.start
     );
   return node;
@@ -177,7 +179,7 @@ export function expect(
 export function kids(node: DerNode): DerNode[] {
   if (!node.children)
     throw new DerError(
-      `${tagName(node)} at byte ${count(node.start)} is not constructed`,
+      `${tagName(node)} at byte ${formatCount(node.start)} is not constructed`,
       node.start
     );
   return node.children;
@@ -194,14 +196,15 @@ export interface DerInteger {
 export function readInteger(node: DerNode, warnings: DerWarning[]): DerInteger {
   expect(node, TAG.INTEGER, "an INTEGER", node.start);
   const value = valueOf(node);
-  if (!value.length) throw new DerError(`empty INTEGER at byte ${count(node.start)}`, node.start);
+  if (!value.length)
+    throw new DerError(`empty INTEGER at byte ${formatCount(node.start)}`, node.start);
   if (
     value.length > 1 &&
     ((value[0] === 0 && value[1]! < 0x80) || (value[0] === 0xff && value[1]! >= 0x80))
   )
     warnings.push({
       at: node.start,
-      message: `INTEGER at byte ${count(node.start)} has a needless leading byte`,
+      message: `INTEGER at byte ${formatCount(node.start)} has a needless leading byte`,
     });
   let n = 0n;
   for (const b of value) n = (n << 8n) | BigInt(b);
@@ -213,7 +216,7 @@ export function readInteger(node: DerNode, warnings: DerWarning[]): DerInteger {
 export function smallInteger(node: DerNode, warnings: DerWarning[]): number {
   const { value } = readInteger(node, warnings);
   if (value > 0x7fffffffn || value < -0x80000000n)
-    throw new DerError(`INTEGER at byte ${count(node.start)} is too large here`, node.start);
+    throw new DerError(`INTEGER at byte ${formatCount(node.start)} is too large here`, node.start);
   return Number(value);
 }
 
@@ -221,7 +224,7 @@ export function readOid(node: DerNode): string {
   expect(node, TAG.OID, "an OBJECT IDENTIFIER", node.start);
   const value = valueOf(node);
   const bad = () =>
-    new DerError(`OBJECT IDENTIFIER at byte ${count(node.start)} cannot be read`, node.start);
+    new DerError(`OBJECT IDENTIFIER at byte ${formatCount(node.start)} cannot be read`, node.start);
   if (!value.length || value[value.length - 1]! & 0x80) throw bad();
   const arcs: bigint[] = [];
   let arc = 0n;
@@ -244,11 +247,11 @@ export function readBitString(node: DerNode): { bytes: Uint8Array; unused: numbe
   expect(node, TAG.BIT_STRING, "a BIT STRING", node.start);
   const value = valueOf(node);
   if (!value.length)
-    throw new DerError(`empty BIT STRING at byte ${count(node.start)}`, node.start);
+    throw new DerError(`empty BIT STRING at byte ${formatCount(node.start)}`, node.start);
   const unused = value[0]!;
   if (unused > 7 || (unused && value.length === 1))
     throw new DerError(
-      `BIT STRING at byte ${count(node.start)} has ${unused} unused bits`,
+      `BIT STRING at byte ${formatCount(node.start)} has ${unused} unused bits`,
       node.start
     );
   return { bytes: value.slice(1), unused };
@@ -258,11 +261,11 @@ export function readBoolean(node: DerNode, warnings: DerWarning[]): boolean {
   expect(node, TAG.BOOLEAN, "a BOOLEAN", node.start);
   const value = valueOf(node);
   if (value.length !== 1)
-    throw new DerError(`BOOLEAN at byte ${count(node.start)} is not one byte`, node.start);
+    throw new DerError(`BOOLEAN at byte ${formatCount(node.start)} is not one byte`, node.start);
   if (value[0] !== 0 && value[0] !== 0xff)
     warnings.push({
       at: node.start,
-      message: `BOOLEAN at byte ${count(node.start)} is not FF for true`,
+      message: `BOOLEAN at byte ${formatCount(node.start)} is not FF for true`,
     });
   return value[0] !== 0;
 }
@@ -289,10 +292,10 @@ export interface DerString {
 export function readString(node: DerNode): DerString {
   const kind = node.cls === 0 ? STRING_KINDS[node.tag] : undefined;
   if (!kind || node.constructed)
-    throw new DerError(`expected a string at byte ${count(node.start)}`, node.start);
+    throw new DerError(`expected a string at byte ${formatCount(node.start)}`, node.start);
   const value = valueOf(node);
   const invalid = (why: string) =>
-    new DerError(`${kind} at byte ${count(node.start)} ${why}`, node.start);
+    new DerError(`${kind} at byte ${formatCount(node.start)} ${why}`, node.start);
   if (node.tag === 12)
     try {
       return { text: new TextDecoder("utf-8", { fatal: true }).decode(value), kind };
@@ -333,7 +336,7 @@ export function readTime(node: DerNode, warnings: DerWarning[]): DerTime {
   const kind = utc ? "UTCTime" : "GeneralizedTime";
   const text = String.fromCharCode(...valueOf(node));
   const fail = (why: string) =>
-    new DerError(`${kind} at byte ${count(node.start)} ${why}`, node.start);
+    new DerError(`${kind} at byte ${formatCount(node.start)} ${why}`, node.start);
   if (!text.endsWith("Z")) throw fail("does not end in Z");
   const match = utc
     ? /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?Z$/.exec(text)
@@ -346,7 +349,7 @@ export function readTime(node: DerNode, warnings: DerWarning[]): DerTime {
   if (utc && match[6] === undefined)
     warnings.push({
       at: node.start,
-      message: `UTCTime at byte ${count(node.start)} has no seconds (read as :00)`,
+      message: `UTCTime at byte ${formatCount(node.start)} has no seconds (read as :00)`,
     });
   const date = new Date(Date.UTC(2000, month! - 1, day!, hour!, minute!, second));
   // Date.UTC reads years 0 to 99 as 1900 to 1999.
@@ -365,7 +368,7 @@ export function readTime(node: DerNode, warnings: DerWarning[]): DerTime {
   if (!utc && year < 2050)
     warnings.push({
       at: node.start,
-      message: `GeneralizedTime at byte ${count(node.start)} for a year before 2050`,
+      message: `GeneralizedTime at byte ${formatCount(node.start)} for a year before 2050`,
     });
   const fraction = !utc && match[7] ? Number("0." + match[7]) * 1000 : 0;
   return { ms: ms + fraction, kind, text, noExpiry: text === "99991231235959Z" };

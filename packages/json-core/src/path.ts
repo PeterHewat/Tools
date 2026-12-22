@@ -25,3 +25,12 @@ export function jsPath(path: readonly PathSegment[]): string {
 export function jsonPointer(path: readonly PathSegment[]): string {
   return path.map((seg) => "/" + String(seg).replace(/~/g, "~0").replace(/\//g, "~1")).join("");
 }
+
+/** How a path is written, as the person chose it. */
+export type PathStyle = "js" | "pointer";
+
+/** A path in the chosen style; the root has a name of its own, both forms being empty. */
+export function formatPath(path: readonly PathSegment[], style: PathStyle): string {
+  if (!path.length) return "(root)";
+  return style === "pointer" ? jsonPointer(path) : jsPath(path);
+}

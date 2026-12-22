@@ -10,7 +10,7 @@
  * - In the same draft, a task's title and notes typed but not saved yet (`Unsaved`), written as
  *   the page goes and saved when the tab opens again.
  */
-import { readDraft, readStored, writeDraft, writeStored } from "@tools/ui";
+import { isRecord, readDraft, readStored, writeDraft, writeStored } from "@tools/ui";
 import { byName } from "./format.js";
 import { cleanTag, sameTag } from "./tags.js";
 import type { Project } from "./types.js";
@@ -39,16 +39,13 @@ export const FOLDED: Unfolded = { ready: true, blocked: false, done: false };
 const atDefault = (unfolded: Unfolded): boolean =>
   unfolded.ready && !unfolded.blocked && !unfolded.done;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** Reads stored preferences into `Prefs`, field by field. */
 export function decodePrefs(raw: unknown): Prefs {
-  const stored = isObject(raw) ? raw : {};
+  const stored = isRecord(raw) ? raw : {};
   const unfolded: [string, Unfolded][] = [];
-  if (isObject(stored.unfolded))
+  if (isRecord(stored.unfolded))
     for (const [id, value] of Object.entries(stored.unfolded)) {
-      if (!isObject(value)) continue;
+      if (!isRecord(value)) continue;
       const entry = {
         ready: value.ready !== false,
         blocked: value.blocked === true,
@@ -99,7 +96,7 @@ export type View = { kind: "ready"; projectId: string } | { kind: "all" };
 
 /** A stored view, or null when there is none or it is not a view. */
 export function decodeView(raw: unknown): View | null {
-  if (!isObject(raw)) return null;
+  if (!isRecord(raw)) return null;
   if (raw.kind === "all") return { kind: "all" };
   const { projectId } = raw;
   if (raw.kind === "ready" && typeof projectId === "string" && projectId)
@@ -135,9 +132,9 @@ export function decodeUnsaved(raw: unknown): Unsaved[] {
   const text = (o: Record<string, unknown>, ...keys: string[]) =>
     keys.every((key) => typeof o[key] === "string");
   return raw.flatMap((item) =>
-    isObject(item) &&
+    isRecord(item) &&
     text(item, "projectId", "taskId", "title", "note") &&
-    isObject(item.base) &&
+    isRecord(item.base) &&
     text(item.base, "title", "note")
       ? [item as unknown as Unsaved]
       : []

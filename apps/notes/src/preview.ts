@@ -3,6 +3,7 @@
  * `createElement`, `setAttribute` (only the attributes the model carries) and text nodes. Nothing
  * here parses HTML, so note text can never become markup.
  */
+import { escapeAttr, escapeXml } from "@tools/ui";
 import { HEADING_PREFIX } from "./lib/links.js";
 import { renderMarkdown, type RNode } from "./lib/render.js";
 
@@ -157,21 +158,13 @@ export function createPreview(options: {
   };
 }
 
-function escapeText(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function escapeAttr(s: string): string {
-  return escapeText(s).replace(/"/g, "&quot;");
-}
-
 /** Serialises by hand: text is escaped, app attributes and classes are left out. */
 function serialise(node: Node): string {
-  if (node.nodeType === 3) return escapeText(node.textContent ?? "");
+  if (node.nodeType === 3) return escapeXml(node.textContent ?? "");
   if (!(node instanceof Element)) return "";
   const tag = node.tagName.toLowerCase();
   // A blocked image is its placeholder's text, not a link back to the address.
-  if (node.classList.contains("md-image-off")) return escapeText(node.textContent ?? "");
+  if (node.classList.contains("md-image-off")) return escapeXml(node.textContent ?? "");
   if (tag === "input")
     return node.hasAttribute("checked") || (node as HTMLInputElement).checked ? "☑ " : "☐ ";
   let attrs = "";

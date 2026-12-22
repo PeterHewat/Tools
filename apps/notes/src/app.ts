@@ -29,7 +29,7 @@ import {
   SPLIT,
 } from "./lib/layout.js";
 import { noStorageMessage, storageLines, textBytes } from "./lib/page.js";
-import { loadPrefs, type Prefs, savePrefs } from "./lib/prefs.js";
+import { readPrefs, type Prefs, writePrefs } from "./lib/prefs.js";
 import { matches, queryWords, sortNotes, type Sort } from "./lib/search.js";
 import type { NoteRecord, PhoneView, View } from "./lib/types.js";
 import { createBars, createList } from "./list.js";
@@ -48,7 +48,7 @@ export interface StartOptions {
 }
 
 export function startApp({ notes, storage, storageError }: StartOptions): void {
-  const prefs = loadPrefs();
+  const prefs = readPrefs();
   const stored = readDraft("notes", DRAFT_VERSION);
   const draft = stored.error ? null : readNotesDraft(stored.value);
   const query = draft?.search ?? "";
@@ -117,7 +117,7 @@ export function startApp({ notes, storage, storageError }: StartOptions): void {
   function setPrefs(change: Partial<Prefs>) {
     state.prefs = { ...state.prefs, ...change };
     // Over what is stored, not this tab's copy of it: another tab may have changed the rest.
-    savePrefs({ ...loadPrefs(), ...change });
+    writePrefs({ ...readPrefs(), ...change });
   }
 
   /** The rows the list shows, filtered by the search and sorted. */

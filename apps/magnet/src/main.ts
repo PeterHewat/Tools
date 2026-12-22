@@ -6,8 +6,11 @@ import {
   copyText,
   debounce,
   formatBytes,
+  formatCount,
+  isRecord,
   onFileDrop,
   pickFiles,
+  plural,
   readDraft,
   readStored,
   registerServiceWorker,
@@ -63,9 +66,7 @@ const field = (key: FieldKey) => byId<HTMLInputElement | HTMLTextAreaElement>("f
 /** Settings for the whole app, read field by field: anything missing takes its default. */
 function readPrefs(): Prefs {
   const stored = readStored(PREFS_KEY);
-  const base32 =
-    !!stored && typeof stored === "object" && "base32" in stored && stored.base32 === true;
-  return { base32 };
+  return { base32: isRecord(stored) && stored.base32 === true };
 }
 const prefs = readPrefs();
 
@@ -153,8 +154,6 @@ for (const button of document.querySelectorAll<HTMLElement>("[data-view]"))
 
 // ---- Link: input, fields, link -------------------------------------------------------------
 
-const plural = (n: number, one: string) =>
-  `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 const isEmpty = (f: Fields) => FIELD_KEYS.every((key) => !f[key].trim());
 
 function setInputNote(message: string, error = false): void {
@@ -422,15 +421,15 @@ function showTorrent(): void {
   };
   if (!t.error) {
     row("Name", t.name + (t.nameNotUtf8 ? " (not UTF-8)" : ""));
-    row("Size", `${formatBytes(t.size)} (${t.size.toLocaleString("en-US")} bytes)`);
+    row("Size", `${formatBytes(t.size)} (${formatCount(t.size)} bytes)`);
     const padding = t.files.filter((f) => f.padding).length;
     row(
       "Files",
-      (t.files.length - padding).toLocaleString("en-US") +
+      formatCount(t.files.length - padding) +
         (padding ? `, and ${plural(padding, "padding file")}` : "")
     );
     if (t.pieceLength !== undefined) row("Piece length", formatBytes(t.pieceLength));
-    if (t.pieceCount !== undefined) row("Pieces", t.pieceCount.toLocaleString("en-US"));
+    if (t.pieceCount !== undefined) row("Pieces", formatCount(t.pieceCount));
     row("Private", t.private ? "Yes" : "No");
     row(
       t.trackers.length > 1 ? "Trackers by tier" : "Trackers",
@@ -504,7 +503,7 @@ function showFiles(): void {
     t.error || !t.files.length
       ? ""
       : matching.length > shown.length
-        ? `${shown.length.toLocaleString("en-US")} of ${matching.length.toLocaleString("en-US")} shown`
+        ? `${formatCount(shown.length)} of ${formatCount(matching.length)} shown`
         : plural(matching.length, "file")
   );
 }
@@ -547,7 +546,7 @@ function updateBatch(): void {
   byId<HTMLButtonElement>("batch-copy").disabled = !result.lines.length;
   const total = lines.sources.length + batchFiles.length;
   const summary = total
-    ? `${result.lines.length.toLocaleString("en-US")} converted, ${plural(result.errors.length, "error")}`
+    ? `${formatCount(result.lines.length)} converted, ${plural(result.errors.length, "error")}`
     : "";
   const over = overLimits(lines.over, batchFilesOver);
   showMessage(byId("batch-count"), [summary, ...over].filter(Boolean).join(". "), !!over.length);

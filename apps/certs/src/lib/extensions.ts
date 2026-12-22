@@ -1,10 +1,10 @@
 /** Certificate extensions: the list, one decoder per OID, and what checks and chains need from them. */
 
+import { formatCount } from "@tools/ui";
 import {
   DerError,
   TAG,
   colonHex,
-  count,
   expect,
   hex,
   isStringTag,
@@ -40,7 +40,7 @@ export function readExtensionList(node: DerNode, warnings: DerWarning[]): Extens
     expect(ext, TAG.SEQUENCE, "an extension (SEQUENCE)", ext.start);
     const parts = kids(ext);
     if (parts.length < 2 || parts.length > 3)
-      throw new DerError(`extension at byte ${count(ext.start)} cannot be read`, ext.start);
+      throw new DerError(`extension at byte ${formatCount(ext.start)} cannot be read`, ext.start);
     const oid = readOid(parts[0]!);
     let critical = false;
     if (parts.length === 3) {
@@ -48,7 +48,7 @@ export function readExtensionList(node: DerNode, warnings: DerWarning[]): Extens
       if (!critical)
         warnings.push({
           at: parts[1]!.start,
-          message: `critical FALSE encoded at byte ${count(parts[1]!.start)}, though it is the default`,
+          message: `critical FALSE encoded at byte ${formatCount(parts[1]!.start)}, though it is the default`,
         });
     }
     const value = expect(
@@ -95,13 +95,16 @@ export function formatIp(bytes: Uint8Array): string {
 /** One GeneralName (RFC 5280 §4.2.1.6). */
 export function readGeneralName(node: DerNode, warnings: DerWarning[]): GeneralName {
   if (node.cls !== 2)
-    throw new DerError(`expected a general name at byte ${count(node.start)}`, node.start);
+    throw new DerError(`expected a general name at byte ${formatCount(node.start)}`, node.start);
   const ascii = () => String.fromCharCode(...valueOf(node));
   switch (node.tag) {
     case 0: {
       const [type, value] = node.children ?? [];
       if (!type || !value)
-        throw new DerError(`other name at byte ${count(node.start)} cannot be read`, node.start);
+        throw new DerError(
+          `other name at byte ${formatCount(node.start)} cannot be read`,
+          node.start
+        );
       const inner = value.children?.[0];
       return {
         kind: "other",
@@ -119,7 +122,7 @@ export function readGeneralName(node: DerNode, warnings: DerWarning[]): GeneralN
       const name = node.children?.[0];
       if (!name)
         throw new DerError(
-          `directory name at byte ${count(node.start)} cannot be read`,
+          `directory name at byte ${formatCount(node.start)} cannot be read`,
           node.start
         );
       return { kind: "directory", value: rfc4514(parseName(name)) };
@@ -140,7 +143,7 @@ export function readGeneralName(node: DerNode, warnings: DerWarning[]): GeneralN
       if (bytes.length !== 4 && bytes.length !== 16)
         warnings.push({
           at: node.start,
-          message: `IP address at byte ${count(node.start)} is ${bytes.length} bytes`,
+          message: `IP address at byte ${formatCount(node.start)} is ${bytes.length} bytes`,
         });
       return { kind: "IP", value: formatIp(bytes), bytes };
     }
@@ -148,7 +151,7 @@ export function readGeneralName(node: DerNode, warnings: DerWarning[]): GeneralN
       return { kind: "registeredID", value: readOid(as(node, TAG.OID)) };
     default:
       throw new DerError(
-        `general name at byte ${count(node.start)} has an unknown tag`,
+        `general name at byte ${formatCount(node.start)} has an unknown tag`,
         node.start
       );
   }
@@ -379,7 +382,7 @@ const DECODERS: Record<string, Decoder> = {
   [OID.sctList]: (root) => [
     {
       label: "Embedded SCT list",
-      value: `${count(valueOf(expect(root, TAG.OCTET_STRING, "an SCT list", root.start)).length)} bytes`,
+      value: `${formatCount(valueOf(expect(root, TAG.OCTET_STRING, "an SCT list", root.start)).length)} bytes`,
     },
   ],
   [OID.precertPoison]: (root) => {
@@ -450,7 +453,7 @@ export function decodeExtensions(
     const own: DerWarning[] = [];
     try {
       const { node, trailing } = parseDer(ext.value, own);
-      if (trailing) throw new DerError(`${count(trailing)} bytes after the value`, node.end);
+      if (trailing) throw new DerError(`${formatCount(trailing)} bytes after the value`, node.end);
       const fields = decoder(node, info, own);
       for (const warning of own)
         warnings.push({ at: ext.at, message: `${base.name}: ${warning.message}` });

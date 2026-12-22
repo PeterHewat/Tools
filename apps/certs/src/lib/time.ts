@@ -1,6 +1,6 @@
 /** Dates as Certs shows them, in UTC or the device's zone, and the Check at instant. */
 
-import { parseClock, parseIsoDate } from "@tools/ui";
+import { parseClock, parseIsoDate, plural } from "@tools/ui";
 
 export type Zone = "utc" | "local";
 
@@ -44,9 +44,7 @@ export function formatInstant(ms: number, zone: Zone): string {
 /** "84 days", "1 day", "less than a day". */
 export function days(ms: number): string {
   const whole = Math.floor(Math.abs(ms) / 86_400_000);
-  return whole === 0
-    ? "less than a day"
-    : `${whole.toLocaleString("en-US")} day${whole === 1 ? "" : "s"}`;
+  return whole === 0 ? "less than a day" : plural(whole, "day");
 }
 
 export type CheckAt =

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { readDraft } from "@tools/ui";
 import { stored } from "./test-idb.js";
 import { DRAFT_VERSION, readNotesDraft } from "./lib/draft.js";
-import { readPrefs } from "./lib/prefs.js";
+import { decodePrefs } from "./lib/prefs.js";
 import { encodeRecord } from "./lib/records.js";
 import type { NoteRecord } from "./lib/types.js";
 import type { BarKind } from "./lib/sync.js";
@@ -29,7 +29,7 @@ async function setUp(notes: NoteRecord[], lastNote: string | null) {
   const state: AppState = {
     storage: true,
     notes: loaded.notes,
-    prefs: { ...readPrefs(null), lastNote },
+    prefs: { ...decodePrefs(null), lastNote },
     view: "split",
     query: "",
     words: [],

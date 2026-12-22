@@ -1,5 +1,5 @@
 /** Notes' preferences (localStorage `tools.notes.prefs`), read field by field with defaults. */
-import { readStored, writeStored } from "@tools/ui";
+import { isRecord, readStored, writeStored } from "@tools/ui";
 import type { Sort } from "./search.js";
 import type { PhoneView, View } from "./types.js";
 
@@ -28,15 +28,9 @@ const isDay = (value: unknown): value is string => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 };
 
-export function readPrefs(raw: string | null): Prefs {
-  let s: Record<string, unknown> = {};
-  try {
-    const parsed: unknown = raw === null ? null : JSON.parse(raw);
-    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed))
-      s = parsed as Record<string, unknown>;
-  } catch {
-    // Unreadable: all defaults.
-  }
+/** Reads stored settings, whatever is there. */
+export function decodePrefs(raw: unknown): Prefs {
+  const s = isRecord(raw) ? raw : {};
   return {
     sort: pick(s.sort, ["changed", "created", "title"], "changed"),
     view: pick(s.view, ["edit", "split", "preview"], "split"),
@@ -48,11 +42,8 @@ export function readPrefs(raw: string | null): Prefs {
   };
 }
 
-export function loadPrefs(): Prefs {
-  const stored = readStored(PREFS_KEY);
-  return readPrefs(stored === undefined ? null : JSON.stringify(stored));
-}
+export const readPrefs = (): Prefs => decodePrefs(readStored(PREFS_KEY));
 
-export function savePrefs(p: Prefs): void {
+export function writePrefs(p: Prefs): void {
   writeStored(PREFS_KEY, p);
 }

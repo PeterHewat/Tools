@@ -3,6 +3,7 @@
  * imported file. Both check every field's shape first, then the graph (`validateProject`), and
  * name what is wrong rather than repair it.
  */
+import { isRecord } from "@tools/ui";
 import { validateProject } from "./model.js";
 import { cleanTag, sameTag } from "./tags.js";
 import type { Project, Task } from "./types.js";
@@ -18,21 +19,18 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 export const byName = (a: Project, b: Project): number =>
   collator.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const quoted = (text: string) => `“${text}”`;
 
 /** How a project is named in a problem: its name when it has one, else its place. */
 function projectLabel(value: unknown, place: number): string {
-  const name = isObject(value) && typeof value.name === "string" ? value.name.trim() : "";
+  const name = isRecord(value) && typeof value.name === "string" ? value.name.trim() : "";
   return name ? `Project ${quoted(name)}` : `Project ${place + 1}`;
 }
 
 function readTask(value: unknown, place: number, problems: string[]): Task | null {
-  const title = isObject(value) && typeof value.title === "string" ? value.title.trim() : "";
+  const title = isRecord(value) && typeof value.title === "string" ? value.title.trim() : "";
   const label = title ? `Task ${quoted(title)}` : `Task ${place + 1}`;
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     problems.push(`${label} is not a task.`);
     return null;
   }
@@ -86,7 +84,7 @@ export function readProject(
   place: number
 ): { project: Project; problems: [] } | { project: null; problems: string[] } {
   const label = projectLabel(value, place);
-  if (!isObject(value)) return { project: null, problems: [`${label} is not a project.`] };
+  if (!isRecord(value)) return { project: null, problems: [`${label} is not a project.`] };
   const problems: string[] = [];
   if (typeof value.id !== "string" || !value.id) problems.push("It has no ID.");
   if (typeof value.name !== "string" || !value.name.trim()) problems.push("It has no name.");

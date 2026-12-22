@@ -26,6 +26,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@tools/bytes": "workspace:*",
     "@tools/catalog": "workspace:*"
   }
 }

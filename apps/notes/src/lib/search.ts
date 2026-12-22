@@ -1,3 +1,5 @@
+import { formatClock, formatLocalDate } from "@tools/ui";
+
 /** Text folded for matching, with a map from each folded unit back to the original text. */
 export interface Folded {
   text: string;
@@ -158,12 +160,9 @@ export function sortNotes<
   return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || order(a, b));
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
 /** `14:05` for a time on the same local day as `now`, otherwise `YYYY-MM-DD`. */
 export function listTime(ms: number, now: Date): string {
   const d = new Date(ms);
-  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  return date === today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : date;
+  const date = formatLocalDate(d);
+  return date === formatLocalDate(now) ? formatClock(d.getHours() * 60 + d.getMinutes()) : date;
 }

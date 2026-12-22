@@ -1,4 +1,4 @@
-/** Byte formats shared by Codec, JWT, Digests and Magnet. No lossy text decoding. */
+/** Byte formats shared by the apps and `@tools/ui`. No lossy text decoding. */
 export type ByteFormat = "text" | "hex" | "base64" | "base64url";
 export type HashAlgorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
@@ -58,6 +58,25 @@ export function fromBase64(value: string, url = false): Uint8Array<ArrayBuffer> 
   if (toBase64(decoded, url).replace(/=+$/, "") !== raw)
     throw new Error("Invalid Base64 padding bits.");
   return decoded;
+}
+
+/** DER as a PEM block: its Base64 in lines of 64 between the armour, ending with a line break. */
+export const toPem = (der: Uint8Array, label: string): string =>
+  `-----BEGIN ${label}-----\n${toBase64(der).replace(/.{64}(?=.)/g, "$&\n")}\n-----END ${label}-----\n`;
+
+let crcTable: Uint32Array | undefined;
+
+/** CRC-32 (IEEE), as zip and PNG use it. */
+export function crc32(bytes: Uint8Array): number {
+  crcTable ??= Uint32Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c;
+  });
+  const table = crcTable;
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
 }
 
 /** Bytes that a URL component keeps as they are: what `encodeURIComponent` leaves alone. */

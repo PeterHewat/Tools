@@ -1,3 +1,4 @@
+import { plural } from "@tools/ui";
 import { fromUrl, textFromBytes, toHex, toUrl, utf8 } from "@tools/bytes";
 import { toBase32 } from "./base32.js";
 import { readBare, readUrn, readV1, readV2 } from "./infohash.js";
@@ -55,8 +56,6 @@ export interface ParsedInput {
 
 const KNOWN = /^(xt|dn|xl|tr|ws|xs|as|x\.pe|kt|so)(?:\.\d+)?$/i;
 type Known = "xt" | "dn" | "xl" | "tr" | "ws" | "xs" | "as" | "x.pe" | "kt" | "so";
-
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 /** A known key's value: percent-decoded to bytes and read as strict UTF-8. */
 function decodeValue(key: Known, raw: string): string {

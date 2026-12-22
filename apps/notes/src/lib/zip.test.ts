@@ -1,9 +1,9 @@
+import { crc32 } from "@tools/bytes";
 import { expect, test } from "bun:test";
 // The platform streams: happy-dom, registered for the DOM tests, puts its own on the globals.
 import { TransformStream as PlatformTransform } from "node:stream/web";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import {
-  crc32,
   dosTime,
   fromDosTime,
   readZip,
@@ -35,11 +35,6 @@ const files: ZipInput[] = [
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 /** The offset of the central directory, from the end record (no comment). */
 const centralStart = (zip: Uint8Array) => view(zip).getUint32(zip.length - 22 + 16, true);
-
-test("crc32", () => {
-  expect(crc32(utf8("123456789"))).toBe(0xcbf43926);
-  expect(crc32(new Uint8Array(0))).toBe(0);
-});
 
 test("DOS times keep local time to 2 seconds", () => {
   const d = new Date(2026, 11, 8, 9, 30, 15);

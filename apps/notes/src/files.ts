@@ -2,7 +2,14 @@
  * Notes in and out: Import (picked or dropped files), Export all, Download .md, and the two copies.
  * Problems are said (a dialog, the status line), never thrown.
  */
-import { copyText, downloadBlob, downloadText, pickFiles, showProblems } from "@tools/ui";
+import {
+  copyText,
+  downloadBlob,
+  downloadText,
+  formatLocalDate,
+  pickFiles,
+  showProblems,
+} from "@tools/ui";
 import { newId } from "./lib/format.js";
 import { saveFailureReason } from "./lib/page.js";
 import { sortNotes } from "./lib/search.js";
@@ -10,7 +17,6 @@ import {
   exportAll,
   type ImportFile,
   importSummary,
-  isoDate,
   noteMarkdown,
   parseImport,
   withUnsaved,
@@ -104,7 +110,7 @@ export function createFiles(o: FileOptions) {
       return;
     }
     downloadBlob(file.filename, new Blob([file.bytes as BlobPart], { type: "application/zip" }));
-    o.setPrefs({ lastExport: isoDate(now) });
+    o.setPrefs({ lastExport: formatLocalDate(now) });
     o.renderList();
   }
 

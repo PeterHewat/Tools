@@ -83,22 +83,10 @@ function descendants(tasks: readonly Task[], id: string): Set<string> {
 
 // ---- Ready and blocked ----
 
-export function isReady(project: Project, taskId: string): boolean {
-  return ready(project.tasks[indexOf(project, taskId)], lookup(project.tasks));
-}
-
 /** IDs of the ready tasks, in the project's order. */
 export function readyIds(project: Project): string[] {
   const byId = lookup(project.tasks);
   return project.tasks.filter((t) => ready(t, byId)).map((t) => t.id);
-}
-
-/** The tasks it comes directly after that are not done, in the order of its links. */
-export function blockedBy(project: Project, taskId: string): Task[] {
-  const byId = lookup(project.tasks);
-  return project.tasks[indexOf(project, taskId)].after
-    .map((id) => byId.get(id))
-    .filter((t): t is Task => t !== undefined && t.doneAt === null);
 }
 
 /**

@@ -1,13 +1,12 @@
 /** X.509 certificates (RFC 5280) and PKCS #10 requests (RFC 2986), from DER to a plain model. */
 
+import { formatCount, plural } from "@tools/ui";
 import {
   DerError,
   TAG,
-  count,
   encodingOf,
   expect,
   parseDer,
-  plural,
   readBitString,
   readInteger,
   readOid,
@@ -87,7 +86,7 @@ function outer(der: Uint8Array, what: string, warnings: DerWarning[]) {
   const sig = readBitString(signature);
   if (sig.unused)
     throw new DerError(
-      `signature at byte ${count(signature.start)} is not a whole number of bytes`,
+      `signature at byte ${formatCount(signature.start)} is not a whole number of bytes`,
       signature.start
     );
   const signatureAlgorithm = readAlgorithm(algorithm, algorithm.start);
@@ -112,11 +111,11 @@ export function parseCertificate(der: Uint8Array): Certificate {
   if (first && first.cls === 2 && first.tag === 0) {
     const value = first.children?.[0];
     if (!value)
-      throw new DerError(`version at byte ${count(first.start)} cannot be read`, first.start);
+      throw new DerError(`version at byte ${formatCount(first.start)} cannot be read`, first.start);
     version = smallInteger(value, warnings) + 1;
     if (version < 1 || version > 3)
       throw new DerError(
-        `version at byte ${count(first.start)} is ${version - 1}, not 0, 1 or 2`,
+        `version at byte ${formatCount(first.start)} is ${version - 1}, not 0, 1 or 2`,
         first.start
       );
     if (version === 1)
@@ -141,7 +140,7 @@ export function parseCertificate(der: Uint8Array): Certificate {
   const validity = expect(fields[i], TAG.SEQUENCE, "a validity period (SEQUENCE)", at(i));
   if (kids(validity).length !== 2)
     throw new DerError(
-      `validity at byte ${count(validity.start)} is not two times`,
+      `validity at byte ${formatCount(validity.start)} is not two times`,
       validity.start
     );
   const notBefore = readTime(kids(validity)[0]!, warnings);
@@ -156,13 +155,16 @@ export function parseCertificate(der: Uint8Array): Certificate {
     const field = fields[i]!;
     if (field.cls !== 2 || field.tag > 3)
       throw new DerError(
-        `unexpected ${field.cls === 0 ? "field" : "tag"} at byte ${count(field.start)}`,
+        `unexpected ${field.cls === 0 ? "field" : "tag"} at byte ${formatCount(field.start)}`,
         field.start
       );
     if (field.tag === 3) {
       const list = field.children?.[0];
       if (!list)
-        throw new DerError(`extensions at byte ${count(field.start)} cannot be read`, field.start);
+        throw new DerError(
+          `extensions at byte ${formatCount(field.start)} cannot be read`,
+          field.start
+        );
       extensions = readExtensionList(list, warnings);
     }
   }
@@ -200,13 +202,13 @@ export function parseRequest(der: Uint8Array): Request {
   const fields = kids(top.tbs);
   if (fields.length !== 4)
     throw new DerError(
-      `not a request: expected four fields at byte ${count(top.tbs.start)}`,
+      `not a request: expected four fields at byte ${formatCount(top.tbs.start)}`,
       top.tbs.start
     );
   const version = smallInteger(fields[0]!, warnings) + 1;
   if (version !== 1)
     throw new DerError(
-      `version at byte ${count(fields[0]!.start)} is ${version - 1}, not 0`,
+      `version at byte ${formatCount(fields[0]!.start)} is ${version - 1}, not 0`,
       fields[0]!.start
     );
   const subject = parseName(
@@ -215,7 +217,7 @@ export function parseRequest(der: Uint8Array): Request {
   const publicKey = readSpki(fields[2], fields[2]!.start);
   const set = fields[3]!;
   if (set.cls !== 2 || set.tag !== 0 || !set.constructed)
-    throw new DerError(`expected attributes [0] at byte ${count(set.start)}`, set.start);
+    throw new DerError(`expected attributes [0] at byte ${formatCount(set.start)}`, set.start);
   let extensions: Extension[] = [];
   const attributes = kids(set).map((attribute): RequestAttribute => {
     expect(attribute, TAG.SEQUENCE, "an attribute (SEQUENCE)", attribute.start);

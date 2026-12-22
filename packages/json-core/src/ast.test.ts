@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { applyEdits, parse, strictNumber, type ParseResult } from "./ast.js";
+import { applyEdits, parse, strictNumber, type ParseResult, countRepairs } from "./ast.js";
 
 function ok(text: string): Extract<ParseResult, { ok: true }> {
   const r = parse(text);
@@ -99,6 +99,15 @@ describe("parse: almost JSON, repaired in place", () => {
     const fixed = repaired(text);
     expect(ok(fixed).edits).toEqual([]);
     expect(JSON.parse(fixed)).toEqual({ a: [1, 2], b: { c: 0.5 } });
+  });
+
+  test("repairs are counted by kind, most common first", () => {
+    expect(countRepairs(ok("{a: 1, 'b': 2, c: 3,}").edits)).toEqual([
+      { noun: "unquoted key", count: 2 },
+      { noun: "single-quoted string", count: 1 },
+      { noun: "trailing comma", count: 1 },
+    ]);
+    expect(countRepairs([])).toEqual([]);
   });
 
   test("an unterminated comment is an error, not an edit", () => {

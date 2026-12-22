@@ -7,6 +7,9 @@
  * pixel as the colours need when there are 256 or fewer (a code, flat artwork), often a twentieth
  * of the size; otherwise in full colour, without alpha when nothing is translucent.
  */
+
+import { crc32 } from "@tools/bytes";
+
 export async function renderPng(svg: string, width: number, height: number): Promise<Blob> {
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   try {
@@ -177,17 +180,4 @@ function chunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {
   out.set(data, 8);
   view.setUint32(data.length + 8, crc32(out.subarray(4, data.length + 8)));
   return out;
-}
-
-let crcTable: Uint32Array | undefined;
-
-function crc32(bytes: Uint8Array): number {
-  crcTable ??= Uint32Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c;
-  });
-  let c = 0xffffffff;
-  for (const b of bytes) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
 }

@@ -1,3 +1,4 @@
+import { formatCount } from "@tools/ui";
 import { digest, toHex } from "@tools/bytes";
 import { binary, decode, get } from "./bencode.js";
 import type { BDict, BValue } from "./bencode.js";
@@ -217,7 +218,7 @@ class Warnings {
     return [...this.kinds.values()].map(({ text, count }) =>
       count === 1
         ? text
-        : `${text} ${count - 1 === 1 ? "1 more like it" : `${(count - 1).toLocaleString("en-US")} more like it`}.`
+        : `${text} ${count - 1 === 1 ? "1 more like it" : `${formatCount(count - 1)} more like it`}.`
     );
   }
 }

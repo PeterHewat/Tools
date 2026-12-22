@@ -106,6 +106,7 @@
       "name": "@tools/notes",
       "version": "0.0.0",
       "devDependencies": {
+        "@tools/bytes": "workspace:*",
         "@tools/catalog": "workspace:*",
         "@tools/editor": "workspace:*",
         "@tools/ui": "workspace:*",
@@ -184,6 +185,7 @@
       "name": "@tools/ui",
       "version": "0.0.0",
       "dependencies": {
+        "@tools/bytes": "workspace:*",
         "@tools/catalog": "workspace:*",
       },
     },

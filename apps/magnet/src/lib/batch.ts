@@ -1,3 +1,4 @@
+import { plural } from "@tools/ui";
 import { toHex } from "@tools/bytes";
 import { toBase32 } from "./base32.js";
 import { buildMagnet, buildMinimal, checkFields, FIELD_KEYS, parseInput } from "./magnet.js";
@@ -19,8 +20,6 @@ export interface Source {
   fields?: Fields;
   error?: string;
 }
-
-const count = (n: number) => n.toLocaleString("en-US");
 
 /** The lines that hold something, each read as the Link view's input is; past the limit, counted. */
 export function readLines(text: string): { sources: Source[]; over: number } {
@@ -52,7 +51,7 @@ export function torrentSource(label: string, torrent: Torrent): Source {
 /** What did not fit under the limits, said once. */
 export function overLimits(lines: number, files: number): string[] {
   const said = (n: number, what: string) =>
-    `${count(n)} ${what}${n === 1 ? "" : "s"} over the limit ${n === 1 ? "was" : "were"} not read.`;
+    `${plural(n, what)} over the limit ${n === 1 ? "was" : "were"} not read.`;
   return [...(lines ? [said(lines, "line")] : []), ...(files ? [said(files, "file")] : [])];
 }
 

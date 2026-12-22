@@ -10,14 +10,15 @@ import {
   type Shape,
 } from "./convert.js";
 import { lineOf, lineStarts } from "@tools/json-core/lines";
-import { jsPath, jsonPointer } from "@tools/json-core/path";
+import { formatPath, type PathStyle } from "@tools/json-core/path";
+import { plural } from "@tools/ui";
 import { csvSheet, tablesIn, type CsvSheet } from "./tables.js";
 
 export type ExportKind = "yaml" | "csv" | "ts" | "schema";
 
 export interface ExportOptions {
   exact: ReadonlySet<string>;
-  pathStyle: "js" | "pointer";
+  pathStyle: PathStyle;
 }
 
 export interface ExportResult {
@@ -27,17 +28,12 @@ export interface ExportResult {
   lineLabels: (number | null)[] | null;
 }
 
-function makeCsv(root: JsonNode, source: string, style: ExportOptions["pathStyle"]): ExportResult {
+function makeCsv(root: JsonNode, source: string, style: PathStyle): ExportResult {
   const tables = tablesIn(root);
   const sheet = tables.length
     ? csvSheet(tables, (table) => {
-        const path = table.path.length
-          ? style === "pointer"
-            ? jsonPointer(table.path)
-            : jsPath(table.path)
-          : "(root)";
-        const count = table.node.items.length;
-        return `${path} · ${count.toLocaleString()} row${count === 1 ? "" : "s"}`;
+        const path = formatPath(table.path, style);
+        return `${path} · ${plural(table.node.items.length, "row")}`;
       })
     : null;
   const starts = source.includes("\n") ? lineStarts(source) : null;

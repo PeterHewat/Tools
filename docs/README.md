@@ -33,8 +33,8 @@ under way; **Planned** is a later proposal. Future rows are ordered by build pri
   screen Tasks and Notes share, and app build wiring.
 - `@tools/editor` supplies CodeMirror behind one API; see the
   [editor description](editor.md) and [ADR 003](adr/003-codemirror-for-code-editing.md).
-- `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url, percent-encoding and Web Crypto
-  helpers.
+- `@tools/bytes` supplies strict UTF-8, hex, Base64/Base64url, percent-encoding, PEM, CRC-32 and
+  Web Crypto helpers.
 - `@tools/json-core` supplies source-preserving JSON parsing, formatting and paths.
 
 Core features run locally, offline and from static hosting, under

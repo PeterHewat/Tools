@@ -1,8 +1,8 @@
-import { readStored, writeStored } from "@tools/ui";
+import { isRecord, readStored, writeStored } from "@tools/ui";
+import type { PathStyle } from "@tools/json-core/path";
 import type { ExportKind } from "./exports.js";
 
 export type ViewMode = "json" | ExportKind;
-export type PathStyle = "js" | "pointer";
 export type Indent = "2" | "4" | "tab";
 export interface Prefs {
   indent: Indent;
@@ -18,11 +18,11 @@ const VIEWS: readonly ViewMode[] = ["json", "yaml", "csv", "ts", "schema"];
 
 /** Each released setting is read independently, retaining older and partial preferences. */
 export function parsePrefs(value: unknown): Prefs {
-  const raw = value && typeof value === "object" ? (value as Partial<Prefs>) : {};
+  const raw = isRecord(value) ? value : {};
   return {
     indent: raw.indent === "4" || raw.indent === "tab" ? raw.indent : "2",
     sortKeys: raw.sortKeys === true,
-    view: raw.view && VIEWS.includes(raw.view) ? raw.view : "json",
+    view: VIEWS.find((view) => view === raw.view) ?? "json",
     pathStyle: raw.pathStyle === "pointer" ? "pointer" : "js",
     colours: raw.colours !== false,
   };

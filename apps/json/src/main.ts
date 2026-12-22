@@ -6,7 +6,6 @@ import {
   writeExactChoices,
   type Prefs,
   type ViewMode,
-  type PathStyle,
   type Indent,
 } from "./lib/preferences.js";
 import {
@@ -18,9 +17,11 @@ import {
   dropDraft,
   dropUndo,
   formatBytes,
+  formatCount,
   isOn,
   onFileDrop,
   pickFiles,
+  plural,
   readDraft,
   registerServiceWorker,
   setOn,
@@ -31,7 +32,7 @@ import {
 } from "@tools/ui";
 import { textFromBytes } from "@tools/bytes";
 import { createEditor, type LineLexer } from "@tools/editor";
-import { applyEdits, REPAIRS, type Edit, type JsonNode, type RepairKind } from "./lib/ast.js";
+import { applyEdits, countRepairs, type Edit, type JsonNode } from "./lib/ast.js";
 import { BLOCK_COMMENT, highlightLine } from "./lib/highlight.js";
 import { lexCsvSheet, lexTypeScript, lexYaml } from "./lib/lexers.js";
 import { toCsv, type Converted } from "./lib/convert.js";
@@ -40,7 +41,7 @@ import type { ExportKind, ExportResult } from "./lib/exports.js";
 import { excerptAt } from "./lib/inspect.js";
 import { unwrapString, wrapAsString } from "./lib/nested.js";
 import { positionAt } from "@tools/json-core/lines";
-import { jsonPointer, jsPath, type PathSegment } from "@tools/json-core/path";
+import { formatPath, type PathSegment, type PathStyle } from "@tools/json-core/path";
 import { nodeAt } from "./lib/path.js";
 import { printJson, printedSize } from "./lib/print.js";
 import { SAMPLE } from "./lib/sample.js";
@@ -208,17 +209,11 @@ function indent(): number | "\t" {
   return indentChoice === "tab" ? "\t" : Number(indentChoice);
 }
 
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
-
 /** "3 comments, 1 trailing comma": what a Fix would change, most common first. */
-function describeEdits(edits: readonly Edit[]): string {
-  const counts = new Map<RepairKind, number>();
-  for (const e of edits) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
-  return [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .map(([kind, n]) => plural(n, REPAIRS[kind].noun))
+const describeEdits = (edits: readonly Edit[]): string =>
+  countRepairs(edits)
+    .map(({ noun, count }) => plural(count, noun))
     .join(", ");
-}
 
 // ---------- The document ----------
 
@@ -283,11 +278,11 @@ function showCsvNote(): void {
   const [only] = sheet!.sections;
   const section = csvSection();
   if (!section) {
-    csvNote.textContent = `${formatPath(only.table.path)} · ${rows(only.table.node.items.length)}${numbered}`;
+    csvNote.textContent = `${formatPath(only.table.path, pathStyle)} · ${rows(only.table.node.items.length)}${numbered}`;
     return;
   }
   const name = document.createElement("b");
-  name.textContent = formatPath(section.table.path);
+  name.textContent = formatPath(section.table.path, pathStyle);
   csvNote.replaceChildren(
     `${sheet!.sections.length} tables${numbered}. Copy and Export take the one at the cursor: `,
     name
@@ -328,12 +323,6 @@ function showExactBar(): void {
   for (const b of exactList.querySelectorAll<HTMLButtonElement>("[data-place]")) {
     setPressed(b, exactPlaces.has(b.dataset.place!));
   }
-}
-
-/** A path as the status bar writes it, in the chosen style; the root has a name of its own. */
-function formatPath(path: readonly PathSegment[]): string {
-  if (!path.length) return "(root)";
-  return pathStyle === "pointer" ? jsonPointer(path) : jsPath(path);
 }
 
 const EXPORTS: Record<ExportKind, ExportSpec> = {
@@ -601,7 +590,7 @@ const isCsvFile = (file: File) => /\.(csv|tsv)$/i.test(file.name) || file.type =
 function showCursor(): void {
   if (mode !== "json") return;
   const { line, column } = editor.position(editor.selection.head);
-  cursor.textContent = `Ln ${line.toLocaleString()}, Col ${column}`;
+  cursor.textContent = `Ln ${formatCount(line)}, Col ${column}`;
   // While typing, the parse is behind the text: the last path stays until it catches up,
   // rather than vanishing and coming back and moving everything beside it.
   if (!stale) showPath(atCursor()?.path ?? null);
@@ -616,7 +605,7 @@ function showPath(path: PathSegment[] | null): void {
   pathBtn.classList.toggle("hidden", !path || isExport(mode));
   // In a span: see .path in styles.css for why.
   const label = document.createElement("span");
-  label.textContent = formatPath(path ?? []);
+  label.textContent = formatPath(path ?? [], pathStyle);
   pathBtn.replaceChildren(label);
   // The root has no path to copy.
   pathBtn.disabled = !path?.length;
@@ -681,7 +670,7 @@ function showFileControls(): void {
   copyBtn.disabled = downloadBtn.disabled = isExport(mode) ? exportedText() === null : empty;
   const section = csvSection();
   const what = section
-    ? `CSV of ${formatPath(section.table.path)}`
+    ? `CSV of ${formatPath(section.table.path, pathStyle)}`
     : isExport(mode)
       ? EXPORTS[mode].label
       : "JSON";

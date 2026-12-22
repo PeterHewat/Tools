@@ -1,9 +1,9 @@
 /** X.501 Names: read in encoded order, written in strict RFC 4514, compared for chain building. */
 
+import { formatCount } from "@tools/ui";
 import {
   DerError,
   TAG,
-  count,
   encodingOf,
   expect,
   hex,
@@ -39,7 +39,7 @@ export function parseName(node: DerNode): Name {
     expect(set, TAG.SET, "a relative distinguished name (SET)", set.start);
     if (!kids(set).length)
       throw new DerError(
-        `empty relative distinguished name at byte ${count(set.start)}`,
+        `empty relative distinguished name at byte ${formatCount(set.start)}`,
         set.start
       );
     return kids(set).map((pair) => {
@@ -47,7 +47,7 @@ export function parseName(node: DerNode): Name {
       const [type, value] = kids(pair);
       if (!type || !value || kids(pair).length !== 2)
         throw new DerError(
-          `attribute at byte ${count(pair.start)} is not a type and a value`,
+          `attribute at byte ${formatCount(pair.start)} is not a type and a value`,
           pair.start
         );
       const oid = readOid(type);
@@ -129,5 +129,3 @@ export function namesMatch(a: Name, b: Name): boolean {
     return left.every((value, j) => value === right[j]);
   });
 }
-
-export const isEmptyName = (name: Name): boolean => name.rdns.length === 0;

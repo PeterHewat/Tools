@@ -11,15 +11,12 @@
  * whether it was renamed and named back, or emptied by hand, replacing it removes nothing that
  * was there. No extra flag is stored for it.
  */
+import { formatLocalDate } from "@tools/ui";
 import { FIRST_PROJECT_NAME, readProject } from "./format.js";
 import type { Project } from "./types.js";
 
 export const FILE_FORMAT = "tools-tasks";
 export const FILE_VERSION = 1;
-
-const pad = (n: number) => String(n).padStart(2, "0");
-/** The local date, YYYY-MM-DD. */
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export interface ExportFile {
   text: string;
@@ -35,7 +32,10 @@ export function exportFile(projects: readonly Project[], now: Date): ExportFile 
     exported: now.toISOString(),
     projects,
   };
-  return { text: `${JSON.stringify(file, null, 2)}\n`, filename: `tasks-${isoDate(now)}.json` };
+  return {
+    text: `${JSON.stringify(file, null, 2)}\n`,
+    filename: `tasks-${formatLocalDate(now)}.json`,
+  };
 }
 
 export type ImportResult =

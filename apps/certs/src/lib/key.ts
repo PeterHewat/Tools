@@ -1,9 +1,9 @@
 /** Algorithm identifiers, public keys and RSA-PSS parameters. */
 
+import { formatCount } from "@tools/ui";
 import {
   DerError,
   TAG,
-  count,
   encodingOf,
   expect,
   parseDer,
@@ -30,7 +30,7 @@ export function readAlgorithm(node: DerNode | undefined, at: number): AlgorithmI
   const [oid, params] = kids(seq);
   if (!oid || kids(seq).length > 2)
     throw new DerError(
-      `algorithm identifier at byte ${count(seq.start)} cannot be read`,
+      `algorithm identifier at byte ${formatCount(seq.start)} cannot be read`,
       seq.start
     );
   return { oid: readOid(oid), ...(params ? { params } : {}), der: encodingOf(seq) };
@@ -56,7 +56,7 @@ export function readPssParams(node: DerNode | undefined, warnings: DerWarning[])
     const inner = field.children?.[0];
     if (field.cls !== 2 || !inner)
       throw new DerError(
-        `RSASSA-PSS parameter at byte ${count(field.start)} cannot be read`,
+        `RSASSA-PSS parameter at byte ${formatCount(field.start)} cannot be read`,
         field.start
       );
     if (field.tag === 0) params.hash = readAlgorithm(inner, inner.start).oid;
@@ -64,7 +64,7 @@ export function readPssParams(node: DerNode | undefined, warnings: DerWarning[])
       const mgf = readAlgorithm(inner, inner.start);
       if (mgf.oid !== OID.mgf1 || !mgf.params)
         throw new DerError(
-          `mask generation at byte ${count(inner.start)} is not MGF1`,
+          `mask generation at byte ${formatCount(inner.start)} is not MGF1`,
           inner.start
         );
       params.mgfHash = readAlgorithm(mgf.params, mgf.params.start).oid;
@@ -73,18 +73,18 @@ export function readPssParams(node: DerNode | undefined, warnings: DerWarning[])
       const trailer = smallInteger(inner, warnings);
       if (trailer !== 1)
         throw new DerError(
-          `RSASSA-PSS trailer field at byte ${count(inner.start)} is ${trailer}, not 1`,
+          `RSASSA-PSS trailer field at byte ${formatCount(inner.start)} is ${trailer}, not 1`,
           inner.start
         );
     } else
       throw new DerError(
-        `RSASSA-PSS parameter at byte ${count(field.start)} cannot be read`,
+        `RSASSA-PSS parameter at byte ${formatCount(field.start)} cannot be read`,
         field.start
       );
   }
   if (!HASHES.has(params.hash) || !HASHES.has(params.mgfHash))
     throw new DerError(
-      `RSASSA-PSS parameters at byte ${count(node.start)} name an unknown hash`,
+      `RSASSA-PSS parameters at byte ${formatCount(node.start)} name an unknown hash`,
       node.start
     );
   return params;
@@ -102,7 +102,7 @@ export function readSpki(node: DerNode | undefined, at: number): PublicKey {
   const seq = expect(node, TAG.SEQUENCE, "a public key (SEQUENCE)", at);
   if (kids(seq).length !== 2)
     throw new DerError(
-      `public key at byte ${count(seq.start)} is not an algorithm and a key`,
+      `public key at byte ${formatCount(seq.start)} is not an algorithm and a key`,
       seq.start
     );
   const algorithm = readAlgorithm(kids(seq)[0], seq.start);
@@ -138,11 +138,11 @@ export function describeKey(key: PublicKey): KeyDescription {
       const exponent = readInteger(expect(e, TAG.INTEGER, "an exponent", 0), warnings).value;
       const bits = bitLength(modulus);
       const fields = [
-        { label: "Size", value: `${count(bits)} bits` },
+        { label: "Size", value: `${formatCount(bits)} bits` },
         { label: "Exponent", value: exponent.toString() },
       ];
       if (oid === OID.rsaEncryption)
-        return { type: "RSA", summary: `RSA ${count(bits)} bits`, fields, jwt: true };
+        return { type: "RSA", summary: `RSA ${formatCount(bits)} bits`, fields, jwt: true };
       const pss =
         params && !(params.cls === 0 && params.tag === TAG.NULL)
           ? readPssParams(params, warnings)
@@ -156,7 +156,7 @@ export function describeKey(key: PublicKey): KeyDescription {
       else fields.push({ label: "Parameters", value: "none: any PSS signature" });
       return {
         type: "RSA-PSS",
-        summary: `RSA-PSS ${count(bits)} bits`,
+        summary: `RSA-PSS ${formatCount(bits)} bits`,
         fields,
         ...(pss ? { pss } : {}),
         jwt: false,

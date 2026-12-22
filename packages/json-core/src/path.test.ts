@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { jsPath, jsonPointer } from "./path.js";
+import { jsPath, jsonPointer, formatPath } from "./path.js";
 
 describe("path formats", () => {
   test("JavaScript style uses dots for identifiers and brackets otherwise", () => {
@@ -12,5 +12,12 @@ describe("path formats", () => {
     expect(jsonPointer(["data", "shapes", 3])).toBe("/data/shapes/3");
     expect(jsonPointer(["a/b", "m~n", ""])).toBe("/a~1b/m~0n/");
     expect(jsonPointer([])).toBe("");
+  });
+
+  test("the chosen style, with the root named", () => {
+    expect(formatPath([], "js")).toBe("(root)");
+    expect(formatPath([], "pointer")).toBe("(root)");
+    expect(formatPath(["data", "items", 3, "id"], "js")).toBe("data.items[3].id");
+    expect(formatPath(["data", "items", 3, "id"], "pointer")).toBe("/data/items/3/id");
   });
 });

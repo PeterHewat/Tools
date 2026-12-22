@@ -4,6 +4,7 @@ import {
   fromBase64,
   toBase64,
   toHex,
+  toPem,
   utf8,
   webCrypto,
 } from "@tools/bytes";
@@ -317,20 +318,8 @@ export async function encodeJwt(
   const input = signingInput(h, p);
   return input + "." + toBase64(await signInput(input, value, format, algorithm), true);
 }
-function pem(bytes: ArrayBuffer, privateKey: boolean): string {
-  const label = privateKey ? "PRIVATE KEY" : "PUBLIC KEY";
-  return (
-    "-----BEGIN " +
-    label +
-    "-----\n" +
-    toBase64(new Uint8Array(bytes))
-      .match(/.{1,64}/g)!
-      .join("\n") +
-    "\n-----END " +
-    label +
-    "-----"
-  );
-}
+const pem = (bytes: ArrayBuffer, label: string): string =>
+  toPem(new Uint8Array(bytes), label).trimEnd();
 export interface Example {
   token: string;
   header: string;
@@ -367,8 +356,8 @@ export async function generateKey(algorithm: SigningAlgorithm): Promise<Generate
       true,
       ["sign", "verify"]
     )) as CryptoKeyPair;
-    key = pem(await webCrypto().exportKey("pkcs8", pair.privateKey), true);
-    publicKey = pem(await webCrypto().exportKey("spki", pair.publicKey), false);
+    key = pem(await webCrypto().exportKey("pkcs8", pair.privateKey), "PRIVATE KEY");
+    publicKey = pem(await webCrypto().exportKey("spki", pair.publicKey), "PUBLIC KEY");
     format = "pem";
   }
   return { key, publicKey, format };

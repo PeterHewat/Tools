@@ -1,13 +1,10 @@
 /** The words the page shows, worked out from plain data: the status line, list rows, Settings. */
-import { formatBytes } from "@tools/ui";
+import { formatBytes, plural } from "@tools/ui";
 import { displayTitle, snippet, type Range } from "./search.js";
-
-const count = (n: number, one: string, many: string) =>
-  `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /** "12 words · 80 characters". */
 export const countLine = (words: number, characters: number): string =>
-  `${count(words, "word", "words")} · ${count(characters, "character", "characters")}`;
+  `${plural(words, "word")} · ${plural(characters, "character")}`;
 
 /** Why a save was refused, in the status line's words. */
 export function saveFailureReason(error: unknown): string {

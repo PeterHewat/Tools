@@ -5,7 +5,6 @@ import {
   LIST_LIMIT,
   changePath,
   changesText,
-  formatPath,
   inOrder,
   shownNote,
   valueText,
@@ -36,10 +35,6 @@ describe("order", () => {
 
 describe("paths", () => {
   test("in the chosen style, the root named, both paths when they differ", () => {
-    expect(formatPath([], "js")).toBe("(root)");
-    expect(formatPath([], "pointer")).toBe("(root)");
-    expect(formatPath(["data", "items", 3, "id"], "js")).toBe("data.items[3].id");
-    expect(formatPath(["data", "items", 3, "id"], "pointer")).toBe("/data/items/3/id");
     const [moved] = changesOf('["x", {"id": 1}]', '[{"id": 2}]').filter(
       (c) => c.kind === "changed"
     );
