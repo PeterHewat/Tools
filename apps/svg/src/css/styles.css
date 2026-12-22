@@ -1346,10 +1346,10 @@ body.dragging::after {
 }
 
 /* The second level (the first, "‹" alone, comes from the catalog's compactHeader): the header
-   needs 587px once it is down to "‹", so the tools move below that. By width alone, on a touch
+   needs up to 592px once it is down to "‹", so the tools move below that. By width alone, on a touch
    screen as with a mouse, so the layout does not change with the pointer (layout.ts moves the
    tools at the same width). */
-@media (width < 591px) {
+@media (width < 592px) {
   /* The header stays where it is on every screen, a solid row above the rulers, as in every
      Tools app, with the same buttons. Only the tools float, in a bar over the bottom of the
      canvas where thumbs are. One row, spaced as at every other width. */

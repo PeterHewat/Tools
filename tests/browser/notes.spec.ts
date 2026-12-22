@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { openNotes } from "./notes-page.js";
+import { notesStarted, openNotes } from "./notes-page.js";
 import { failOnPageErrors } from "./page-errors.js";
 
 failOnPageErrors();
@@ -100,6 +100,39 @@ const storedNotes = (page: Page) =>
   );
 
 const rowTitles = (page: Page) => page.locator(".notes-row .notes-row-title");
+
+test("New note pressed while the notes are still being read opens one once they are", async ({
+  page,
+  context,
+}) => {
+  // Another tab keeps the store busy, so reading it waits.
+  const other = await context.newPage();
+  await openNotes(other);
+  await other.evaluate(async () => {
+    const opened = indexedDB.open("tools-notes");
+    const db = await new Promise<IDBDatabase>((done) => {
+      opened.onsuccess = () => done(opened.result);
+    });
+    const store = db.transaction("notes", "readwrite").objectStore("notes");
+    const busy = window as unknown as { busy: boolean };
+    busy.busy = true;
+    const again = () => {
+      if (busy.busy) store.count().onsuccess = again;
+    };
+    again();
+  });
+  await page.goto("/Tools/notes/");
+  await page.locator("#new-button").click();
+  // The app has not started: nothing is open yet.
+  await expect(page.locator("#note-title")).not.toHaveClass(/ui-one-line/);
+  await other.evaluate(() => {
+    (window as unknown as { busy: boolean }).busy = false;
+  });
+  await notesStarted(page);
+  await expect(page.locator("#note-title")).toBeFocused();
+  await page.keyboard.type("Early");
+  await expect(page.locator("#save-state")).toHaveText("Saved");
+});
 
 test("Delete moves to the next note, and Undo puts the same note back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

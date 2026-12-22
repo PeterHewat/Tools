@@ -75,7 +75,7 @@ the widths (`PHONE` 600, `DRAWER` 760, `SPLIT` 760), and a test keeps styles.css
   marks only at word edges (so `#tag` and `snake_case` stay), and "Untitled" when nothing is left.
 - **New note** (or Mod-Alt-N) opens an empty note with the title field focused. It is stored on
   its first keystroke; a new note left with no title and no text is dropped, so a stray tap leaves
-  nothing behind. The first visit shows "No notes yet." with **New note** and **Import**.
+  nothing behind. Pressed while the notes are still being read, it opens one once they are. The first visit shows "No notes yet." with **New note** and **Import**.
 - **Rename**: type in the title field. It is saved like the text, and the row follows as it is
   typed.
 - **Delete** is in the note menu and asks nothing. The note below it in the list opens (or the one

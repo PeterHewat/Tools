@@ -266,7 +266,7 @@ body:not([data-view="json"]) .text-area {
 }
 
 /* Second level, when "‹" alone no longer leaves room for the views: they become a dropdown. */
-@media (width < 646px) {
+@media (width < 654px) {
   .json-header .ui-seg.views {
     display: none;
   }
@@ -381,8 +381,8 @@ body:not([data-view="json"]) .text-area {
   }
 }
 
-/* The phone header needs 347px with Find in the bar. Below that it joins the file menu. */
-@media (width < 348px) {
+/* The phone header needs up to 354px with Find in the bar. Below that it joins the file menu. */
+@media (width < 354px) {
   #find-open {
     display: none;
   }
