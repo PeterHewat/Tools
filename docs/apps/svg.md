@@ -296,11 +296,11 @@ chosen, a checkbox otherwise), name, preview, eye, ▲ ▼, delete.
   undo/redo and the tools on the left; fit, zoom and Final SVG on the right beside the theme switch
   and Help. The cursor position floats over the canvas at the top right. Rulers are always on,
   starting right of the Document panel.
-- **Narrow screens** (665px and below, where the full header stops fitting): the Tools button
+- **Narrow screens** (673px and below, where the full header stops fitting): the Tools button
   reduces to its "‹" and the name is left out. From 720px down an open panel is full width and
   covers the canvas, so opening one closes the other, and the rulers and cursor readout are
   hidden.
-- **Phones** (590px and below, where even that header stops fitting): the tools and snap
+- **Phones** (591px and below, where even that header stops fitting): the tools and snap
   switches move to a bar floating over the bottom of the canvas, under the thumb; the theme
   switch stays in the header, which fits all eight controls down to 320px. The layout and the buttons' size follow the width alone, the
   same with a finger as with a mouse; only what happens on the canvas (handle targets, drag

@@ -25,6 +25,11 @@ function stopControls() {
 }
 
 async function boot() {
+  // Pressed before the notes are read, New note opens one as soon as they are.
+  const newButton = byId<HTMLButtonElement>("new-button");
+  let pressedEarly = false;
+  const early = () => (pressedEarly = true);
+  newButton.addEventListener("click", early);
   let loaded;
   try {
     loaded = await loadNotes();
@@ -49,7 +54,9 @@ async function boot() {
     return;
   }
   persist();
+  newButton.removeEventListener("click", early);
   startApp({ notes: loaded.notes, storage: true });
+  if (pressedEarly) newButton.click();
 }
 
 void boot();

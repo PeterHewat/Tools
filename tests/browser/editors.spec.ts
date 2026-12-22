@@ -166,7 +166,9 @@ for (const slug of ["json", "svg"]) {
     page,
   }) => {
     await page.goto(`/Tools/${slug}/`);
-    for (const width of [1440, 730, 665, 645, 590, 475, 390, 320]) {
+    for (const width of [
+      1440, 744, 743, 674, 673, 654, 653, 592, 591, 476, 475, 390, 354, 353, 320,
+    ]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(
         page.locator(slug === "json" ? "#theme-toggle" : "[data-theme-toggle]")
@@ -180,6 +182,8 @@ for (const slug of ["json", "svg"]) {
           );
           return (
             header.scrollWidth <= header.clientWidth &&
+            // One row, never two.
+            r.height < 60 &&
             controls.every((el) => {
               const box = el.getBoundingClientRect();
               return (

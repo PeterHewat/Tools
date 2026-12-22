@@ -7,7 +7,7 @@ import { bindDock, byId, isRecord, readStored, writeStored } from "@tools/ui";
  * Where the tools move to the bottom bar: the phone layout's media query in styles.css, which
  * shows that bar. The two must match, or the tools land in a bar that is not shown.
  */
-const PHONE = "(width < 591px)";
+const PHONE = "(width < 592px)";
 const phoneQuery = window.matchMedia(PHONE);
 /**
  * Where a side panel goes full width and covers the canvas (panels.css, and the `.panel-open`

@@ -1032,6 +1032,10 @@ async function cardInView(page: Page) {
   });
 }
 
+/** The index at the scroll it was left at. A busy Chromium puts it back a pixel or two away. */
+const backWhereItWas = (page: Page) =>
+  expect.poll(() => page.evaluate(() => Math.abs(scrollY - 900))).toBeLessThanOrEqual(2);
+
 /** Opens the card where it is, then "‹ Tools": back to the index as it was left, not a new page. */
 async function homeGoesBack(page: Page, card: Awaited<ReturnType<typeof cardInView>>) {
   await page.mouse.click(card.x, card.y);
@@ -1039,7 +1043,7 @@ async function homeGoesBack(page: Page, card: Awaited<ReturnType<typeof cardInVi
   const length = await page.evaluate(() => history.length);
   await page.locator(".ui-home").click();
   await page.waitForURL("/Tools/");
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  await backWhereItWas(page);
   // Back, not a new page: forward returns to the app.
   expect(await page.evaluate(() => history.length)).toBe(length);
   await page.goForward();
@@ -1058,7 +1062,7 @@ test("‹ Tools goes back to the index where it was left, whatever was opened si
   await page.evaluate(() => history.pushState({ own: true }, ""));
   await page.locator(".ui-home").click();
   await page.waitForURL("/Tools/");
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  await backWhereItWas(page);
   // Three entries back, not a new page.
   expect(await page.evaluate(() => history.length)).toBe(length + 2);
 
@@ -1068,7 +1072,7 @@ test("‹ Tools goes back to the index where it was left, whatever was opened si
   await page.locator("#help-toggle").click();
   await page.locator('#help a[href="../"]').click();
   await page.waitForURL("/Tools/");
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+  await backWhereItWas(page);
 
   // Typed in the address bar, it opens at the top, as any page does.
   await page.goto("/Tools/codec/");
