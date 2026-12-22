@@ -385,6 +385,9 @@ test("SVG: shortcuts stay off the drawing under a menu, and Space presses a focu
 
   // Reached with the keyboard, so the browser shows focus on it.
   await page.locator("#btn-help").focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#btn-help")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.locator("#help-panel")).toBeVisible();
 });

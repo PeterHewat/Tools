@@ -293,7 +293,7 @@ licence.
 - `roll`: slow, fast, slow, and over within a second and a half.
 - `spell`: characters and words named, every default symbol has a name.
 - `catalog.test.ts` like the other apps.
-- Browser (`tests/browser/password.spec.ts`, Chromium and WebKit): defaults and their strength,
+- Browser (`tests/browser/password.spec.ts`, Chromium, Firefox and WebKit): defaults and their strength,
   Generate's announcement, its roll (timing, stopped by Copy and by an option, no movement below,
   none with reduced motion), the length field's marking and clamping, the locked last set (its hint moves nothing) and an
   emptied symbol set, the symbol note and Reset, Passphrase (list loaded lazily, a digit, separators,

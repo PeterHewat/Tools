@@ -354,7 +354,7 @@ Budget: the built bundle is 15.5 KiB gzip; `jsBudget` is `{ entryGzip: 17, total
 - `packages/bytes`: `fromUrl` and `toUrl`, moved with their tests.
 - `packages/ui`: `formatBytes` at each step up to TB.
 - `catalog.test.ts`, as every app.
-- `tests/browser/magnet.spec.ts`, in Chromium and WebKit: a link read into fields and rebuilt,
+- `tests/browser/magnet.spec.ts`, in Chromium, Firefox and WebKit: a link read into fields and rebuilt,
   fields edited and marked, the Base32 setting and the draft across a reload; torrent files opened
   and dropped, Select only from the file table, padding files, the card after a reload; the Codes
   hand-off; Batch; a draft that cannot be read; the header steps, one row at 390, 360 and 320px

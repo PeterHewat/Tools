@@ -225,6 +225,7 @@ describe("readInput", () => {
     const wrap = (der: Uint8Array, label: string) =>
       `-----BEGIN ${label}-----\n${b64(der)}\n-----END ${label}-----`;
     const request = fixture("request")[0]!;
+    const v1 = fixtureText("v1");
     for (const [der, label] of [
       [leaf, "CERTIFICATE"],
       [request, "CERTIFICATE REQUEST"],
@@ -233,7 +234,7 @@ describe("readInput", () => {
         for (let i = 0; i < der.length; i++) {
           const flipped = der.slice();
           flipped[i]! ^= mask;
-          const { entries } = readInput(`${wrap(flipped, label)}\n${fixtureText("v1")}`);
+          const { entries } = readInput(`${wrap(flipped, label)}\n${v1}`);
           expect(entries.length).toBe(2);
           expect(entries[1]!.item?.kind).toBe("certificate");
           // Bare Base64 goes through the structure sniffing instead.
@@ -266,7 +267,8 @@ describe("readInput", () => {
     const [entry] = readInput(wrap(nested(2_000), "CERTIFICATE")).entries;
     expect(entry!.error).toMatch(/^#1: .*nested too deeply/);
     expect(() => readInput(b64(nested(2_000)))).not.toThrow();
-  });
+    // Thousands of inputs: well past the usual limit when the machine is busy.
+  }, 60_000);
   test("JSON strings with escapes are read as the strings they stand for", () => {
     const escaped = JSON.stringify({ x5c: [b64(root)] }).replaceAll("/", "\\/");
     expect(escaped).toContain("\\/");

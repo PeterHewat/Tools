@@ -97,10 +97,14 @@ test("a paste is held to the 10 MiB cap by what it leaves, not what it replaces"
   await expect(page.locator("#after-note")).toHaveText("big.txt · 600,000 lines");
   const paste = () =>
     side(page, "After").evaluate((target) => {
-      const data = new DataTransfer();
-      data.setData("text/plain", "pasted line\n".repeat(550_000));
+      const text = "pasted line\n".repeat(550_000);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      // Firefox keeps a page from reading `clipboardData` made by a script, and takes the text
+      // from two fields of its own.
+      const init = { clipboardData, dataType: "text/plain", data: text };
       target.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })
+        new ClipboardEvent("paste", { ...init, bubbles: true, cancelable: true })
       );
     });
   // Select all and paste a new version of the same size: allowed.
