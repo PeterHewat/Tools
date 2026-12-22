@@ -12,6 +12,19 @@
  */
 const PLAIN_DOCTYPE = /<!DOCTYPE(?:[^<>[\]"']|"[^"<]*"|'[^'<]*')*>/i;
 
+/**
+ * What is wrong and where, from the page the browser writes in place of a document it cannot read.
+ * Chromium and Safari give it an element of its own between two headings; Firefox writes the
+ * reason and the place on separate lines.
+ */
+export function parserMessage(err: Element): string {
+  const text = (err.querySelector("div") ?? err).textContent ?? "";
+  const reason = /XML Parsing Error: ([^\n]*)/.exec(text)?.[1];
+  const place = /Line Number (\d+), Column (\d+)/.exec(text);
+  if (reason && place) return `error on line ${place[1]} at column ${place[2]}: ${reason}`;
+  return /(?:error on )?line \d+[^\n]*/i.exec(text)?.[0] ?? "Invalid SVG";
+}
+
 export function parseSvg(source: string): Document {
   // Blanked rather than cut, so an error still names the line it is on.
   const text = source.replace(PLAIN_DOCTYPE, (doctype) => doctype.replace(/[^\n]/g, " "));
@@ -19,9 +32,6 @@ export function parseSvg(source: string): Document {
     throw new Error("SVG with a DOCTYPE that declares entities is not supported");
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const err = doc.querySelector("parsererror");
-  if (err) {
-    const message = err.textContent?.match(/(?:error on )?line \d+[^\n]*/i)?.[0] ?? "Invalid SVG";
-    throw new Error(message);
-  }
+  if (err) throw new Error(parserMessage(err));
   return doc;
 }
