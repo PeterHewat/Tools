@@ -1,6 +1,7 @@
 /** Focus, taps and shortcuts that went to the wrong place, and small things that were dropped. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openNotes } from "./notes-page.js";
 
 const errorLists = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
@@ -194,7 +195,7 @@ test("ticking in a scrolled preview leaves it where it is, with the box focused"
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(
     page,
     "Long",
@@ -217,7 +218,7 @@ test("Notes: text reads in its own direction, and deleting the last note leaves 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(page, "Mixed", "שלום עולם\n\nHello world");
   await page.locator("#view-split").click();
   const direction = (selector: string, text: string) =>
@@ -239,7 +240,7 @@ test("Notes: text reads in its own direction, and deleting the last note leaves 
 
 test("Notes on a phone goes through its header in the order shown", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   await importNote(page, "One", "text");
   const order = () =>
     page
@@ -385,6 +386,9 @@ test("SVG: shortcuts stay off the drawing under a menu, and Space presses a focu
 
   // Reached with the keyboard, so the browser shows focus on it.
   await page.locator("#btn-help").focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#btn-help")).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.locator("#help-panel")).toBeVisible();
 });

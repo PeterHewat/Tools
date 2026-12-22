@@ -2,19 +2,9 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { failOnPageErrors } from "./page-errors.js";
 
-const errorLists = new WeakMap<Page, string[]>();
-test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  errorLists.set(page, errors);
-});
-test.afterEach(async ({ page }) => {
-  expect(errorLists.get(page)).toEqual([]);
-});
+failOnPageErrors();
 
 /** A side's text, by its accessible name. */
 const side = (page: Page, name: "Before" | "After") => page.getByRole("textbox", { name });
@@ -97,10 +87,14 @@ test("a paste is held to the 10 MiB cap by what it leaves, not what it replaces"
   await expect(page.locator("#after-note")).toHaveText("big.txt · 600,000 lines");
   const paste = () =>
     side(page, "After").evaluate((target) => {
-      const data = new DataTransfer();
-      data.setData("text/plain", "pasted line\n".repeat(550_000));
+      const text = "pasted line\n".repeat(550_000);
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      // Firefox keeps a page from reading `clipboardData` made by a script, and takes the text
+      // from two fields of its own.
+      const init = { clipboardData, dataType: "text/plain", data: text };
       target.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })
+        new ClipboardEvent("paste", { ...init, bubbles: true, cancelable: true })
       );
     });
   // Select all and paste a new version of the same size: allowed.
@@ -433,7 +427,7 @@ test("almost JSON is compared, and its heading says so", async ({ page }) => {
 
 test("the header folds into ⋯ by level, one row with no sideways scroll", async ({ page }) => {
   await page.goto("/Tools/diff/");
-  for (const width of [1280, 900, 666, 665, 628, 627, 588, 587, 482, 481, 390, 360, 320]) {
+  for (const width of [1280, 900, 676, 675, 638, 637, 598, 597, 490, 489, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 700 });
     const fit = await page.evaluate(() => {
       const header = document.querySelector<HTMLElement>("[data-tools-header]")!;
@@ -454,11 +448,11 @@ test("the header folds into ⋯ by level, one row with no sideways scroll", asyn
     expect(fit, `at ${width}px`).toEqual({
       page: true,
       header: true,
-      tools: width >= 666,
-      name: width >= 628,
-      view: width >= 588,
-      modes: width >= 482,
-      more: width < 588,
+      tools: width >= 676,
+      name: width >= 638,
+      view: width >= 598,
+      modes: width >= 490,
+      more: width < 598,
     });
     await expect(page.locator("#theme-toggle")).toBeVisible();
     await expect(page.locator("#help-toggle")).toBeVisible();

@@ -1,6 +1,7 @@
 /** What every app keeps to: tooltips, the undo bar, and buttons that stay put under the pointer. */
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { openNotes } from "./notes-page.js";
 import { APPS } from "../../packages/catalog/src/index.js";
 
 const box = async (target: Locator) => (await target.boundingBox())!;
@@ -20,6 +21,24 @@ test("every icon button says what it does in a tooltip", async ({ page }) => {
       .evaluateAll((all) => all.map((b) => b.id || b.outerHTML.slice(0, 120)));
     expect(bare, slug).toEqual([]);
   }
+});
+
+test("the index's pictures load through the service worker", async ({ page }) => {
+  await page.goto("/Tools/diff/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.goto("/Tools/");
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  const pictures = await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map(async (img) => {
+        img.loading = "eager";
+        if (!img.complete) await new Promise((done) => (img.onload = img.onerror = done));
+        return { src: img.src, loaded: img.naturalWidth > 0 };
+      })
+    )
+  );
+  expect(pictures.length).toBeGreaterThan(0);
+  expect(pictures.filter((picture) => !picture.loaded)).toEqual([]);
 });
 
 test("Time's Remove can be undone, and a double-click removes one person", async ({ page }) => {
@@ -103,7 +122,7 @@ test("Codes opens on an example that does not warn about itself", async ({ page 
 
 test("on a phone, a double tap on Notes' List or New note does one thing", async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto("/Tools/notes/");
+  await openNotes(page);
   const body = page.locator("body");
   await pressTwice(page, page.locator("#new-button"));
   await expect(body).toHaveAttribute("data-screen", "note");
