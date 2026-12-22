@@ -2,19 +2,9 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { failOnPageErrors } from "./page-errors.js";
 
-const errorLists = new WeakMap<Page, string[]>();
-test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  errorLists.set(page, errors);
-});
-test.afterEach(async ({ page }) => {
-  expect(errorLists.get(page)).toEqual([]);
-});
+failOnPageErrors();
 
 /** A side's text, by its accessible name. */
 const side = (page: Page, name: "Before" | "After") => page.getByRole("textbox", { name });

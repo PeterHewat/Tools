@@ -3,19 +3,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { openNotes } from "./notes-page.js";
+import { failOnPageErrors } from "./page-errors.js";
 
-const errorLists = new WeakMap<Page, string[]>();
-test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  errorLists.set(page, errors);
-});
-test.afterEach(async ({ page }) => {
-  expect(errorLists.get(page)).toEqual([]);
-});
+failOnPageErrors();
 
 /** The open note's text, by the editor's accessible name (the note's title). */
 const noteText = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });

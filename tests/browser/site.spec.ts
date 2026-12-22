@@ -23,6 +23,24 @@ test("every icon button says what it does in a tooltip", async ({ page }) => {
   }
 });
 
+test("the index's pictures load through the service worker", async ({ page }) => {
+  await page.goto("/Tools/diff/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.goto("/Tools/");
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  const pictures = await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map(async (img) => {
+        img.loading = "eager";
+        if (!img.complete) await new Promise((done) => (img.onload = img.onerror = done));
+        return { src: img.src, loaded: img.naturalWidth > 0 };
+      })
+    )
+  );
+  expect(pictures.length).toBeGreaterThan(0);
+  expect(pictures.filter((picture) => !picture.loaded)).toEqual([]);
+});
+
 test("Time's Remove can be undone, and a double-click removes one person", async ({ page }) => {
   await page.goto("/Tools/time/");
   const names = page.locator(".time-person-name");
