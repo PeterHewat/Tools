@@ -4,7 +4,7 @@
  * 24-hour everywhere also hold `clock`, which is no longer read.)
  */
 
-import { readStored, writeStored } from "@tools/ui";
+import { isRecord, readStored, writeStored } from "@tools/ui";
 import { canonicalZone } from "./lib/zone.js";
 
 const KEY = "tools.time.prefs";
@@ -18,10 +18,7 @@ const DEFAULT_PINNED = ["America/New_York", "Europe/London", "Asia/Tokyo"];
 
 export function readPrefs(): Prefs {
   const raw = readStored(KEY);
-  const stored =
-    typeof raw === "object" && raw !== null && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
+  const stored = isRecord(raw) ? raw : {};
   const pinned = Array.isArray(stored.pinned)
     ? [
         ...new Set(

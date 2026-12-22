@@ -56,3 +56,24 @@ export function boxesOverlap(p: BBox, q: BBox, pad: number): boolean {
     q.y <= p.y + p.height + pad
   );
 }
+
+/** The box around every box given, or null when there are none. */
+export function boxAround(boxes: Iterable<BBox | null>): BBox | null {
+  let around: BBox | null = null;
+  for (const box of boxes) {
+    if (!box) continue;
+    if (!around) {
+      around = { ...box };
+      continue;
+    }
+    const x = Math.min(around.x, box.x);
+    const y = Math.min(around.y, box.y);
+    around = {
+      x,
+      y,
+      width: Math.max(around.x + around.width, box.x + box.width) - x,
+      height: Math.max(around.y + around.height, box.y + box.height) - y,
+    };
+  }
+  return around;
+}

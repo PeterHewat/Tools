@@ -3,6 +3,8 @@
  * infohash can be taken over the `info` value's bytes exactly as they are in the file.
  */
 
+import { formatCount } from "@tools/ui";
+
 interface Span {
   /** Offset of the value's first byte. */
   start: number;
@@ -43,10 +45,6 @@ export function binary(bytes: Uint8Array): string {
     out += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return out;
 }
-
-/** A binary string's bytes, for keys and values read as such. */
-export const fromBinary = (text: string): Uint8Array =>
-  Uint8Array.from(text, (c) => c.charCodeAt(0));
 
 /** Reads a whole torrent file. Throws with a message naming the byte where it went wrong. */
 export function decode(bytes: Uint8Array): Decoded {
@@ -135,7 +133,7 @@ export function decode(bytes: Uint8Array): Decoded {
     warnings.push(
       unordered === 1
         ? `Keys out of order at byte ${firstUnordered}; the infohash is unaffected.`
-        : `Keys out of order in ${unordered.toLocaleString("en-US")} dictionaries, first at byte ${firstUnordered}; the infohash is unaffected.`
+        : `Keys out of order in ${formatCount(unordered)} dictionaries, first at byte ${firstUnordered}; the infohash is unaffected.`
     );
   if (pos < bytes.length)
     warnings.push(`${bytes.length - pos} bytes after the end of the torrent were ignored.`);

@@ -1,7 +1,7 @@
 import { contours, toPathElement } from "./model.js";
-import { cubicAt, cubicHull, boxesOverlap, type OutlineSegment } from "./cubic.js";
+import { cubicAt, cubicHull, boxesOverlap, type OutlineSegment, boxAround } from "./cubic.js";
 import { segmentHits } from "./intersections.js";
-import type { BBox, PathElement, Point, SceneElement } from "./types.js";
+import type { PathElement, Point, SceneElement } from "./types.js";
 /* ---------- Points worth snapping to ---------- */
 
 /** A shape's outline as segments, closing ones only where the shape is closed. */
@@ -42,26 +42,10 @@ export function snapFeatures(
   for (const segs of shapes) for (const s of segs) out.push(cubicAt(s, 0.5));
   const total = shapes.reduce((n, segs) => n + segs.length, 0);
   if (total > maxSegments) return out;
-  let box: BBox | null = null;
-  for (const segs of shapes) {
-    for (const s of segs) {
-      const h = cubicHull(s);
-      if (!box) box = { ...h };
-      else {
-        const x = Math.min(box.x, h.x);
-        const y = Math.min(box.y, h.y);
-        box = {
-          x,
-          y,
-          width: Math.max(box.x + box.width, h.x + h.width) - x,
-          height: Math.max(box.y + box.height, h.y + h.height) - y,
-        };
-      }
-    }
-  }
+  const hulls = shapes.map((segs) => segs.map(cubicHull));
+  const box = boxAround(hulls.flat());
   if (!box) return out;
   const tol = Math.max(box.width, box.height, 1e-6) * 1e-7;
-  const hulls = shapes.map((segs) => segs.map(cubicHull));
   for (let i = 0; i < shapes.length; i++) {
     for (let j = i + 1; j < shapes.length; j++) {
       shapes[i]!.forEach((s, si) => {

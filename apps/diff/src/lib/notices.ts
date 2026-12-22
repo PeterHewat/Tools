@@ -5,6 +5,8 @@
  * named, in that order, in one sentence.
  */
 
+import { plural } from "@tools/ui";
+
 export type Cause = "bom" | "lineEndings" | "finalBreak" | "trailing" | "normalisation";
 
 const ORDER: readonly Cause[] = ["bom", "lineEndings", "finalBreak", "trailing", "normalisation"];
@@ -54,8 +56,6 @@ function lineEndings(text: string): string {
         ? "uses LF"
         : "has no line breaks";
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function form(text: string): "NFC" | "NFD" | null {
   const nfc = text === text.normalize("NFC");

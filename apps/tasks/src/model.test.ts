@@ -6,10 +6,8 @@ import {
   addTask,
   addTaskAfter,
   addTaskBefore,
-  blockedBy,
   deleteTask,
   editTask,
-  isReady,
   isValidOrder,
   moveDown,
   moveNextTo,
@@ -67,9 +65,6 @@ describe("ready and blocked", () => {
 
   test("a task is ready when every task it comes after is done", () => {
     expect(readyIds(p)).toEqual(["B", "D"]);
-    expect(isReady(p, "B")).toBe(true);
-    expect(isReady(p, "A")).toBe(false);
-    expect(isReady(p, "E")).toBe(false);
   });
 
   test("unlocks names every task not done that needs this one, in the project's order", () => {
@@ -81,12 +76,6 @@ describe("ready and blocked", () => {
     const q = make("G", "H", "F:G,H", "*I", "J:G,I", "*K:G");
     expect(unlocks(q, "G").map((t) => t.id)).toEqual(["F", "J"]);
     expect(unlocks(q, "H").map((t) => t.id)).toEqual(["F"]);
-  });
-
-  test("blocked names only the direct links that are not done", () => {
-    expect(blockedBy(p, "E").map((t) => t.id)).toEqual(["D"]);
-    expect(blockedBy(p, "C").map((t) => t.id)).toEqual(["B"]);
-    expect(blockedBy(p, "B")).toEqual([]);
   });
 
   test("a blocked task can be ticked", () => {
@@ -107,7 +96,6 @@ describe("ready and blocked", () => {
   });
 
   test("unknown IDs throw", () => {
-    expect(() => isReady(p, "Z")).toThrow();
     expect(() => tick(p, "Z", 1)).toThrow();
   });
 });

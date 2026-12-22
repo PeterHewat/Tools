@@ -4,6 +4,7 @@
  * zone, so a day that daylight-saving time made 23 or 25 hours long is still one day.
  */
 
+import { plural } from "@tools/ui";
 import { addDays, addMonths, dayNumber, DAY, HOUR, MINUTE } from "./civil.js";
 import type { PlainDate, WallTime } from "./civil.js";
 import { instantOf, wallAt } from "./zone.js";
@@ -64,8 +65,6 @@ export function calendarSpan(start: number, end: number, zone: string): Calendar
     ms: rest % 1000,
   };
 }
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** "34 years, 2 months, 5 days", with the time of day when `withTime`. */
 export function describeSpan(span: CalendarSpan, withTime: boolean): string {

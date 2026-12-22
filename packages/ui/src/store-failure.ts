@@ -2,12 +2,9 @@
  * The screen an app shows when what it stored cannot be read by this version: the problems, the
  * stored records as they are to download, and a way to start again.
  */
+import { formatLocalDate } from "./time-fields.js";
 import { downloadText } from "./dom.js";
 import { confirmAction } from "./dialogs.js";
-
-const pad = (n: number) => String(n).padStart(2, "0");
-/** The local date, YYYY-MM-DD. */
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /**
  * What the store holds, exactly as it was read, for the screen that says it cannot be read. This
@@ -20,7 +17,7 @@ export function storedDump(
 ): { text: string; filename: string } {
   return {
     text: `${JSON.stringify(records, null, 2)}\n`,
-    filename: `${prefix}-stored-${isoDate(now)}.json`,
+    filename: `${prefix}-stored-${formatLocalDate(now)}.json`,
   };
 }
 

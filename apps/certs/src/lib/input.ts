@@ -4,7 +4,7 @@
  * A PKCS #7 bundle is one block and as many entries as it holds certificates.
  */
 
-import { fromBase64, toBase64 } from "@tools/bytes";
+import { fromBase64, toPem } from "@tools/bytes";
 import { DerError, TAG, parseDer } from "./der.js";
 import { readBundle } from "./pkcs7.js";
 import {
@@ -296,9 +296,6 @@ export function lineNumbers(text: string): (offset: number) => number {
   };
 }
 
-export const pem = (der: Uint8Array, label: string): string =>
-  `-----BEGIN ${label}-----\n${toBase64(der).replace(/.{64}(?=.)/g, "$&\n")}\n-----END ${label}-----\n`;
-
 export type Item = Certificate | Request;
 
 /** One block of the input, read: what it holds, or why it could not be read. */
@@ -434,15 +431,15 @@ export function fileToText(bytes: Uint8Array, name: string): { text: string } | 
   if (text !== undefined && !text.includes("\0")) return { text };
   switch (structureOf(bytes)) {
     case "certificate":
-      return { text: `# ${name}\n${pem(bytes, "CERTIFICATE")}` };
+      return { text: `# ${name}\n${toPem(bytes, "CERTIFICATE")}` };
     case "request":
-      return { text: `# ${name}\n${pem(bytes, "CERTIFICATE REQUEST")}` };
+      return { text: `# ${name}\n${toPem(bytes, "CERTIFICATE REQUEST")}` };
     case "pkcs12":
       return {
         error: `${name}: PKCS #12 is password-protected and holds private keys. Export the certificate as PEM.`,
       };
     case "pkcs7":
-      return { text: `# ${name}\n${pem(bytes, "PKCS7")}` };
+      return { text: `# ${name}\n${toPem(bytes, "PKCS7")}` };
     default:
       return { error: `${name}: not a certificate or a request.` };
   }

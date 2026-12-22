@@ -7,7 +7,7 @@
  * version and reads the unversioned shape as the one before it.
  */
 
-import { readStored, writeStored } from "@tools/ui";
+import { isRecord, readStored, writeStored } from "@tools/ui";
 import { chosenSets, DEFAULT_SYMBOLS, parseSymbols } from "./lib/charsets.js";
 import { SEPARATORS, type Separator } from "./lib/passphrase.js";
 
@@ -72,10 +72,7 @@ export function clampInt(value: unknown, limit: { min: number; max: number }): n
 }
 
 export function parsePrefs(raw: unknown): Prefs {
-  const s =
-    typeof raw === "object" && raw !== null && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {};
+  const s = isRecord(raw) ? raw : {};
   const d = DEFAULT_PREFS;
   const bool = (key: keyof Prefs): boolean =>
     typeof s[key] === "boolean" ? (s[key] as boolean) : (d[key] as boolean);

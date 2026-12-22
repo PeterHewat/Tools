@@ -3,6 +3,7 @@
  * in it, and whether it matches a search. Plain data in, plain data out.
  */
 
+import { plural } from "@tools/ui";
 import type { ProjectFile } from "./types.js";
 import { escapeXml } from "./utils.js";
 
@@ -73,12 +74,11 @@ export function docStats(
 
 /** The stats as the row shows them: what there is, and nothing that is none. */
 export function statsText(s: DocStats): string {
-  const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const parts = [
-    count(s.shapes, "shape"),
-    s.groups ? count(s.groups, "group") : "",
-    s.points ? count(s.points, "point") : "",
-    s.images ? count(s.images, "reference image") : "",
+    plural(s.shapes, "shape"),
+    s.groups ? plural(s.groups, "group") : "",
+    s.points ? plural(s.points, "point") : "",
+    s.images ? plural(s.images, "reference image") : "",
     `${Math.round(s.width)} × ${Math.round(s.height)}`,
   ];
   return parts.filter(Boolean).join(" · ");

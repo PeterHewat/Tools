@@ -12,6 +12,8 @@ import {
   toHex,
   toUrl,
   utf8,
+  crc32,
+  toPem,
 } from "./index.js";
 
 test("encodings round trip Unicode, null and BOM without normalization", () => {
@@ -75,4 +77,18 @@ test("a URL component matches encodeURIComponent for text, and carries any byte"
 test("decodes large URL components without an argument limit", () => {
   const text = "a".repeat(1_000_000) + "🌍";
   expect(textFromBytes(fromUrl(text + "%00" + text))).toBe(text + "\u0000" + text);
+});
+
+test("CRC-32 matches the standard check value", () => {
+  expect(crc32(utf8("123456789"))).toBe(0xcbf43926);
+  expect(crc32(new Uint8Array(0))).toBe(0);
+});
+
+test("PEM breaks its Base64 at 64 characters, with no empty line after a full one", () => {
+  expect(toPem(new Uint8Array(48), "X")).toBe(
+    `-----BEGIN X-----\n${"A".repeat(64)}\n-----END X-----\n`
+  );
+  expect(toPem(new Uint8Array(51), "X")).toBe(
+    `-----BEGIN X-----\n${"A".repeat(64)}\nAAAA\n-----END X-----\n`
+  );
 });

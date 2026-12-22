@@ -11,7 +11,8 @@
 import { bindMenu, bindToolHelp, byId, isOn, setOn, setPressed } from "@tools/ui";
 import type { Mode } from "./session.js";
 import { ignoresAny, type Ignore } from "./line-compare.js";
-import type { PathStyle, ViewChoice } from "./prefs.js";
+import type { PathStyle } from "@tools/json-core/path";
+import type { ViewChoice } from "./prefs.js";
 
 /** Below this width View and Swap fold into "⋯". */
 export const FOLD_VIEW = 588;

@@ -6,14 +6,7 @@
  */
 import type { Editor, Highlight, Language } from "@tools/editor";
 import { createDiffView, textChunks, type DiffChunk, type DiffLayout } from "@tools/editor/diff";
-import {
-  parse,
-  REPAIRS,
-  utf8Length,
-  type Edit,
-  type ParseResult,
-  type RepairKind,
-} from "@tools/json-core";
+import { countRepairs, parse, utf8Length, type Edit, type ParseResult } from "@tools/json-core";
 import {
   bindMenu,
   byId,
@@ -21,8 +14,10 @@ import {
   debounce,
   downloadText,
   dropDraft,
+  formatCount,
   MAX_DRAFT,
   pickFiles,
+  plural,
   registerServiceWorker,
   writeDraft,
 } from "@tools/ui";
@@ -178,18 +173,11 @@ function setLanguage(side: Side, language: Language): void {
   editors[side].setLanguage(language);
 }
 
-const plural = (n: number, word: string) =>
-  `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
-
 /** "3 comments, 1 trailing comma": the repairs that make a side JSON, most common first. */
-function describeEdits(edits: readonly Edit[]): string {
-  const counts = new Map<RepairKind, number>();
-  for (const e of edits) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
-  return [...counts]
-    .sort((a, b) => b[1] - a[1])
-    .map(([kind, n]) => plural(n, REPAIRS[kind].noun))
+const describeEdits = (edits: readonly Edit[]): string =>
+  countRepairs(edits)
+    .map(({ noun, count }) => plural(count, noun))
     .join(", ");
-}
 
 /** Lines as `wc -l` counts them, but a last line without a break counts too: "a\nb\n" is 2. */
 function lineTotal(editor: Editor): number {
@@ -511,7 +499,7 @@ function showCounter(): void {
         ? [lineChunks.length, lineCurrent]
         : [diff.chunks.length, diff.chunks.length ? diff.current() : -1];
   counter.textContent = count
-    ? `${current >= 0 ? (current + 1).toLocaleString("en") : "–"} of ${count.toLocaleString("en")}`
+    ? `${current >= 0 ? formatCount(current + 1) : "–"} of ${formatCount(count)}`
     : "No changes";
   prevBtn.disabled = nextBtn.disabled = !count;
 }

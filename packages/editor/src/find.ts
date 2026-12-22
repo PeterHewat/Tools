@@ -9,7 +9,7 @@
  * optional too. Ctrl+F opens it, rather than the browser's find, which cannot see the lines of a
  * long text that are not drawn; F3 steps through matches.
  */
-import { byId, debounce, isPressed, setPressed } from "@tools/ui";
+import { byId, debounce, formatCount, isPressed, setPressed } from "@tools/ui";
 import type { Editor } from "./editor.js";
 
 /** Counting stops here, so a one-letter search in a large text answers at once. */
@@ -159,8 +159,8 @@ export function bindFind(
         : !n
           ? "No matches"
           : findIndex < 0
-            ? `${n.toLocaleString()}${capped} matches`
-            : `${(findIndex + 1).toLocaleString()} of ${n.toLocaleString()}${capped}`;
+            ? `${formatCount(n)}${capped} matches`
+            : `${formatCount(findIndex + 1)} of ${formatCount(n)}${capped}`;
     findBar.classList.toggle("no-match", !!findInput.value && !n && !replaced);
     // Nothing to step to: the arrows say so rather than doing nothing.
     findPrev.disabled = findNext.disabled = !n;
@@ -239,7 +239,7 @@ export function bindFind(
     }
     findIndex = -1;
     refreshFind();
-    replaced = `Replaced ${result.count.toLocaleString()}`;
+    replaced = `Replaced ${formatCount(result.count)}`;
     showFindCount();
   }
 

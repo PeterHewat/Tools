@@ -10,31 +10,14 @@
  * circle stretched unevenly an ellipse; stroke widths stay as they are.
  */
 
+import { boxAround } from "./cubic.js";
 import { elementBBox, rotateElementCopy, translateElement } from "./model.js";
 import { scaleAbout, transformElement } from "./transform.js";
 import type { BBox, Point, SceneElement } from "./types.js";
 
 /** The box around every one of `elements`, or null when none has any extent. */
-export function unionBox(elements: readonly SceneElement[]): BBox | null {
-  let box: BBox | null = null;
-  for (const el of elements) {
-    const b = elementBBox(el);
-    if (!b) continue;
-    if (!box) {
-      box = { ...b };
-      continue;
-    }
-    const x = Math.min(box.x, b.x);
-    const y = Math.min(box.y, b.y);
-    box = {
-      x,
-      y,
-      width: Math.max(box.x + box.width, b.x + b.width) - x,
-      height: Math.max(box.y + box.height, b.y + b.height) - y,
-    };
-  }
-  return box;
-}
+export const unionBox = (elements: readonly SceneElement[]): BBox | null =>
+  boxAround(elements.map(elementBBox));
 
 /** Every element moved by (dx, dy), as fresh copies. */
 export function translateAll(

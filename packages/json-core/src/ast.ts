@@ -436,6 +436,15 @@ export function strictNumber(source: string): string {
   return sign + int + frac + exp;
 }
 
+/** How many repairs of each kind there are, most common first, with what one is called. */
+export function countRepairs(edits: readonly Edit[]): { noun: string; count: number }[] {
+  const counts = new Map<RepairKind, number>();
+  for (const e of edits) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([kind, count]) => ({ noun: REPAIRS[kind].noun, count }));
+}
+
 /** Applies edits (sorted, not overlapping) to the text they were found in. */
 export function applyEdits(text: string, edits: readonly Edit[]): string {
   let out = "";

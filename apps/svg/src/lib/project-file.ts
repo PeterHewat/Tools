@@ -1,3 +1,4 @@
+import { isRecord } from "@tools/ui";
 import { completeStyle } from "./model.js";
 import { cleanColor, cleanUnit, isElementType } from "./utils.js";
 import { ofGroupsInUse } from "./groups.js";
@@ -5,7 +6,6 @@ import { MAX_ARTBOARD, PROJECT_VERSION } from "./types.js";
 import type { DocumentState, ProjectFile, SceneElement } from "./types.js";
 import {
   plainId,
-  record,
   repairGeometry,
   repairImage,
   validCollections,
@@ -79,7 +79,12 @@ const IMAGE_URL = /^data:image\/[\w.+-]+[;,]/;
  * app writes.
  */
 export function cleanElement(raw: unknown): SceneElement | null {
-  if (!record(raw) || !plainId(raw.id) || !isElementType(raw.type as string) || !validGeometry(raw))
+  if (
+    !isRecord(raw) ||
+    !plainId(raw.id) ||
+    !isElementType(raw.type as string) ||
+    !validGeometry(raw)
+  )
     return null;
   const el = raw as unknown as SceneElement;
   const out = { ...structuredClone(el), ...completeStyle(el) };
@@ -104,8 +109,8 @@ export function readProject(raw: unknown): Required<ProjectFile> {
     version < 1 ||
     !positive(json.artboard?.width) ||
     !positive(json.artboard?.height) ||
-    !record(json.grid) ||
-    !record(json.background) ||
+    !isRecord(json.grid) ||
+    !isRecord(json.background) ||
     !Array.isArray(json.elements) ||
     !Array.isArray(json.images)
   ) {
@@ -121,7 +126,7 @@ export function readProject(raw: unknown): Required<ProjectFile> {
     throw damaged();
   const stored = json as ProjectFile;
   const repaired = <T>(list: readonly T[], repair: typeof repairGeometry): T[] =>
-    list.map((item) => (record(item) ? (repair(item) as T) : item));
+    list.map((item) => (isRecord(item) ? (repair(item) as T) : item));
   const doc: ProjectFile = {
     ...stored,
     elements: repaired(stored.elements, repairGeometry),
@@ -129,7 +134,7 @@ export function readProject(raw: unknown): Required<ProjectFile> {
   };
   // A recognized shape with broken geometry must not silently disappear beside valid shapes.
   for (const el of doc.elements) {
-    if (record(el) && isElementType(el.type) && !validGeometry(el)) throw damaged();
+    if (isRecord(el) && isElementType(el.type) && !validGeometry(el)) throw damaged();
   }
   const elements = doc.elements.map(cleanElement).filter((e): e is SceneElement => !!e);
   const ids = new Set<string>();
@@ -139,7 +144,7 @@ export function readProject(raw: unknown): Required<ProjectFile> {
   }
   for (const img of doc.images) {
     if (
-      record(img) &&
+      isRecord(img) &&
       plainId(img.id) &&
       typeof img.dataUrl === "string" &&
       IMAGE_URL.test(img.dataUrl)
@@ -151,7 +156,7 @@ export function readProject(raw: unknown): Required<ProjectFile> {
   const images = doc.images
     .filter(
       (img) =>
-        record(img) &&
+        isRecord(img) &&
         plainId(img.id) &&
         typeof img.dataUrl === "string" &&
         IMAGE_URL.test(img.dataUrl)

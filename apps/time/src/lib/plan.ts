@@ -6,6 +6,7 @@
  * this page knows was written by a later Time: it is not read, and the page says so.
  */
 
+import { isRecord } from "@tools/ui";
 import { parseDate } from "./civil.js";
 import { LEVELS } from "./availability.js";
 import type { DateException, Level, Person, TimeWindow, WeeklyWindow } from "./availability.js";
@@ -23,9 +24,6 @@ export const DEFAULT_DURATION = 60;
 export const MAX_PEOPLE = 20;
 export const MAX_WINDOWS = 30;
 const MAX_NAME = 60;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isMinute = (value: unknown, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;

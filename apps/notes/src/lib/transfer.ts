@@ -11,6 +11,7 @@
  * with a manifest of this format restores titles, dates and pins; anything else takes its title from its name and both dates from its
  * last-modified time. It checks everything before adding anything and names every problem.
  */
+import { formatLocalDate, isRecord, plural } from "@tools/ui";
 import { displayTitle } from "./search.js";
 import type { NoteRecord } from "./types.js";
 import { readZip, writeZip, type Deflate, type Inflate, type ZipEntry } from "./zip.js";
@@ -45,12 +46,6 @@ function cutName(name: string): string {
   }
   return out;
 }
-
-const pad = (n: number) => String(n).padStart(2, "0");
-/** The local date, YYYY-MM-DD. */
-/** `YYYY-MM-DD` on the local calendar. */
-export const isoDate = (d: Date): string =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const trimDots = (s: string) => s.replace(/^[. ]+|[. ]+$/g, "");
@@ -139,7 +134,7 @@ export async function exportAll(
     ],
     deflate
   );
-  return { filename: `notes-${isoDate(now)}.zip`, bytes };
+  return { filename: `notes-${formatLocalDate(now)}.zip`, bytes };
 }
 
 /** Strict UTF-8 with a BOM dropped and `\n` line ends, or null when the bytes are not UTF-8. */
@@ -244,7 +239,7 @@ function readManifest(entry: ZipEntry): Manifest {
   const notes: ManifestNote[] = [];
   const files = new Set<string>();
   m.notes.forEach((item: unknown, i) => {
-    const n = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const n = isRecord(item) ? item : {};
     if (typeof n.file !== "string" || n.file === "") {
       problems.push(`${MANIFEST}: note ${i + 1} has no file name.`);
       return;
@@ -381,12 +376,9 @@ export async function parseImport(
   return problems.length ? { ok: false, problems } : { ok: true, notes, skipped, loose };
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** The bar after an import: "Added 12 notes. Skipped 3 files that are not Markdown." */
 export function importSummary(result: { notes: number; skipped: number; loose: number }): string {
-  let s =
-    result.notes === 0 ? "Added no notes." : `Added ${plural(result.notes, "note", "notes")}.`;
+  let s = result.notes === 0 ? "Added no notes." : `Added ${plural(result.notes, "note")}.`;
   if (result.loose > 0)
     s += ` ${result.loose} ${result.loose === 1 ? "was" : "were"} not in the manifest.`;
   if (result.skipped > 0)

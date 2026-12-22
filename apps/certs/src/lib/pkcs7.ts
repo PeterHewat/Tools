@@ -8,17 +8,8 @@
  * content and no signers. Anything else a bundle holds is counted, to say it was ignored; nothing
  * in it is verified.
  */
-import {
-  count,
-  DerError,
-  encodingOf,
-  expect,
-  kids,
-  parseDer,
-  plural,
-  readOid,
-  TAG,
-} from "./der.js";
+import { formatCount, plural } from "@tools/ui";
+import { DerError, encodingOf, expect, kids, parseDer, readOid, TAG } from "./der.js";
 
 const SIGNED_DATA = "1.2.840.113549.1.7.2";
 
@@ -70,7 +61,7 @@ export function readBundle(der: Uint8Array): Bundle {
       }
     else if (part.cls === 2 && part.tag === 1) crls += kids(part).length;
     else if (part.cls === 0 && part.tag === TAG.SET) signers += kids(part).length;
-    else throw new DerError(`unexpected value at byte ${count(part.start)}`, part.start);
+    else throw new DerError(`unexpected value at byte ${formatCount(part.start)}`, part.start);
   }
   if (other) ignored.push(plural(other, "other certificate"));
   if (crls) ignored.push(plural(crls, "CRL"));

@@ -18,6 +18,10 @@ export function readStored(key: string, where: StorageArea = "local"): unknown {
   }
 }
 
+/** An object with named fields, as settings and saved records are: not null, not a list. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** Stores `value` under `key` as JSON; undefined removes it. False when storage refused it. */
 export function writeStored(key: string, value: unknown, where: StorageArea = "local"): boolean {
   try {

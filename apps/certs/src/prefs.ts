@@ -4,7 +4,7 @@
  * field never makes these unreadable.
  */
 
-import { readStored, writeStored } from "@tools/ui";
+import { isRecord, readStored, writeStored } from "@tools/ui";
 import type { FingerprintStyle } from "./lib/checks.js";
 import type { Zone } from "./lib/time.js";
 
@@ -17,8 +17,7 @@ export interface Prefs {
 
 export function readPrefs(): Prefs {
   const raw = readStored(KEY);
-  const stored =
-    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const stored = isRecord(raw) ? raw : {};
   return {
     zone: stored.zone === "local" ? "local" : "utc",
     fingerprints:

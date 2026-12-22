@@ -11,6 +11,7 @@ import {
   confirmAction,
   downloadText,
   pickFiles,
+  plural,
   showProblems,
 } from "@tools/ui";
 import { bindDrag } from "./drag.js";
@@ -845,7 +846,7 @@ export function startApp(
     const count = project.tasks.length;
     const ok = await confirmAction(
       "Delete project",
-      `Delete “${project.name}”${count ? ` and its ${count} task${count === 1 ? "" : "s"}` : ""}? This cannot be undone.`,
+      `Delete “${project.name}”${count ? ` and its ${plural(count, "task")}` : ""}? This cannot be undone.`,
       "Delete"
     );
     if (!ok) return;

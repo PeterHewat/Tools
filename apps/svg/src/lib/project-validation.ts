@@ -1,21 +1,21 @@
 /** Structural checks at file boundaries, before data reaches geometry or DOM code. */
+
+import { isRecord } from "@tools/ui";
+
 export const plainId = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z][\w-]*$/.test(value);
 
 export const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-export const record = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-
 const nonnegative = (value: unknown) => finite(value) && value >= 0;
 const positive = (value: unknown) => finite(value) && value > 0;
 const optional = (value: unknown, check: (value: unknown) => boolean) =>
   value === undefined || check(value);
 const numbers = (value: unknown): value is number[] => Array.isArray(value) && value.every(finite);
-const point = (value: unknown) => record(value) && finite(value.x) && finite(value.y);
+const point = (value: unknown) => isRecord(value) && finite(value.x) && finite(value.y);
 const anchor = (value: unknown) =>
-  record(value) &&
+  isRecord(value) &&
   point(value) &&
   typeof value.smooth === "boolean" &&
   (value.hIn === null || point(value.hIn)) &&
@@ -108,7 +108,7 @@ export function repairGeometry(raw: Record<string, unknown>): Record<string, unk
     case "polygon":
       if (Array.isArray(el.points))
         el.points = el.points.map((p) =>
-          record(p) ? { ...p, x: wrong(p.x) ? 0 : p.x, y: wrong(p.y) ? 0 : p.y } : p
+          isRecord(p) ? { ...p, x: wrong(p.x) ? 0 : p.x, y: wrong(p.y) ? 0 : p.y } : p
         );
       break;
   }
@@ -144,15 +144,15 @@ export function validCollections(doc: Record<string, unknown>): boolean {
   const dictionary = (value: unknown, check: (v: unknown) => boolean) =>
     optional(
       value,
-      (v) => record(v) && Object.entries(v).every(([id, item]) => plainId(id) && check(item))
+      (v) => isRecord(v) && Object.entries(v).every(([id, item]) => plainId(id) && check(item))
     );
   return (
-    record(doc.grid) &&
+    isRecord(doc.grid) &&
     positive(doc.grid.step) &&
     typeof doc.grid.visible === "boolean" &&
     typeof doc.grid.snap === "boolean" &&
     dictionary(doc.groupNames, (v) => typeof v === "string") &&
     dictionary(doc.groupHues, finite) &&
-    optional(doc.guides, (v) => record(v) && numbers(v.x) && numbers(v.y))
+    optional(doc.guides, (v) => isRecord(v) && numbers(v.x) && numbers(v.y))
   );
 }

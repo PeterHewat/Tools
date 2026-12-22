@@ -5,6 +5,7 @@ import {
   lerpPoint,
   splitCubic,
   type OutlineSegment,
+  boxAround,
 } from "./cubic.js";
 import { segmentHits } from "./intersections.js";
 /**
@@ -27,7 +28,7 @@ import { segmentHits } from "./intersections.js";
  */
 
 import { contours, createPath, toPathElement } from "./model.js";
-import type { Anchor, BBox, PathElement, Point, SceneElement, StyleCarrier } from "./types.js";
+import type { Anchor, PathElement, Point, SceneElement, StyleCarrier } from "./types.js";
 
 export type BooleanOp = "union" | "subtract" | "intersect" | "exclude";
 
@@ -373,25 +374,7 @@ export function combine(
 ): PathElement | null {
   const regions = elements.filter(canCombine).map(regionOf);
   if (regions.length < 2) return null;
-  let box: BBox | null = null;
-  for (const r of regions) {
-    for (const loop of r.loops) {
-      for (const s of loop) {
-        const h = cubicHull(s);
-        if (!box) box = { ...h };
-        else {
-          const x = Math.min(box.x, h.x);
-          const y = Math.min(box.y, h.y);
-          box = {
-            x,
-            y,
-            width: Math.max(box.x + box.width, h.x + h.width) - x,
-            height: Math.max(box.y + box.height, h.y + h.height) - y,
-          };
-        }
-      }
-    }
-  }
+  const box = boxAround(regions.flatMap((r) => r.loops.flat().map(cubicHull)));
   if (!box) return null;
   const scale = Math.max(box.width, box.height, 1e-6);
   const tol = scale * 1e-7;

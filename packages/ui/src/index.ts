@@ -18,6 +18,7 @@ export * from "./dialogs.js";
 export * from "./idb.js";
 export * from "./store-failure.js";
 export * from "./undo-bar.js";
+export * from "./words.js";
 
 declare global {
   interface ImportMetaEnv {

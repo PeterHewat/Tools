@@ -11,7 +11,7 @@ import { groupsOf, selectionContext } from "./groups.js";
 import { hasPoint, translatePoint } from "./model.js";
 import { translateAll, unionBox } from "./selection-transform.js";
 import { byShape } from "./points.js";
-import type { BBox, PointRef, SceneElement } from "./types.js";
+import type { BBox, Point, PointRef, SceneElement } from "./types.js";
 
 export type AlignMode = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
 export type Axis = "x" | "y";
@@ -96,9 +96,24 @@ export function distributeBlocks(blocks: readonly SceneElement[][], axis: Axis):
 }
 
 /** Where point `index` of a shape is. */
-function pointAt(el: SceneElement, index: number): { x: number; y: number } | null {
+function pointAt(el: SceneElement, index: number): Point | null {
   if (el.type === "line") return index === 0 ? { x: el.x1, y: el.y1 } : { x: el.x2, y: el.y2 };
   return "points" in el ? (el.points[index] ?? null) : null;
+}
+
+/** A picked point and where it is. */
+interface Spot {
+  ref: PointRef;
+  p: Point;
+}
+
+/** The picked points that are still there. */
+function spotsOf(byId: ReadonlyMap<string, SceneElement>, refs: readonly PointRef[]): Spot[] {
+  return refs.flatMap((ref) => {
+    const el = byId.get(ref.pathId);
+    const p = el && pointAt(el, ref.index);
+    return p ? [{ ref, p }] : [];
+  });
 }
 
 /**
@@ -112,13 +127,7 @@ export function alignPoints(
   mode: AlignMode
 ): SceneElement[] {
   const byId = new Map(elements.map((e) => [e.id, e] as const));
-  const spots = refs
-    .map((r) => {
-      const el = byId.get(r.pathId);
-      const p = el ? pointAt(el, r.index) : null;
-      return p ? { ref: r, p } : null;
-    })
-    .filter((s): s is { ref: PointRef; p: { x: number; y: number } } => !!s);
+  const spots = spotsOf(byId, refs);
   if (spots.length < 2) return [];
   const horizontal = mode === "left" || mode === "hcenter" || mode === "right";
   const values = spots.map((s) => (horizontal ? s.p.x : s.p.y));
@@ -142,13 +151,7 @@ export function distributePoints(
   axis: Axis
 ): SceneElement[] {
   const byId = new Map(elements.map((e) => [e.id, e] as const));
-  const spots = refs
-    .map((r) => {
-      const el = byId.get(r.pathId);
-      const p = el ? pointAt(el, r.index) : null;
-      return p ? { ref: r, p: { x: p.x, y: p.y } } : null;
-    })
-    .filter((s): s is { ref: PointRef; p: { x: number; y: number } } => !!s);
+  const spots = spotsOf(byId, refs);
   if (spots.length < 3) return [];
   spots.sort((a, b) => a.p[axis] - b.p[axis]);
   const lo = spots[0]!.p[axis];
@@ -160,10 +163,10 @@ export function distributePoints(
   });
 }
 
-function moveEach<S extends { ref: PointRef; p: { x: number; y: number } }>(
+function moveEach(
   byId: ReadonlyMap<string, SceneElement>,
-  spots: readonly S[],
-  shift: (p: { x: number; y: number }, spot: S) => { dx: number; dy: number }
+  spots: readonly Spot[],
+  shift: (p: Point, spot: Spot) => { dx: number; dy: number }
 ): SceneElement[] {
   const copies = new Map<string, SceneElement>();
   const refs = spots.map((s) => s.ref);

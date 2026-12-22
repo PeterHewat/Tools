@@ -1,3 +1,4 @@
+import { setLocked } from "./selection-commands.js";
 import { getState, setState, selectOnly } from "./state.js";
 import { pushUndo } from "./undo.js";
 import { bindPrimitiveFields, dashStyleFor, primitiveBodyHtml } from "./primitive-fields.js";
@@ -568,25 +569,6 @@ function setHidden(ids: readonly string[], hidden: boolean): void {
     selection: hidden
       ? selectOnly(s.selection.elementIds.filter((id) => !wanted.has(id)))
       : s.selection,
-  }));
-}
-
-/**
- * Locked shapes stay selected: they were chosen here, where a locked shape is still reached, and
- * the bar is where they are unlocked again.
- */
-function setLocked(ids: readonly string[], locked: boolean): void {
-  const wanted = new Set(ids);
-  pushUndo();
-  setState((s) => ({
-    ...s,
-    elements: s.elements.map((e) => {
-      if (!wanted.has(e.id) || !!e.locked === locked) return e;
-      const next = { ...e };
-      if (locked) next.locked = true;
-      else delete next.locked;
-      return next;
-    }),
   }));
 }
 
